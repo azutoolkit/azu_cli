@@ -427,6 +427,7 @@ Generators extend `Teeplate::FileTree`:
 
 ## Delivery files of generated projects
 
+- `azu new --frontend` (`Generate::Frontend`, `generators/frontend.cr`; `tailwind` is the default and changes nothing): `vite` and `inertia-react|vue|svelte` write the node side (package.json, vite.config.js, entry, Inertia pages, `public/templates/app.jinja`) from that class, and the project templates branch on `vite?` / `inertia?` (app requires, `Azu::Inertia::Handler`, layout `vite_tags`, `INERTIA_SECRET`, Dockerfile node stage, CI asset build). `Project#rendered_file_entries` drops what the frontend replaces. These projects require azu `Project::VITE_AZU_VERSION`; Inertia is version 3 (page in a JSON script element; CSRF header set in `router.on("before")` because the cookie is HttpOnly). `azu dev` starts `node_modules/.bin/vite` (`Commands::Dev#attach_vite`). The package versions are pinned in `Frontend`: check them with a real `npm install && npm run build` and a browser when they move
 - `azu new --docker` writes a multi-stage `Dockerfile` and `.dockerignore`; `--ci` (default `GitHub Actions`) writes
   `.github/workflows/ci.yml`. Both use `Generate::Project::CRYSTAL_VERSION` (also `.tool-versions`) and the package
   lists in `Generate::Project#build_packages` / `#runtime_packages`; change a Crystal version in one place
@@ -441,6 +442,13 @@ Generators extend `Teeplate::FileTree`:
 - The app requires `./db/schema` only: `src/db/seed.cr` would run on every boot (`azu db:migrate` requires the migrations itself)
 - The `Dockerfile` template starts with `FROM`, without a `# syntax=` line: that line makes BuildKit pull its frontend from the network
 
+## Social sign-in (`azu generate auth --social`)
+
+- `Generate::SocialAuth` (`generators/social_auth.cr`, a plain class): `src/services/social_auth.cr` (identity -> user, the sign-in, and `Authly.configure` at the end of the file), two endpoints that hand the request to `Authly::SocialAuthHandler`, an `Identity` model, the `authly` dependency (`AUTHLY_VERSION`), `.env.example`/`.env` and the sign-in page's buttons. With authentication already generated it adds only this
+- Authly is configured in the service file, not an initializer: `azu db:migrate` loads `src/initializers/**` without the models the resolver names
+- The callback answers a page with a meta refresh, not a redirect: the provider's redirect is cross-site, and a `SameSite=Strict` session cookie set there is not sent along a redirect
+- An identity is never joined to an existing user by email; Apple is not offered (cross-site `POST` callback). Each provider's variables are listed in `.env.example` uncommented, so the CLI's `DotEnv` applies them
+
 ## Quality rules (from the PR reviews)
 
 - Validate every name a generator turns into code (identifiers, paths); never interpolate raw input into generated Crystal
@@ -453,6 +461,8 @@ Generators extend `Teeplate::FileTree`:
 - Do not document commands or flags that are not registered; `azu help` and `CLI_REFERENCE.md` list what exists
 
 ## End-to-end gates
+
+`scripts/e2e_frontend_app.sh [vite|inertia-react|inertia-vue|inertia-svelte]` generates a `--frontend` project, builds its assets with the real Vite, boots it and asks for the welcome page as a browser and as the Inertia client do (needs node 22+; `E2E_AZU_BRANCH` until the azu release with `azu/vite` exists). CI does not run it yet.
 
 `scripts/e2e_generated_app.sh [web|api]` generates a project with the built `azu` binary, installs its shards,
 compiles it, boots it and drives it with curl (scaffold CRUD, a Chat channel with two WebSocket clients, session

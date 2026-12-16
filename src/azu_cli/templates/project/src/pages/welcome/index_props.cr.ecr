@@ -1,0 +1,17 @@
+module <%= @module_name %>
+  # The props of the Welcome/Index page component: what the endpoint sends is what the component gets.
+  struct Welcome::IndexProps
+    include JSON::Serializable
+
+    getter project : String
+    getter azu_version : String
+    getter crystal_version : String
+    getter environment : String
+
+    def initialize(@project : String = "<%= @module_name %>")
+      @azu_version = Azu::VERSION
+      @crystal_version = Crystal::VERSION
+      @environment = Azu.current_config.env.to_s
+    end
+  end
+end

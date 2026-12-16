@@ -33,6 +33,7 @@ module AzuCLI
       class_property builder : String -> AzuCLI::DevServer::Builder = ->(target : String) { AzuCLI::DevServer::Builder.new("shards", ["build", target]) }
 
       @child : Child?
+      @vite : Child?
       @builder : AzuCLI::DevServer::Builder?
       @stopping = false
       @lock = Mutex.new
@@ -53,6 +54,7 @@ module AzuCLI
 
         target = Utils.binary_name
         attach_child(target)
+        attach_vite
         if has_option?("snapshot")
           exporter = AzuCLI::DevServer::SnapshotExport.new(get_option("snapshot"))
           receiver = AzuCLI::DevServer::TelemetryServer.new
@@ -144,6 +146,7 @@ module AzuCLI
           child.env["AZU_APP_NAME"] = target
           child.on_output = ->(line : String, error : Bool) { program.send(Events::LogLine.new(line, error)); nil }
         end
+        @vite.try(&.on_output=(->(line : String, error : Bool) { program.send(Events::LogLine.new("vite | #{line}", error)); nil }))
         telemetry.start { |data| program.send(Events::Telemetry.new(data)) } unless @telemetry
         Process.on_terminate do |_reason|
           terminal.restore(full_screen: true)
@@ -255,6 +258,21 @@ module AzuCLI
         @child = Child.new(File.join(Dir.current, "bin", target), child_env)
       end
 
+      # Vite beside the app, for a project that has a vite.config.js (`azu new --frontend vite|inertia-*`). Its
+      # plugin writes public/hot while it runs, which is how the app (azu/vite) finds the dev server; a file left
+      # by a killed run would point the app at nothing, so it is removed first.
+      def attach_vite(directory : String = Dir.current) : Child?
+        return unless File.exists?(File.join(directory, "vite.config.js"))
+
+        binary = File.join(directory, "node_modules", ".bin", "vite")
+        unless File.exists?(binary)
+          Logger.warn("vite.config.js found, but Vite is not installed: run `npm install` and start azu dev again")
+          return
+        end
+        File.delete?(File.join(directory, "public", "hot"))
+        @vite = Child.new(binary, {} of String => String, chdir: directory)
+      end
+
       # The environment the flags add to the app's: they win over what the shell and the .env files
       # (loaded at startup) say; without a flag nothing is overridden.
       def child_env : Hash(String, String)
@@ -285,12 +303,17 @@ module AzuCLI
         @stopping = true
         @control.try(&.stop)
         @builder.try(&.cancel)
-        @lock.synchronize { @child.try(&.stop) }
+        @lock.synchronize do
+          @child.try(&.stop)
+          @vite.try(&.stop)
+        end
       end
 
       private def serve(target : String) : Result
         watcher = AzuCLI::DevServer::Watcher.new(Dir.current)
         batcher = AzuCLI::DevServer::Batcher.new(@debounce)
+        # Before the first build: Vite is up long before the compiler is done, so the app's first page finds it.
+        @vite.try(&.start) unless @stopping
         rebuild_and_restart(target, first: true)
 
         loop do

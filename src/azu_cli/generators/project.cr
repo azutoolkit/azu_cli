@@ -1,4 +1,5 @@
 require "teeplate"
+require "./frontend"
 
 module AzuCLI
   module Generate
@@ -36,15 +37,22 @@ module AzuCLI
       # Folder of the app's own templates under public/templates: where `Azu::Templates::Renderable#page_path`
       # looks for `<Module>::Welcome::IndexPage`, so the module name underscored, not the project name
       getter app_dir : String
+      # What node builds: the default Tailwind CLI setup, or a Vite frontend (`Frontend::KINDS`)
+      getter frontend : Frontend
       @csrf_secret : String?
+      @inertia_secret : String?
+
+      # The azu release line that has `azu/vite` and `azu/inertia`; only a Vite frontend asks for it.
+      VITE_AZU_VERSION = "~> 1.6"
 
       def initialize(@project : String, @module_name : String, @author : String, @email : String,
                      @license : String = "MIT", @project_type : String = "web",
                      @database : String = "sqlite", @test_framework : String = "spec",
                      @ci_setup : String = "GitHub Actions", @docker_support : Bool = false,
                      @git_init : Bool = true, @include_example : Bool = true, @include_joobq : Bool = true,
-                     @env : String = "development")
+                     @env : String = "development", frontend : String = Frontend::DEFAULT)
         @app_dir = @module_name.underscore
+        @frontend = Frontend.new(web_project? ? frontend : Frontend::DEFAULT, @module_name)
         # Extract GitHub username from email or use author name
         @github_name = extract_github_name(@email, @author)
       end
@@ -52,6 +60,36 @@ module AzuCLI
       # Secret the CSRF handler signs its tokens with; goes into the git-ignored .env as CSRF_SECRET (the app loads it at boot with Azu::Env.load_all)
       def csrf_secret : String
         @csrf_secret ||= Random::Secure.hex(32)
+      end
+
+      # Signs the cookie Inertia keeps validation errors in; INERTIA_SECRET in the git-ignored .env
+      def inertia_secret : String
+        @inertia_secret ||= Random::Secure.hex(32)
+      end
+
+      def vite? : Bool
+        @frontend.vite?
+      end
+
+      def inertia? : Bool
+        @frontend.inertia?
+      end
+
+      def azu_version : String
+        vite? ? VITE_AZU_VERSION : "~> 1.0.4"
+      end
+
+      # Writes the node side of a Vite frontend into the rendered project; nothing for the default.
+      def render_frontend(directory : String) : Array(String)
+        @frontend.render(directory)
+      end
+
+      # Files of the default frontend a Vite project replaces (package.json, written by `Frontend`) or
+      # no longer has (the CSS the Tailwind CLI built, the Jinja welcome page of an Inertia project).
+      private def replaced_by_frontend?(path : String) : Bool
+        return false unless vite?
+        return true if {"package.json", "package-lock.json", "public/assets/app.css"}.includes?(path)
+        inertia? && {"src/pages/welcome/index_page.cr", "public/templates/#{@app_dir}/welcome/index_page.jinja"}.includes?(path)
       end
 
       # Extract GitHub username from email or fallback to author name
@@ -246,6 +284,8 @@ module AzuCLI
         file_entries.select do |entry|
           path = entry.path.to_s
           next false if cli_project? && !cli_files.includes?(path)
+          next false if replaced_by_frontend?(path)
+          next false if path == "src/pages/welcome/index_props.cr" && !inertia?
           !((!@docker_support && (path.ends_with?("Dockerfile") || path.ends_with?(".dockerignore"))) ||
             (!has_ci? && path.includes?(".github/")))
         end

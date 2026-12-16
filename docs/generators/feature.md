@@ -5,31 +5,51 @@ description: Define a feature flag in the project's features initializer.
 # Feature flag
 
 `azu generate feature` defines a flag on azu's `azu/features`. The first flag writes
-`src/initializers/features.cr`; later ones add a line to it. It needs an azu release that has `azu/features`;
-with an older one installed the command stops and says so.
+`src/initializers/features.cr`; later ones add a line to it.
+
+## Overview & visual demo
+
+<figure><img src="../assets/terminal-ui/12-generate-written.png" alt="azu generate after writing: the written files with line counts"><figcaption><p>After Enter, <code>azu g</code> lists the file it wrote and its line count.</p></figcaption></figure>
+
+```mermaid
+flowchart LR
+  A["azu g feature new_checkout"] --> B["src/initializers/features.cr"]
+  B --> C["Azu::Features.define :new_checkout"]
+  C --> D["Azu::Features.active?(:new_checkout, for: account_id)"]
+  C --> E["require_feature :new_checkout on an endpoint"]
+```
+
+{% hint style="warning" %}
+The flag needs an azu release that has `azu/features`. With an older azu installed in `lib/`, the command
+stops, says so and writes nothing: update azu (`shards update azu`) and run it again.
+{% endhint %}
+
+## Quickstart & command syntax
 
 ```bash
 azu g feature new_checkout
 azu g feature beta_search --percentage 10
 ```
 
-| Argument | Meaning |
-|---|---|
-| name | lower case letters, digits and underscores (`NewCheckout` becomes `new_checkout`) |
-| `--percentage N` | on for N% of the accounts the flag is asked about, 0 to 100 |
+| Argument or option | Meaning | Default |
+|---|---|---|
+| `name` | Lower case letters, digits and underscores (`NewCheckout` becomes `new_checkout`) | required |
+| `--percentage N` | On for N% of the accounts the flag is asked about, 0 to 100 | off for everyone |
 
 It refuses a flag the initializer already defines.
 
-## What it writes
+## Realistic output
 
+{% code title="src/initializers/features.cr" %}
 ```crystal
 require "azu/features"
 
 Azu::Features.define :new_checkout
 Azu::Features.define :beta_search, percentage: 10
 ```
+{% endcode %}
 
-## Use the flag
+Ask the flag:
 
 ```crystal
 Azu::Features.active?(:new_checkout, for: account_id)
@@ -38,6 +58,16 @@ Azu::Features.active?(:new_checkout, for: account_id)
 On an endpoint, `require_feature :new_checkout` answers `404` while the flag is off. In a template,
 `{% if feature("new_checkout") %}`. Turn a flag on with `Azu::Features.enable(:new_checkout)`, or for every
 node at once with `FEATURE_NEW_CHECKOUT=true` in the environment.
+
+## Do's and don'ts
+
+{% hint style="success" %}
+Do delete a flag's definition and its checks once the feature is on for everyone.
+{% endhint %}
+
+{% hint style="danger" %}
+Don't use a flag as an access check. A flag decides what is shown or tried; who may do something is a policy.
+{% endhint %}
 
 ## See also
 

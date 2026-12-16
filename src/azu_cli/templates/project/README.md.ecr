@@ -133,12 +133,21 @@ This project is licensed under the <%= @license %> License - see the [LICENSE](L
 <% if @project_type == "web" -%>
 ## UI and navigation
 
-Pages use **daisyUI 5 + Tailwind CSS 4**, with light/dark themes, a desktop sidebar and a mobile menu. The CSS is already compiled and served locally; Node and a CDN are not needed to run your app.
+Pages use **daisyUI 5 + Tailwind CSS 4**, with light/dark themes, a desktop sidebar and a mobile menu. <% if vite? %>The CSS is built by Vite from `frontend/app.css`.<% else %>The CSS is already compiled and served locally; Node and a CDN are not needed to run your app.<% end %>
 
 - Edit pages in `public/templates/` and reusable layout in `public/templates/app_layout.jinja`.
 - Edit theme colors in `frontend/app.css`. Use daisyUI classes (`btn btn-primary`, `card`, `input`, `avatar`) directly in templates.
+<% if vite? -%>
+- Assets are built by **Vite** (Node.js 22+): `npm install` once, then `azu dev` runs Vite beside the app, with hot module replacement. `npm run build` writes `public/build` for production; the app refuses to boot there without it.
+- Templates load assets with `{{ vite_tags("<%= frontend.layout_entry %>") }}` (azu's `azu/vite`).
+<% if inertia? -%>
+- Pages are **Inertia** components in `frontend/pages/`: an endpoint answers `Azu::Inertia.render "Welcome/Index", props`, and the component gets the props. `public/templates/app.jinja` is the page a first visit loads; `frontend/<%= File.basename(frontend.entry) %>` starts the client.
+<% end -%>
+- `frontend/generator-classes.txt` keeps the classes of future scaffold/auth pages in the build.
+<% else -%>
 - To customize styles, install Node.js 20+ and run `npm ci`, then `npm run watch:css` alongside `azu dev`. Run `npm run build:css` before committing/deploying and include `public/assets/app.css`.
 - `frontend/generator-classes.txt` keeps future scaffold/auth components available when CSS is rebuilt before those pages exist. Keep this file if you will continue generating pages.
+<% end -%>
 - Navigation lives in `public/templates/helpers/_sections.jinja`. Scaffold generators and web `endpoint ... index` generators append links automatically. Authentication adds Account. Both desktop and mobile menus use this partial.
 - Change labels/order or add your own links freely; keep `{# azu:sections:end #}` for future registration. Repeated generation preserves existing links and labels. API endpoints, writes and routes needing an `:id` do not get links. A standalone endpoint still needs its request/page/model dependencies.
 - Delete buttons show a confirmation dialog when JavaScript is available. Forms, navigation, and theme defaults work without JavaScript.

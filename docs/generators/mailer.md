@@ -5,43 +5,39 @@ description: Generate an Azu::Mailer with one method and a pair of Jinja templat
 # Mailer
 
 `azu generate mailer` writes a mailer on azu's `azu/mail`: a class with one method per email, an HTML and a
-text template for each, and the initializer that loads mail. It needs an azu release that has `azu/mail`;
-with an older one installed the command stops and says so.
+text template for each, and the initializer that loads mail.
+
+## Overview & visual demo
+
+<figure><img src="../assets/terminal-ui/12-generate-written.png" alt="azu generate after writing: the written files with line counts"><figcaption><p>After Enter, <code>azu g</code> lists the files it wrote and their line counts.</p></figcaption></figure>
+
+```mermaid
+flowchart LR
+  A["azu g mailer User welcome"] --> B["src/mailers/user_mailer.cr"]
+  A --> C["public/templates/mailers/user/welcome.html.jinja and .text.jinja"]
+  A --> D["src/initializers/mail.cr (once)"]
+  B --> E["UserMailer.new.welcome(to).deliver"]
+  E --> F["MAIL_URL: SMTP, or the log in development"]
+```
+
+{% hint style="warning" %}
+The mailer needs an azu release that has `azu/mail`. With an older azu installed in `lib/`, the command stops,
+says so and writes nothing: update azu (`shards update azu`) and run it again.
+{% endhint %}
+
+## Quickstart & command syntax
 
 ```bash
 azu g mailer User welcome password_reset
 ```
 
-| Argument | Meaning |
-|---|---|
-| name | what the mailer mails about: `User` and `UserMailer` both give `UserMailer` |
-| emails | one method each (default `welcome`): lower case letters, digits and underscores |
-| `--force` | replace a mailer and templates that exist |
+| Argument or option | Meaning | Default |
+|---|---|---|
+| `name` | What the mailer mails about: `User` and `UserMailer` both give `UserMailer` | required |
+| `emails` | One method each: lower case letters, digits and underscores | `welcome` |
+| `--force` | Replace a mailer and templates that exist | off |
 
-## What it writes
-
-```text
-src/mailers/user_mailer.cr
-public/templates/mailers/user/welcome.html.jinja
-public/templates/mailers/user/welcome.text.jinja
-public/templates/mailers/user/password_reset.html.jinja
-public/templates/mailers/user/password_reset.text.jinja
-src/initializers/mail.cr          once; later mailers leave it alone
-.env.example                      MAIL_URL and MAIL_FROM, commented, once
-```
-
-```crystal
-class UserMailer < Azu::Mailer
-  def welcome(to : String) : Azu::Mail::Message
-    mail to: to, subject: "Welcome", template: "mailers/user/welcome", data: {email: to}
-  end
-end
-```
-
-Add parameters to a method and pass them in `data:`; the templates read them by name. The HTML template is
-escaped like a page.
-
-## Send
+Send a message:
 
 ```crystal
 UserMailer.new.welcome("ada@example.com").deliver
@@ -56,6 +52,42 @@ UserMailer.new.welcome("ada@example.com").deliver
 Set `MAIL_URL=smtp://user:password@host:587` (or `smtps://`) and `MAIL_FROM="App <noreply@example.com>"` to
 deliver. In a project with JoobQ, `src/initializers/mail.cr` has the two lines to uncomment for
 `deliver_later`.
+
+## Realistic output
+
+```text
+src/mailers/user_mailer.cr
+public/templates/mailers/user/welcome.html.jinja
+public/templates/mailers/user/welcome.text.jinja
+public/templates/mailers/user/password_reset.html.jinja
+public/templates/mailers/user/password_reset.text.jinja
+src/initializers/mail.cr          once; later mailers leave it alone
+.env.example                      MAIL_URL and MAIL_FROM, commented, once
+```
+
+{% code title="src/mailers/user_mailer.cr" %}
+```crystal
+class UserMailer < Azu::Mailer
+  def welcome(to : String) : Azu::Mail::Message
+    mail to: to, subject: "Welcome", template: "mailers/user/welcome", data: {email: to}
+  end
+end
+```
+{% endcode %}
+
+Add parameters to a method and pass them in `data:`; the templates read them by name. The HTML template is
+escaped like a page.
+
+## Do's and don'ts
+
+{% hint style="success" %}
+Do write both templates. A message with an HTML and a text body is read by every mail client.
+{% endhint %}
+
+{% hint style="danger" %}
+Don't put SMTP credentials in a file you commit. `MAIL_URL` belongs in the environment or the git-ignored
+`.env`.
+{% endhint %}
 
 ## See also
 

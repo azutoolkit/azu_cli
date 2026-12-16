@@ -172,6 +172,7 @@ module AzuCLI
           parser.on("--queue NAME", "JoobQ queue name") { |v| @options["queue"] = v }
           parser.on("--workers N", "JoobQ workers per queue") { |v| @options["workers"] = v }
           parser.on("--no-example", "Skip the JoobQ example job and queue") { @options["no-example"] = "true" }
+          parser.on("--social PROVIDERS", "Authentication: social sign-in (github,google,microsoft,discord)") { |v| @options["social"] = v }
           parser.on("--percentage N", "Feature flag: on for N% of the scopes asked about") { |v| @options["percentage"] = v }
 
           parser.on("--spark", "Generate a database-backed live CRUD scaffold") { @spark = true }
@@ -685,6 +686,10 @@ module AzuCLI
           return error("Unsupported strategy '#{strategy}': the generated authentication uses a session cookie only.") unless strategy == "session"
         end
 
+        social = social_auth_generator
+        return social if social.is_a?(Result)
+        return add_social_sign_in(social) if social && authentication_generated?
+
         if conflict = Generators::Auth.conflict
           return error(conflict)
         end
@@ -692,9 +697,38 @@ module AzuCLI
         render_generator(Generators::Auth.new, Generators::Auth::OUTPUT_DIR)
 
         Logger.success("✓ Authentication generated: /register, /login, /logout and /account")
+        return add_social_sign_in(social) if social
         Logger.info("Next steps: azu db:migrate; azu serve (SESSION_SECRET is in the git-ignored .env)")
 
         success("Generated authentication successfully")
+      end
+
+      # The generator for `--social`, nil without the option, or the reason it cannot run.
+      private def social_auth_generator : Generators::SocialAuth | Result | Nil
+        value = @options["social"]? || return
+        if Dir.exists?("lib/authly") && !File.exists?("lib/authly/src/authly/social/jwks_cache.cr")
+          return error("This project's authly does not verify social ID tokens: update it (`shards update authly`, #{Generators::SocialAuth::AUTHLY_VERSION}) and run again")
+        end
+        if conflict = Generators::SocialAuth.conflict
+          return error(conflict)
+        end
+        Generators::SocialAuth.new(Generators::SocialAuth.parse(value), Utils.project_module_name)
+      rescue ex : ArgumentError
+        error(ex.message.to_s)
+      end
+
+      # `azu generate auth` ran here before: `--social` then adds only the social sign-in.
+      private def authentication_generated? : Bool
+        File.exists?("src/models/user.cr") && File.exists?("src/initializers/session.cr") &&
+          File.read("src/initializers/session.cr").starts_with?(Generators::Auth::INITIALIZER_MARKER)
+      end
+
+      private def add_social_sign_in(generator : Generators::SocialAuth) : Result
+        generator.render(".").each { |path| Logger.info("  #{path}") }
+        Logger.success("✓ Social sign-in generated: /auth/:provider and /auth/:provider/callback (#{generator.providers.join(", ")})")
+        names = generator.providers.flat_map { |provider| generator.variables(provider).to_a }
+        Logger.info("Next steps: shards install; azu db:migrate; set #{names.join(", ")} (see .env.example) and register APP_URL/auth/<provider>/callback with each provider")
+        success("Generated social sign-in successfully")
       end
 
       private def generate_api_resource : Result

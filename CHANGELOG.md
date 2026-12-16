@@ -2,6 +2,18 @@
 
 ## Unreleased - generated projects depend on azu 0.10 and session 1.1
 
+- Added: `azu generate auth --social github,google[,microsoft,discord]` adds social sign-in on Authly
+  (`~> 2.0`, the release line that verifies ID tokens and binds the flow to its browser): the start and
+  callback endpoints, an `Identity` model and migration, the sign-in buttons and the settings in `.env.example`.
+  An identity signs in as the user it is stored for, creates a user for a verified email nobody has, and is
+  never joined to an existing account by email. It can be added to a project that already has authentication.
+- Added: `azu new --frontend vite|inertia-react|inertia-vue|inertia-svelte` (web projects; `tailwind`, the
+  committed-CSS setup, stays the default). `vite` adds `vite.config.js`, an entry and `vite_tags` in the layout;
+  the Inertia kinds add the Inertia 3 client, a page component, the root template and a welcome endpoint that
+  answers with typed props. These projects require azu `~> 1.6` (`azu/vite`, `azu/inertia`), get a node stage in
+  the `Dockerfile` and an asset build in the CI workflow.
+- Added: `azu dev` runs the project's Vite (`node_modules/.bin/vite`) beside the app when there is a
+  `vite.config.js`, removes a `public/hot` left by a killed run, and stops Vite with the app.
 - Changed: `azu generate mailer` writes an `Azu::Mailer` on azu's `azu/mail` (a method and an HTML and a text Jinja
   template per email, and `src/initializers/mail.cr`) instead of a Carbon message factory with placeholder
   renderers. It needs an azu release that has `azu/mail` and refuses, writing nothing, with an older one. The

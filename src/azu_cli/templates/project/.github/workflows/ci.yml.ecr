@@ -23,6 +23,14 @@ jobs:
         run: shards install
       - name: Check formatting
         run: crystal tool format --check src spec
+<% if vite? -%>
+      # Pages name their assets through the Vite manifest, so the build comes before the specs.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build assets
+        run: npm install && npm run build
+<% end -%>
       - name: Run specs
         run: <%= test_command %>
       - name: Build
