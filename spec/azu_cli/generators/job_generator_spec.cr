@@ -1,9 +1,18 @@
 require "../../spec_helper"
+require "compiler/crystal/formatter"
 require "../../support/test_helpers"
 require "../../support/generator_helpers"
 
 private struct ScratchProject
   include GeneratorHelpers
+end
+
+private def rendered_job(name : String, parameters = {} of String => String) : String
+  dir = File.tempname("azu_job_render")
+  AzuCLI::Generate::Job.new(name, parameters).render(dir)
+  File.read(Dir.glob("#{dir}/*_job.cr").first)
+ensure
+  FileUtils.rm_rf(dir) if dir
 end
 
 describe AzuCLI::Generate::Job do
@@ -122,43 +131,24 @@ describe AzuCLI::Generate::Job do
     end
   end
 
-  describe "#perform_method_body" do
-    it "generates basic perform method for job without parameters" do
-      generator = AzuCLI::Generate::Job.new("Simple")
-      body = generator.perform_method_body
-
-      body.should contain("TODO: Implement job logic here")
-      body.should contain("Processing Simple job")
-      body.should contain("Simple job completed successfully")
+  describe "the generated perform" do
+    it "is one method without a rescue: JoobQ retries what raises" do
+      body = rendered_job("Simple")
+      body.should contain("  def perform\n    Log.info { \"SimpleJob started\" }\n    # TODO: the work\n  end\nend\n")
+      body.should_not contain("rescue ex")
     end
 
-    it "generates perform method with parameter examples" do
-      parameters = {
-        "email_address" => "String",
-        "subject"       => "String",
-      }
-      generator = AzuCLI::Generate::Job.new("Email", parameters)
-      body = generator.perform_method_body
-
-      body.should contain("Log.info { \"Processing email_address: \"+@email_address.to_s }")
-      body.should contain("Log.info { \"Processing subject: \"+@subject.to_s }")
-      body.should contain("Email job completed successfully")
+    it "names the arguments and never logs their values" do
+      body = rendered_job("Email", {"email_address" => "String", "api_token" => "String", "sizes" => "Array"})
+      body.should contain("    # TODO: the work, with email_address, api_token, sizes\n")
+      body.should_not match(/Log\.\w+ \{[^}]*@(email_address|api_token|sizes)/)
+      body.should contain("do not log their values")
     end
 
-    it "generates perform method with array parameter examples" do
-      parameters = {"sizes" => "Array"}
-      generator = AzuCLI::Generate::Job.new("ImageProcessing", parameters)
-      body = generator.perform_method_body
-
-      body.should contain("@sizes.each { |item| Log.info { \"Processing item: \"+item.to_s } }")
-    end
-
-    it "generates perform method with hash parameter examples" do
-      parameters = {"data" => "Hash"}
-      generator = AzuCLI::Generate::Job.new("Notification", parameters)
-      body = generator.perform_method_body
-
-      body.should contain("@data.each { |key, value| Log.info { \"\#{key}: \"+value.to_s } }")
+    it "is written the way crystal tool format leaves it" do
+      [rendered_job("Simple"), rendered_job("Email", {"to" => "String", "data" => "Hash"})].each do |body|
+        Crystal.format(body).should eq(body)
+      end
     end
   end
 
@@ -228,18 +218,6 @@ describe AzuCLI::Generate::Job do
     end
   end
 
-  describe "#error_handling_example" do
-    it "generates error handling code" do
-      generator = AzuCLI::Generate::Job.new("Email")
-      error_handling = generator.error_handling_example
-
-      error_handling.should contain("rescue ex")
-      error_handling.should contain("Log.error(exception: ex)")
-      error_handling.should contain("Failed to process Email job")
-      error_handling.should contain("raise ex")
-    end
-  end
-
   describe "template rendering" do
     it "generates a simple job without parameters" do
       generator = AzuCLI::Generate::Job.new("Simple")
@@ -256,12 +234,11 @@ describe AzuCLI::Generate::Job do
         content = File.read(job_file)
         content.should contain("struct SimpleJob")
         content.should contain("include JoobQ::Job")
-        content.should contain("@queue   = \"default\"")
+        content.should contain("@queue = \"default\"")
         content.should contain("@retries = 3")
         content.should contain("@expires = 1.days.from_now.to_unix_ms")
         content.should contain("  def initialize\n")
         content.should contain("def perform")
-        content.should contain("rescue ex")
       ensure
         FileUtils.rm_rf(temp_dir)
       end
@@ -285,13 +262,11 @@ describe AzuCLI::Generate::Job do
 
         content = File.read(job_file)
         content.should contain("struct EmailJob")
-        content.should contain("@queue   = \"emails\"")
+        content.should contain("@queue = \"emails\"")
         content.should contain("@retries = 5")
         content.should contain("@expires = 6.hours.from_now.to_unix_ms")
         content.should contain("@email_address : String, @subject : String, @body : String")
-        content.should contain("Log.info { \"Processing email_address: \"+@email_address.to_s }")
-        content.should contain("Log.info { \"Processing subject: \"+@subject.to_s }")
-        content.should contain("Log.info { \"Processing body: \"+@body.to_s }")
+        content.should contain("# TODO: the work, with email_address, subject, body")
       ensure
         FileUtils.rm_rf(temp_dir)
       end
@@ -315,11 +290,11 @@ describe AzuCLI::Generate::Job do
 
         content = File.read(job_file)
         content.should contain("struct ImageProcessingJob")
-        content.should contain("@queue   = \"images\"")
+        content.should contain("@queue = \"images\"")
         content.should contain("@retries = 2")
         content.should contain("@expires = 30.minutes.from_now.to_unix_ms")
         content.should contain("@user_id : Int64, @image_path : String, @sizes : Array(String)")
-        content.should contain("@sizes.each { |item| Log.info { \"Processing item: \"+item.to_s } }")
+        content.should contain("property sizes : Array(String)")
       ensure
         FileUtils.rm_rf(temp_dir)
       end
@@ -416,7 +391,7 @@ describe AzuCLI::Generate::Job do
           job_file = "src/jobs/email_job.cr"
           content = File.read(job_file)
 
-          content.should contain("@queue   = \"high_priority\"")
+          content.should contain("@queue = \"high_priority\"")
         end
       end
 
@@ -528,24 +503,7 @@ describe AzuCLI::Generate::Job do
           content = File.read(job_file)
 
           content.should contain("def perform")
-          content.should contain("# Add your job logic here")
-        end
-      end
-
-      it "generates job with error handling" do
-        TestHelpers::TestSetup.with_temp_project do |temp_project|
-          temp_project.create_shard_yml
-          temp_project.create_src_dir
-          Dir.mkdir_p("src/jobs")
-
-          generator = AzuCLI::Generate::Job.new("EmailJob")
-          generator.render(AzuCLI::Generate::Job::OUTPUT_DIR)
-
-          job_file = "src/jobs/email_job.cr"
-          content = File.read(job_file)
-
-          content.should contain("rescue ex : Exception")
-          content.should contain("Log.error")
+          content.should contain("# TODO: the work")
         end
       end
 
@@ -561,8 +519,7 @@ describe AzuCLI::Generate::Job do
           job_file = "src/jobs/email_job.cr"
           content = File.read(job_file)
 
-          content.should contain("Log.info")
-          content.should contain("Log.error")
+          content.should contain("Log.info { \"EmailJob started\" }")
         end
       end
     end
@@ -599,7 +556,7 @@ describe AzuCLI::Generate::Job do
 
           # the generated file relies on the application having loaded Log (azu and JoobQ do)
           content.should contain("Log.info")
-          content.should contain("Log.error(exception: ex)")
+          content.should contain("Log.info { \"EmailJob started\" }")
         end
       end
     end
@@ -635,7 +592,7 @@ describe AzuCLI::Generate::Job do
           job_file = "src/jobs/scheduled_job.cr"
           content = File.read(job_file)
 
-          content.should contain("@queue   = \"default\"")
+          content.should contain("@queue = \"default\"")
           content.should contain("@retries = 3")
           content.should contain("@expires = 1.hour.from_now.to_unix_ms")
         end

@@ -958,7 +958,7 @@ if grep -q "^  joobq:" shard.yml; then
     REDIS_URL="$E2E_REDIS_URL" ./bin/e2e_jobs --worker >"$WORK/worker.log" 2>&1 &
     WORKER_PID=$!
     tries=0
-    until grep -q "SendWelcome job completed successfully" "$WORK/worker.log"; do
+    until grep -q "SendWelcomeJob started" "$WORK/worker.log"; do
       tries=$((tries + 1))
       [ "$tries" -lt 30 ] || { tail -n 20 "$WORK/worker.log" >&2; kill "$WORKER_PID" 2>/dev/null; fail "the worker did not run the enqueued job"; }
       sleep 1

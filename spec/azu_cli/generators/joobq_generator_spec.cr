@@ -295,7 +295,7 @@ describe AzuCLI::Generate::JoobQ do
           example_job_file = "src/jobs/example_job.cr"
           content = File.read(example_job_file)
 
-          content.should contain("@queue   = \"default\"")
+          content.should contain("@queue = \"default\"")
           content.should contain("@retries = 3")
           content.should contain("@expires = 1.hour.from_now.to_unix_ms")
         end

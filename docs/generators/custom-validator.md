@@ -61,42 +61,37 @@ class EmailValidator < Azu::Validator
   def initialize(@record : User)
   end
 
+  # Add a Schema::Error for each rule the record breaks. Common patterns:
+  #
+  # Presence validation:
+  # if @record.field?.try(&.empty?)
+  #   errors << Schema::Error.new("field", "Field is required")
+  # end
+  #
+  # Format validation:
+  # if @record.email? && !@record.email!.match(/^[\w\-\.]+@[\w\-\.]+\.[a-zA-Z]{2,}$/)
+  #   errors << Schema::Error.new("email", "Invalid email format")
+  # end
+  #
+  # Length validation:
+  # if @record.name? && @record.name!.size < 2
+  #   errors << Schema::Error.new("name", "Name must be at least 2 characters")
+  # end
+  #
+  # Uniqueness validation:
+  # if User.where(field: @record.field).exists?
+  #   errors << Schema::Error.new("field", "Field must be unique")
+  # end
+  #
+  # Range validation:
+  # if @record.age? && (@record.age! < 0 || @record.age! > 150)
+  #   errors << Schema::Error.new("age", "Age must be between 0 and 150")
+  # end
   def valid? : Array(Schema::Error)
     errors = [] of Schema::Error
-
     # Custom logic here
-
     errors
   end
-
-
-# Common validation patterns:
-#
-# Presence validation:
-# if @record.field?.try(&.empty?)
-#   errors << Schema::Error.new("field", "Field is required")
-# end
-#
-# Format validation:
-# if @record.email? && !@record.email!.match(/^[\w\-\.]+@[\w\-\.]+\.[a-zA-Z]{2,}$/)
-#   errors << Schema::Error.new("email", "Invalid email format")
-# end
-#
-# Length validation:
-# if @record.name? && @record.name!.size < 2
-#   errors << Schema::Error.new("name", "Name must be at least 2 characters")
-# end
-#
-# Uniqueness validation:
-# if User.where(field: @record.field).exists?
-#   errors << Schema::Error.new("field", "Field must be unique")
-# end
-#
-# Range validation:
-# if @record.age? && (@record.age! < 0 || @record.age! > 150)
-#   errors << Schema::Error.new("age", "Age must be between 0 and 150")
-# end
-
 end
 ```
 {% endcode %}

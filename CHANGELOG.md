@@ -2,6 +2,11 @@
 
 ## Unreleased - one command contract: declared options, exit code 2, a clean stdout
 
+- Changed: `azu generate job`, `mailer`, `validator` and `component` write files that `crystal tool format`
+  leaves alone (their bodies moved from strings in the generators to the templates). A generated job's `perform`
+  is one stub: it no longer wraps the work in two nested `rescue`s that only re-raised, and no longer logs the
+  value of every argument (job arguments can hold tokens and addresses). The comment block of a validator is
+  inside the class; a component without properties has `def initialize`, not `def initialize()`.
 - Added: `CLI_REFERENCE.md` and the man page (`docs/man/azu.1`) are written from the commands themselves:
   `azu commands --format markdown|man`, `make reference`. A spec fails when the committed files differ, so they
   no longer list options that are gone (`azu test --coverage`, `--parallel`) or miss commands (`jobs:pause`,

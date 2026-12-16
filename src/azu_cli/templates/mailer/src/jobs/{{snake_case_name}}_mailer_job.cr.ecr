@@ -35,10 +35,10 @@ struct <%=camel_case_name%>MailerJob
 
     # Call the appropriate mailer method based on action
     email = case @action
-<%- template_names.each do |method_name| %>
+<%- template_names.each do |method_name| -%>
             when "<%=method_name%>"
               mailer.<%=method_name%>(to: email_address, params: @params)
-<%- end %>
+<%- end -%>
             else
               raise "Unknown mailer action: #{@action}"
             end
@@ -51,8 +51,6 @@ struct <%=camel_case_name%>MailerJob
     Log.error(exception: ex) { "✗ Failed to send email: #{@action} to #{@to}" }
     raise ex # Re-raise for JoobQ's retry mechanism
   end
-
-
 end
 
 # Add this job to the registry in src/initializers/joobq.cr:

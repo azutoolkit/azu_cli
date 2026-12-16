@@ -195,47 +195,22 @@ JoobQ.forge
 struct SendWelcomeJob
   include JoobQ::Job
 
-  # Queue configuration
-  @queue   = "default"
-  # Number of retries on failure
+  @queue = "default"
+  # Attempts after a failure
   @retries = 3
   # A job not run within 1.days expires (JoobQ stores the Unix time in milliseconds)
   @expires = 1.days.from_now.to_unix_ms
 
-
-  # Job parameters
   property user_id : Int64
 
   def initialize(@user_id : Int64)
   end
 
-
-  # Perform the job
-  # This method is called when the job is processed
+  # Runs on a worker. An exception makes JoobQ retry the job (up to @retries times) and then move it to the
+  # dead letters, so there is nothing to rescue here. The arguments are job data: do not log their values.
   def perform
-    Log.info { "Starting SendWelcome job with parameters" }
-
-    begin
-      # Log parameter values for debugging
-      Log.info { "Processing user_id: "+@user_id.to_s }
-
-      # Add your job logic here
-      # Example:
-      # - Process the parameters
-      # - Send emails to users
-      # - Process data based on parameters
-      # - Call external APIs with parameters
-
-      Log.info { "SendWelcome job completed successfully" }
-    rescue ex
-      Log.error(exception: ex) { "Failed to process SendWelcome job" }
-      raise ex # Let JoobQ handle retries
-    end
-  
-  rescue ex : Exception
-    # Log the error and re-raise for JoobQ's retry mechanism
-    Log.error(exception: ex) { "Failed to process SendWelcomeJob" }
-    raise ex
+    Log.info { "SendWelcomeJob started" }
+    # TODO: the work, with user_id
   end
 end
 
@@ -245,7 +220,7 @@ end
 ```
 {% endcode %}
 
-*The job as generated: the `perform` body is the stub, and the `rescue` in it re-raises for JoobQ's retry. The stub logs; put the work where the comments say.*
+*The job as generated: `perform` is the stub. It rescues nothing, because an exception is what makes JoobQ retry the job, and it does not log the arguments, which are job data.*
 
 </details>
 

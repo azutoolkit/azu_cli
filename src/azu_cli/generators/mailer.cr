@@ -22,60 +22,9 @@ module AzuCLI
         @methods = ["welcome"] if @methods.empty?
       end
 
-      # Generate mailer method definitions using Carbon
-      def mailer_methods : String
-        @methods.map do |method_name|
-          <<-METHOD
-              def #{method_name}(to email : Carbon::Address, params : Hash(String, String) = {} of String => String, **values) : Message
-                data = params.dup
-                values.each { |key, value| data[key.to_s] = value.to_s }
-                Message.new(
-                  to: [email],
-                  from: Carbon::Address.new(from_name, from_email),
-                  subject: "#{method_name.split("_").map(&.capitalize).join(" ")}",
-                  text_body: render_text("#{@snake_case_name}/#{method_name}", data),
-                  html_body: render_html("#{@snake_case_name}/#{method_name}", data)
-                )
-              end
-          METHOD
-        end.join("\n\n")
-      end
-
-      # Generate async delivery methods if enabled
-      def async_methods : String
-        if @async
-          @methods.map do |method_name|
-            <<-ASYNC
-              # Deliver #{method_name} email asynchronously
-              def #{method_name}_later(to email : Carbon::Address, params : Hash(String, String) = {} of String => String, **values)
-                data = params.dup
-                values.each { |key, value| data[key.to_s] = value.to_s }
-                #{@camel_case_name}MailerJob.enqueue(
-                  action: "#{method_name}",
-                  to: email.address,
-                  params: data
-                )
-              end
-            ASYNC
-          end.join("\n\n")
-        else
-          ""
-        end
-      end
-
-      # Generate Carbon adapter configuration
-      def adapter_config : String
-        <<-CONFIG
-          # Select a delivery adapter at the application composition root. Never silently
-          # discard production mail through the development adapter.
-          unless ENV["CRYSTAL_ENV"]? == "production"
-            #{@camel_case_name}Mailer::Delivery.configure do |settings|
-              settings.adapter = Carbon::DevAdapter.new
-            end
-          end
-          # In production configure #{@camel_case_name}Mailer::Delivery with your
-          # Carbon::SendGridAdapter or Carbon::SmtpAdapter (separate dependencies).
-        CONFIG
+      # "password_reset" is mailed as "Password Reset".
+      def subject_for(method_name : String) : String
+        method_name.split("_").map(&.capitalize).join(" ")
       end
 
       # Teeplate renders these (it never calls a `filter`). Without async delivery (`--skip job`) nothing

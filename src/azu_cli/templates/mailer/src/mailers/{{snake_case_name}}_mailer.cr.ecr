@@ -6,11 +6,11 @@
 #   mailer = <%=camel_case_name%>Mailer.new
 #   email = mailer.welcome(to: Carbon::Address.new("user@example.com"), name: "John")
 #   email.deliver
-<%- if async %>
+<%- if async -%>
 #
 #   # Or send asynchronously:
 #   mailer.welcome_later(to: Carbon::Address.new("user@example.com"), name: "John")
-<%- end %>
+<%- end -%>
 
 require "carbon"
 
@@ -50,10 +50,35 @@ class <%=camel_case_name%>Mailer
   def from_name : String
     ENV["MAILER_FROM_NAME"]? || "<%=camel_case_name.split("Mailer").first%>"
   end
+<%- methods.each do |method_name| -%>
 
-<%=mailer_methods%>
+  def <%= method_name %>(to email : Carbon::Address, params : Hash(String, String) = {} of String => String, **values) : Message
+    data = params.dup
+    values.each { |key, value| data[key.to_s] = value.to_s }
+    Message.new(
+      to: [email],
+      from: Carbon::Address.new(from_name, from_email),
+      subject: "<%= subject_for(method_name) %>",
+      text_body: render_text("<%= snake_case_name %>/<%= method_name %>", data),
+      html_body: render_html("<%= snake_case_name %>/<%= method_name %>", data)
+    )
+  end
+<%- end -%>
+<%- if async -%>
+<%- methods.each do |method_name| -%>
 
-<%=async_methods%>
+  # Deliver <%= method_name %> email asynchronously
+  def <%= method_name %>_later(to email : Carbon::Address, params : Hash(String, String) = {} of String => String, **values)
+    data = params.dup
+    values.each { |key, value| data[key.to_s] = value.to_s }
+    <%= job_class_name %>.enqueue(
+      action: "<%= method_name %>",
+      to: email.address,
+      params: data
+    )
+  end
+<%- end -%>
+<%- end -%>
 
   # Render text template
   private def render_text(template : String, params : Hash(String, String)) : String
@@ -80,21 +105,28 @@ class <%=camel_case_name%>Mailer
   def self.preview(method_name : String)
     mailer = new
     case method_name
-<%- template_names.each do |method_name| %>
+<%- template_names.each do |method_name| -%>
     when "<%=method_name%>"
       mailer.<%=method_name%>(
         to: Carbon::Address.new("Preview User", "preview@example.com")
         # Add preview params here
       )
-<%- end %>
+<%- end -%>
     else
       raise "Unknown method: #{method_name}"
     end
   end
 end
 
-# Configure Carbon adapter based on environment
-<%=adapter_config%>
+# Select a delivery adapter at the application composition root. Never silently
+# discard production mail through the development adapter.
+unless ENV["CRYSTAL_ENV"]? == "production"
+  <%= camel_case_name %>Mailer::Delivery.configure do |settings|
+    settings.adapter = Carbon::DevAdapter.new
+  end
+end
+# In production configure <%= camel_case_name %>Mailer::Delivery with your
+# Carbon::SendGridAdapter or Carbon::SmtpAdapter (separate dependencies).
 
 {% if @top_level.has_constant?("Azu") && Azu.has_constant?("Dev") && Azu::Dev.has_constant?("IntegrationEvents") %}
   # Static sample; never includes real recipients or message content.

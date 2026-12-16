@@ -1,7 +1,29 @@
 require "../../spec_helper"
 require "teeplate"
+require "file_utils"
+require "compiler/crystal/formatter"
+
+# The mailer file the generator writes.
+private def mailer_source(generator : AzuCLI::Generate::Mailer) : String
+  dir = File.tempname("azu_mailer_render")
+  generator.render(dir)
+  File.read(Dir.glob("#{dir}/src/mailers/*_mailer.cr").first)
+ensure
+  FileUtils.rm_rf(dir) if dir
+end
 
 describe AzuCLI::Generate::Mailer do
+  it "writes files crystal tool format leaves alone, with a title-cased subject" do
+    dir = File.tempname("azu_mailer_format")
+    AzuCLI::Generate::Mailer.new("UserMailer", ["welcome", "password_reset"]).render(dir)
+    files = Dir.glob("#{dir}/src/**/*.cr")
+    files.size.should eq(2)
+    files.each { |file| Crystal.format(File.read(file)).should eq(File.read(file)) }
+    File.read(File.join(dir, "src/mailers/user_mailer.cr")).should contain(%(subject: "Password Reset"))
+  ensure
+    FileUtils.rm_rf(dir) if dir
+  end
+
   it "creates a mailer generator with name" do
     generator = AzuCLI::Generate::Mailer.new("UserMailer")
 
@@ -42,11 +64,11 @@ describe AzuCLI::Generate::Mailer do
     generator.camel_case_name.should eq("UserMailer")
   end
 
-  describe "#mailer_methods" do
+  describe "the generated mailer methods" do
     it "generates mailer method definitions" do
       generator = AzuCLI::Generate::Mailer.new("UserMailer", ["welcome"])
 
-      methods = generator.mailer_methods
+      methods = mailer_source(generator)
       methods.should contain("def welcome(to email : Carbon::Address")
       methods.should contain("Message.new")
       methods.should_not contain("Carbon::Email.new")
@@ -59,7 +81,7 @@ describe AzuCLI::Generate::Mailer do
       methods_list = ["welcome", "password_reset"]
       generator = AzuCLI::Generate::Mailer.new("UserMailer", methods_list)
 
-      methods = generator.mailer_methods
+      methods = mailer_source(generator)
       methods.should contain("def welcome")
       methods.should contain("def password_reset")
     end
@@ -67,16 +89,16 @@ describe AzuCLI::Generate::Mailer do
     it "includes template paths" do
       generator = AzuCLI::Generate::Mailer.new("UserMailer", ["welcome"])
 
-      methods = generator.mailer_methods
+      methods = mailer_source(generator)
       methods.should contain("user/welcome")
     end
   end
 
-  describe "#async_methods" do
+  describe "the generated asynchronous methods" do
     it "generates async delivery methods when enabled" do
       generator = AzuCLI::Generate::Mailer.new("UserMailer", ["welcome"], true)
 
-      async = generator.async_methods
+      async = mailer_source(generator)
       async.should contain("def welcome_later")
       async.should contain("UserMailerJob.enqueue(") # "UserMailer" and "User" both name UserMailer and its UserMailerJob
       async.should_not contain("perform_later")
@@ -85,24 +107,25 @@ describe AzuCLI::Generate::Mailer do
     it "returns empty string when async is disabled" do
       generator = AzuCLI::Generate::Mailer.new("UserMailer", ["welcome"], false)
 
-      async = generator.async_methods
-      async.should be_empty
+      async = mailer_source(generator)
+      async.should_not contain("_later")
+      async.should_not contain("MailerJob")
     end
 
     it "generates async methods for all mailer methods" do
       generator = AzuCLI::Generate::Mailer.new("UserMailer", ["welcome", "confirmation"])
 
-      async = generator.async_methods
+      async = mailer_source(generator)
       async.should contain("def welcome_later")
       async.should contain("def confirmation_later")
     end
   end
 
-  describe "#adapter_config" do
+  describe "the generated adapter configuration" do
     it "generates Carbon adapter configuration" do
       generator = AzuCLI::Generate::Mailer.new("UserMailer")
 
-      config = generator.adapter_config
+      config = mailer_source(generator)
       config.should contain("Carbon::DevAdapter")
       config.should contain("Carbon::SendGridAdapter")
       config.should contain("Carbon::SmtpAdapter")

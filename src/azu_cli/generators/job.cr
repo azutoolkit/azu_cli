@@ -122,81 +122,9 @@ module AzuCLI
         "#{OUTPUT_DIR.sub(/\A\.\//, "")}/#{@snake_case_name}_job.cr"
       end
 
-      # Get perform method body based on job type
-      def perform_method_body : String
-        if @parameters.empty?
-          <<-PERFORM
-              Log.info { "Processing #{@name} job" }
-
-              begin
-                # TODO: Implement job logic here
-                # Add your job logic here
-                # Example:
-                # - Send emails
-                # - Process data
-                # - Call external APIs
-                # - Generate reports
-
-                Log.info { "#{@name} job completed successfully" }
-              rescue ex
-                Log.error(exception: ex) { "Failed to process #{@name} job" }
-                raise ex # Let JoobQ handle retries
-              end
-          PERFORM
-        else
-          # Generate example usage of parameters
-          param_examples = [] of String
-          @parameters.each do |name, type|
-            ivar = "@" + name
-            case type.downcase
-            when "string", "text"
-              param_examples << %Q(Log.info { "Processing #{name}: "+#{ivar}.to_s })
-            when "int32", "int64", "integer"
-              param_examples << %Q(Log.info { "Processing #{name}: "+#{ivar}.to_s })
-            when "array"
-              param_examples << %Q(#{ivar}.each { |item| Log.info { "Processing item: "+item.to_s } })
-            when "hash"
-              param_examples << %Q(#{ivar}.each { |key, value| Log.info { "\#{key}: "+value.to_s } })
-            else
-              param_examples << %Q(Log.info { "Processing #{name}: "+#{ivar}.to_s })
-            end
-          end
-
-          <<-PERFORM
-              Log.info { "Starting #{@name} job with parameters" }
-
-              begin
-                # Log parameter values for debugging
-                #{param_examples.join("\n    ")}
-
-                # Add your job logic here
-                # Example:
-                # - Process the parameters
-                # - Send emails to users
-                # - Process data based on parameters
-                # - Call external APIs with parameters
-
-                Log.info { "#{@name} job completed successfully" }
-              rescue ex
-                Log.error(exception: ex) { "Failed to process #{@name} job" }
-                raise ex # Let JoobQ handle retries
-              end
-          PERFORM
-        end
-      end
-
       # Check if job has parameters
       def has_parameters? : Bool
         !@parameters.empty?
-      end
-
-      # Get error handling example
-      def error_handling_example : String
-        <<-ERROR_HANDLING
-          rescue ex
-            Log.error(exception: ex) { "Failed to process #{@name} job" }
-            raise ex # Let JoobQ handle retries
-        ERROR_HANDLING
       end
     end
   end
