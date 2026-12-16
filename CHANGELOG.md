@@ -2,6 +2,9 @@
 
 ## Unreleased - generated projects depend on azu 0.10 and session 1.1
 
+- Added: `azu dev`'s dashboard has a Features view (`F`) with the app's feature flags, and its Mailers view
+  lists the deliveries of `azu/mail` with transport, recipients, duration and error class. Both read what the
+  app exports over its telemetry socket; an app on an older azu shows them as unavailable.
 - Added: `azu generate auth --social github,google[,microsoft,discord]` adds social sign-in on Authly
   (`~> 2.0`, the release line that verifies ID tokens and binds the flow to its browser): the start and
   callback endpoints, an `Identity` model and migration, the sign-in buttons and the settings in `.env.example`.

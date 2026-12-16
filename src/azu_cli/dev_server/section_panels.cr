@@ -12,6 +12,11 @@ module AzuCLI::DevServer
                 when .database?
                   [{"Queries", @dashboard.value("database", "queries")}, {"Slow queries", @dashboard.value("database", "slow")},
                    {"N+1 patterns", @dashboard.value("database", "n_plus_one")}, {"Average time", @dashboard.value("database", "avg_ms", " ms")}]
+                when .mailers?
+                  [{"Delivered", @dashboard.value("mailers", "delivered")}, {"Failed", @dashboard.value("mailers", "failed")},
+                   {"Mailers with a preview", DiagnosticData.rows(@dashboard.section("mailers"), "registered", 100).size.to_s}]
+                when .features?
+                  [{"Flags", @dashboard.value("flags", "total")}, {"On", @dashboard.value("flags", "on")}]
                 when .auth?
                   [{"Backend", @dashboard.value("sessions", "backend")}, {"Active sessions", @dashboard.value("sessions", "active")}]
                 else [] of {String, String}
