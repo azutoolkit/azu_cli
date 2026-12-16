@@ -16,95 +16,59 @@ module AzuCLI
           super("openapi:generate", "Generate code from OpenAPI specification")
         end
 
-        # Override parse_args to also trigger custom parsing
-        def parse_args(args : Array(String))
-          super(args)
-          parse_arguments
+        def declares_options? : Bool
+          true
+        end
+
+        protected def usage_arguments : String
+          "<spec_path> [options]"
+        end
+
+        protected def options(parser : OptionParser) : Nil
+          parser.on("--spec PATH", "The OpenAPI specification (same as the argument)") { |path| @spec_path = path }
+          parser.on("--force", "Overwrite existing files") { @force = true }
+          parser.on("--models-only", "Generate only models, from the component schemas") { @models_only = true }
+          parser.on("--endpoints-only", "Generate only endpoints, requests and responses, from the paths") { @endpoints_only = true }
         end
 
         def execute : Result
-          parse_arguments
-
-          # Validate spec path
-          if @spec_path.empty?
-            spec_arg = get_arg(0)
-            if spec_arg.nil?
-              return error("OpenAPI spec path is required. Usage: azu openapi:generate <spec_path>")
-            end
-            @spec_path = spec_arg
-          end
-
-          # Check if file exists
-          unless File.exists?(@spec_path)
-            return error("OpenAPI spec file not found: #{@spec_path}")
-          end
+          return usage_error("--models-only and --endpoints-only exclude each other") if @models_only && @endpoints_only
+          return usage_error("openapi:generate takes one specification (got #{positional.join(" ")})") if positional.size > 1
+          @spec_path = positional.first if @spec_path.empty? && !positional.empty?
+          return usage_error("An OpenAPI specification is required: azu openapi:generate <spec_path>") if @spec_path.empty?
+          return error("OpenAPI spec file not found: #{@spec_path}") unless File.file?(@spec_path)
 
           Logger.info("Parsing OpenAPI specification: #{@spec_path}")
-
-          begin
-            # Create code generator
-            generator = AzuCLI::OpenAPI::CodeGenerator.new(@spec_path, @force)
-
-            # Generate code based on flags
-            if @models_only
-              generator.generate_models
-            elsif @endpoints_only
-              generator.generate_endpoints
-            else
-              generator.generate_all
-            end
-
-            success("Code generation completed successfully")
-          rescue ex : Exception
-            Logger.error("Failed to generate code: #{ex.message}")
-            error(ex.message || "Unknown error occurred")
+          generator = AzuCLI::OpenAPI::CodeGenerator.new(@spec_path, @force)
+          if @models_only
+            generator.generate_models
+          elsif @endpoints_only
+            generator.generate_endpoints
+          else
+            generator.generate_all
           end
+          success("Code generation completed successfully")
+        rescue ex : AzuCLI::OpenAPI::Names::Invalid
+          error("#{ex.message} Fix the specification; names become Crystal types, methods and file names.")
+        rescue ex : Exception
+          error("Failed to generate code: #{ex.message}")
         end
 
-        private def parse_arguments
-          OptionParser.parse(get_args) do |parser|
-            parser.banner = "Usage: azu openapi:generate <spec_path> [options]"
+        protected def help_notes : String
+          <<-HELP
+          Generates Crystal code from an OpenAPI 3.1 specification (YAML or JSON; 3.0 with limitations):
+            models in src/models/ from the component schemas
+            endpoints in src/endpoints/, requests in src/requests/ and responses in src/pages/ from the paths
 
-            parser.on("--spec PATH", "Path to OpenAPI specification file") { |path| @spec_path = path }
-            parser.on("--force", "Overwrite existing files") { @force = true }
-            parser.on("--models-only", "Generate only models") { @models_only = true }
-            parser.on("--endpoints-only", "Generate only endpoints") { @endpoints_only = true }
-            parser.on("--help", "Show help") {
-              show_help
-              exit(0)
-            }
-          end
+          An existing file is kept unless --force. A schema, property or path whose name is not a Crystal
+          name is refused.
+
+          Exit codes: 0 generated, 1 the specification could not be read or used, 2 invalid usage.
+          HELP
         end
 
-        def show_help
-          puts "Usage: azu openapi:generate <spec_path> [options]"
-          puts
-          puts "Generate Crystal code from an OpenAPI 3.1 specification file."
-          puts
-          puts "Arguments:"
-          puts "  <spec_path>           Path to OpenAPI specification file (YAML or JSON)"
-          puts
-          puts "Options:"
-          puts "  --spec PATH           Path to OpenAPI specification file"
-          puts "  --force               Overwrite existing files without prompting"
-          puts "  --models-only         Generate only models from schemas"
-          puts "  --endpoints-only      Generate only endpoints from paths"
-          puts "  --help                Show this help message"
-          puts
-          puts "Examples:"
-          puts "  azu openapi:generate openapi.yaml"
-          puts "  azu openapi:generate api-spec.json --force"
-          puts "  azu openapi:generate openapi.yaml --models-only"
-          puts
-          puts "The command will generate:"
-          puts "  - Models in src/models/ from component schemas"
-          puts "  - Endpoints in src/endpoints/ from paths"
-          puts "  - Request classes in src/requests/ from request bodies"
-          puts "  - Response classes in src/pages/ from responses"
-          puts
-          puts "Supported OpenAPI versions:"
-          puts "  - OpenAPI 3.1.x"
-          puts "  - OpenAPI 3.0.x (with limitations)"
+        def examples : Array(String)
+          ["azu openapi:generate openapi.yaml", "azu openapi:generate api-spec.json --force", "azu openapi:generate openapi.yaml --models-only"]
         end
       end
     end

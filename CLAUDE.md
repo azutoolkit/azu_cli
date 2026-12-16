@@ -354,6 +354,21 @@ Generators extend `Teeplate::FileTree`:
 - Use `pp` macro for inspecting values during development
 - Stack traces shown in debug mode on errors
 
+## The command contract (people, scripts and agents)
+
+- A command declares its options once: `declares_options?` true and `options(parser)` (`Commands::Base`). The base adds
+  `--help` (generated from the declaration plus `help_notes` and `examples`; never runs the command), `--ui` and `--json`.
+  An unknown option or a refused value is exit code 2 (`preflight`). `new`, `generate`, `help`, `mcp` and `jobs:*` still
+  parse by hand: `spec/azu_cli/commands/contract_spec.cr` holds that list, and it may only shrink
+- stdout is the command's data, written to `stdout` (the property), never with a bare `puts`; log lines go to stderr on a
+  pipe and with `--json`. `--json` prints exactly one document: the command's own when `native_json?`, else the CLI's
+  envelope `{ok, command, exit_code, message, output, error}` (`CLI#json_document`). A command that streams or needs a
+  terminal sets `supports_json?` false
+- Never read an answer from stdin without a terminal: use `confirmation(question, assumed)` (exit 2 without `--yes`)
+- `azu commands` (`Commands::Catalog`) is generated from the registry and the declarations; `azu context`
+  (`ProjectContext`) reads the project's files only and prints names of variables, never values. Both documents carry
+  `"v": 1`: add fields, do not rename them. Docs: `docs/command-reference/scripts-and-agents.md`
+
 ## Development commands (`dev`, `routes`, `console`, `doctor`)
 
 - A command answers with `Result#exit_code` (`usage_error` is 2); `machine_output?` keeps the CLI's own log lines off stdout

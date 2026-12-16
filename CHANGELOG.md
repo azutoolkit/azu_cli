@@ -25,6 +25,26 @@
   agent never hangs or has a prompt answered by piped input.
 - Fixed: `--env` now decides the database name inferred from the project, also when `AZU_ENV` is exported
   (`AZU_ENV=production azu db:drop --env test` named the production database).
+- Added: `azu context [--json]` describes the project from its files, without compiling or running anything:
+  name, module, type, the locked azu/cql/joobq versions, database adapter and migrations, models and their
+  tables, the routes written in `src/endpoints` with their request and response types, jobs, channels, and
+  the names in `.env.example` with whether each is set (never a value). It is the first call for an AI agent.
+- Added: `azu commands [--json]` lists every command with its aliases, options, examples and whether it takes
+  `--json`, plus the generator types, field types and exit codes: the CLI described as data.
+- Added: `--json` on every command that runs to an end: exactly one JSON document on stdout, log lines on
+  stderr. `routes`, `config`, `doctor`, `version`, `db:status`, `context` and `commands` print their data;
+  the others print `{"ok", "command", "exit_code", "message", "output", "error": {"kind", "message"}}`.
+  `--format json` on `routes` and `config` still works. Commands that stream or need a terminal refuse it.
+- Changed: `config`, `routes`, `doctor`, `undo`, `version`, `init`, `console`, `connect`, `joobq`, `dev`,
+  `session:setup`, `session:clear`, `openapi:export` and `openapi:generate` declare their options. Their
+  `--help` is generated from the declaration (and is what `azu help <command>` prints), so the help cannot list
+  an option the command does not take. `openapi:generate --help` no longer ends the process from inside the
+  parser, and `--models-only` with `--endpoints-only` is refused.
+- Changed: a mistake is reported once. An exception used to print up to four lines (logging middleware, error
+  middleware, plugin, CLI). An unknown command and a refused argument (`azu generate nosuchtype`) end with
+  exit code 2, not 1.
+- Fixed: `azu version` failed inside a project whose `shard.lock` holds a version YAML reads as a number
+  (`version: 1.1`).
 - Fixed: `azu db:seed` runs `src/db/seed.cr`, as the file's own header says, then `src/db/seeds/<env>/*.cr` and
   `src/db/seeds/shared/*.cr`. Seeds are compiled inside the project (its schema, models and initializers are
   loaded), each one that ran is recorded in `seed_versions` through the project's schema, and a recorded seed is

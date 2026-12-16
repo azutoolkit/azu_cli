@@ -19,7 +19,7 @@ module AzuCLI
       end
 
       def error(command : Commands::Base, error : Exception)
-        Logger.error("Command #{command.name} encountered an error: #{error.message}")
+        # The CLI reports the error, once; the backtrace is for --debug
         Logger.debug("Error backtrace: #{error.backtrace?.try(&.join("\n")) || "No backtrace"}")
       end
     end

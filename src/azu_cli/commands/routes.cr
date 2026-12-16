@@ -7,7 +7,6 @@ module AzuCLI
     # Lists the routes of the application in the current directory.
     class Routes < Base
       FORMATS      = ["table", "json"]
-      OPTIONS      = ["format", "method", "path", "ui"]
       HTTP_METHODS = %w[CONNECT DELETE GET HEAD OPTIONS PATCH POST PUT TRACE WEBSOCKET]
 
       # Replaced in specs: the project's code has to be compiled to know its routes.
@@ -21,16 +20,31 @@ module AzuCLI
         true
       end
 
-      def execute : Result
-        return show_help_result if has_option?("help")
-        if option = unknown_option(OPTIONS)
-          return usage_error("Unknown option #{option}. Run 'azu routes --help'")
-        end
+      @format = "table"
+      @method : String?
+      @path : String?
 
-        format = get_option("format", "table")
+      def declares_options? : Bool
+        true
+      end
+
+      def native_json? : Bool
+        true
+      end
+
+      protected def options(parser : OptionParser) : Nil
+        parser.on("--format FORMAT", "table (default) or json") { |value| @format = value }
+        parser.on("--method METHOD", "Only routes of this HTTP method (HEAD and OPTIONS routes Azu adds are hidden unless asked for)") { |value| @method = value }
+        parser.on("--path TEXT", "Only routes whose path contains TEXT") { |value| @path = value }
+      end
+
+      def execute : Result
+        return usage_error("azu routes takes no arguments (got #{positional.join(" ")})") unless positional.empty?
+
+        format = json? ? "json" : @format
         return usage_error("Unknown format '#{format}': use #{FORMATS.join(" or ")}") unless FORMATS.includes?(format)
 
-        method = has_option?("method") ? get_option("method") : nil
+        method = @method
         if method && !HTTP_METHODS.includes?(method.upcase)
           return usage_error("Unknown HTTP method '#{method}': use one of #{HTTP_METHODS.join(", ")}")
         end
@@ -38,7 +52,7 @@ module AzuCLI
         app_file = app_file_path
         return Result.error("#{app_file} not found: run 'azu routes' in the root of an Azu project") unless File.exists?(app_file)
 
-        table = AzuCLI::RouteListing::Table.new(self.class.loader.call(app_file)).filter(method: method, path: has_option?("path") ? get_option("path") : nil)
+        table = AzuCLI::RouteListing::Table.new(self.class.loader.call(app_file)).filter(method: method, path: @path)
         if format == "json"
           stdout.puts table.to_json
         elsif rich? && !table.entries.empty?
@@ -81,39 +95,20 @@ module AzuCLI
         "./src/#{Utils.project_name}.cr"
       end
 
-      private def show_help_result : Result
-        show_help
-        success
-      end
+      protected def help_notes : String
+        <<-HELP
+        Lists the routes of the application: method, path, endpoint class, request and response types
+        and the template helpers Azu registers for the endpoint. The application's code is compiled
+        and loaded (the server is not started), so the first run takes as long as a build. That runs the
+        top-level code of src/<project>.cr (initializers, .env loading, database connections); do not point
+        it at a production environment.
 
-      def show_help
-        stdout.puts <<-HELP
-          Usage: azu routes [options]
-
-          List the routes of the application: method, path, endpoint class, request and response types
-          and the template helpers Azu registers for the endpoint. The application's code is compiled
-          and loaded (the server is not started), so the first run takes as long as a build. That runs the
-          top-level code of src/<project>.cr (initializers, .env loading, database connections); do not point
-          it at a production environment.
-
-          Options:
-            --format FORMAT   table (default) or json
-            --method METHOD   Only routes of this HTTP method (the HEAD and OPTIONS routes Azu adds are hidden unless asked for)
-            --path TEXT       Only routes whose path contains TEXT
-            --ui MODE         rich (a card, the default on a terminal) or plain (the table)
-            --help            Show this help
-
-          Exit codes: 0 success, 1 the application could not be loaded, 2 invalid usage.
+        Exit codes: 0 success, 1 the application could not be loaded, 2 invalid usage.
         HELP
-        stdout.puts
-        stdout.puts "Examples:"
-        show_examples
       end
 
-      def show_examples
-        stdout.puts "  azu routes"
-        stdout.puts "  azu routes --method POST"
-        stdout.puts "  azu routes --path /posts --format json"
+      def examples : Array(String)
+        ["azu routes", "azu routes --method POST", "azu routes --path /posts --json"]
       end
     end
   end

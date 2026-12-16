@@ -8,13 +8,30 @@ module AzuCLI
         super("version", "Show Azu CLI version information")
       end
 
+      def declares_options? : Bool
+        true
+      end
+
+      def native_json? : Bool
+        true
+      end
+
       def execute : Result
+        return usage_error("azu version takes no arguments (got #{positional.join(" ")})") unless positional.empty?
+        return show_json if json?
         return show_card if rich?
 
         stdout.puts "Azu CLI v#{AzuCLI::VERSION}"
         stdout.puts "Crystal #{Crystal::VERSION}"
         locked = Version.locked_shards
         {"azu", "cql", "joobq"}.each { |shard| locked[shard]?.try { |version| stdout.puts "#{shard} #{version} (shard.lock)" } }
+        success
+      end
+
+      # {"azu_cli", "crystal", "locked": {shard => version}}: `locked` is the project's shard.lock, {} outside one.
+      private def show_json : Result
+        locked = Version.locked_shards.select { |shard, _| {"azu", "cql", "joobq"}.includes?(shard) }
+        stdout.puts({azu_cli: AzuCLI::VERSION, crystal: Crystal::VERSION, locked: locked}.to_json)
         success
       end
 
@@ -34,7 +51,7 @@ module AzuCLI
         locked = {} of String => String
         return locked unless File.exists?(path)
         shards = YAML.parse(File.read(path))["shards"]?.try(&.as_h?) || return locked
-        shards.each { |name, info| info["version"]?.try { |version| locked[name.as_s] = version.as_s } }
+        shards.each { |name, info| info["version"]?.try { |version| locked[name.to_s] = version.raw.to_s } }
         locked
       rescue YAML::ParseException
         {} of String => String

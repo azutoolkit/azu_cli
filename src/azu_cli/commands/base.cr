@@ -1,4 +1,5 @@
 require "option_parser"
+require "json"
 require "../ui"
 
 module AzuCLI
@@ -27,6 +28,32 @@ module AzuCLI
 
       def success? : Bool
         @success
+      end
+    end
+
+    # One option of a command, as `--help` and `azu commands --json` list it.
+    record Option, names : Array(String), value : String?, description : String do
+      include JSON::Serializable
+
+      # `-e NAME` and `--env NAME` are one option named by both, taking NAME.
+      def self.from(flags : Array(String), description : String) : Option
+        value = flags.compact_map { |flag| flag.split(/[ =]/, 2)[1]? }.first?
+        new(flags.map(&.split(/[ =]/, 2).first), value, description)
+      end
+    end
+
+    # An OptionParser that remembers what was declared on it.
+    class DeclaredOptions < OptionParser
+      getter declared = [] of Option
+
+      def on(flag : String, description : String, &block : String ->)
+        @declared << Option.from([flag], description)
+        super(flag, description, &block)
+      end
+
+      def on(short_flag : String, long_flag : String, description : String, &block : String ->)
+        @declared << Option.from([short_flag, long_flag], description)
+        super(short_flag, long_flag, description, &block)
       end
     end
 
@@ -103,23 +130,59 @@ module AzuCLI
         true
       end
 
-      private def build_parser : OptionParser
-        OptionParser.new do |parser|
-          parser.banner = "Usage: azu #{name} #{usage_arguments}\n\n#{description}\n\nOptions:"
-          options(parser)
-          parser.on("--ui MODE", "Output: rich, plain or json (default: rich on a terminal)") { }
-          if short_help?
-            parser.on("-h", "--help", "Show this help") { @help_requested = true }
-          else
-            parser.on("--help", "Show this help") { @help_requested = true }
-          end
-          parser.unknown_args { |before, after| @positional = before + after }
+      # Whether `--json` asked for one JSON document on stdout instead of text.
+      getter? json = false
+
+      # Whether the command can answer with one JSON document. A command that streams (a server, a watcher,
+      # an interactive session) cannot, and does not accept `--json`.
+      def supports_json? : Bool
+        declares_options?
+      end
+
+      # Whether `--json` is among the command's options.
+      def json_option? : Bool
+        supports_json?
+      end
+
+      # Whether the command prints a JSON document of its own with `--json` (the CLI then adds no envelope).
+      def native_json? : Bool
+        false
+      end
+
+      # What follows the options in the help: what the command does in detail, its exit codes.
+      protected def help_notes : String
+        ""
+      end
+
+      # Command lines shown at the end of the help and in `azu commands --json`.
+      def examples : Array(String)
+        [] of String
+      end
+
+      private def build_parser : DeclaredOptions
+        parser = DeclaredOptions.new
+        parser.banner = "Usage: azu #{name} #{usage_arguments}\n\n#{description}\n\nOptions:"
+        options(parser)
+        parser.on("--json", "Print one JSON document on stdout instead of text") { @json = true } if supports_json?
+        parser.on("--ui MODE", "Output: rich, plain or json (default: rich on a terminal)") { }
+        if short_help?
+          parser.on("-h", "--help", "Show this help") { @help_requested = true }
+        else
+          parser.on("--help", "Show this help") { @help_requested = true }
         end
+        parser.unknown_args { |before, after| @positional = before + after }
+        parser
+      end
+
+      # The options the command declares (empty for a command that still reads its arguments by hand).
+      def declared_options : Array(Option)
+        declares_options? ? build_parser.declared : [] of Option
       end
 
       private def parse_declared(args : Array(String)) : Nil
         @usage_problem = nil
         @help_requested = false
+        @json = false
         @positional = [] of String
         parser = build_parser
         @parser = parser
@@ -130,7 +193,15 @@ module AzuCLI
 
       # The help of a command that declares its options.
       def help_text : String
-        (@parser || build_parser).to_s
+        String.build do |text|
+          text << (@parser || build_parser)
+          notes = help_notes.strip
+          text << "\n\n" << notes unless notes.empty?
+          unless examples.empty?
+            text << "\n\nExamples:"
+            examples.each { |example| text << "\n  " << example }
+          end
+        end
       end
 
       # What the CLI answers before running the command: the help for `--help`, a usage error (exit code 2) for

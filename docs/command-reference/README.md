@@ -52,6 +52,8 @@ azu serve
 | `azu session:setup`, `azu session:clear` | Configure sessions and clear them | [session](azu-session.md) |
 | `azu openapi:generate`, `azu openapi:export` | Generate code from, or export, an OpenAPI document | [openapi](azu-openapi.md) |
 | `azu completion` | Print a shell completion script for bash, zsh or fish | [completion](azu-completion.md) |
+| `azu context` | Describe the project from its files (versions, models, routes, env names); `--json` for an agent | [scripts and agents](scripts-and-agents.md) |
+| `azu commands` | List every command with its options; `--json` is the machine-readable catalog | [scripts and agents](scripts-and-agents.md) |
 | `azu help [topic]`, `azu version` | Show the help (topics: `new`, `generate`, `db`, `serve`, `test`, `jobs`, `session`), or the version | below |
 
 Global behaviour, from the environment:

@@ -74,6 +74,12 @@ module AzuCLI
         puts "  openapi:export        Export an OpenAPI 3.1 spec from the code"
         puts "  openapi:generate      Generate code from an OpenAPI 3.1 spec"
         puts
+        puts "Scripts and AI agents:"
+        puts "  context                Describe the project (versions, models, routes, env names); --json for an agent"
+        puts "  commands               List every command with its options; --json is the machine-readable catalog"
+        puts "  Most commands take --json: exactly one JSON document on stdout, logs on stderr."
+        puts "  Exit codes: 0 success, 1 failure, 2 invalid usage. Nothing prompts without a terminal."
+        puts
         puts "Other Commands:"
         puts "  completion <shell>     Print a shell completion script (bash, zsh, fish)"
         puts "  version                Show version information"
@@ -100,6 +106,11 @@ module AzuCLI
       end
 
       private def show_command_help(command_name : String)
+        # A command that declares its options writes its own help: the same text as `azu <command> --help`.
+        if command = CLI.new.registry[command_name]?.try(&.new)
+          return stdout.puts(command.help_text) if command.declares_options?
+        end
+
         case command_name
         when "new"
           show_new_help
@@ -107,24 +118,8 @@ module AzuCLI
           show_generate_help
         when "db"
           show_db_help
-        when "dev"
-          Dev.new.show_help
-        when "connect"
-          Connect.new.show_help
-        when "routes"
-          Routes.new.show_help
-        when "config"
-          Config.new.show_help
-        when "console"
-          Console.new.show_help
         when "mcp"
           MCP.new.tap { |command| command.parse_args(["--help"]); command.execute }
-        when "doctor"
-          Doctor.new.show_help
-        when "serve", "s"
-          show_serve_help
-        when "test", "t"
-          show_test_help
         when "jobs"
           show_jobs_help
         when "session"
@@ -222,42 +217,6 @@ module AzuCLI
         puts "  azu db:migrate"
         puts "  azu db:rollback --steps 2"
         puts "  azu db:reset --force"
-      end
-
-      private def show_serve_help
-        puts "Usage: azu serve [options]"
-        puts
-        puts "Compile and run the application, rebuilding when sources change."
-        puts
-        puts "Options:"
-        puts "  --port, -p PORT          Server port"
-        puts "  --host, -h HOST          Server host"
-        puts "  --env, -e ENV            Environment"
-        puts "  --no-watch               Do not rebuild on changes"
-        puts "  --verbose, -v            Verbose output"
-        puts
-        puts "Examples:"
-        puts "  azu serve"
-        puts "  azu serve --port 8080 --host 0.0.0.0"
-      end
-
-      private def show_test_help
-        puts "Usage: azu test [files] [options]"
-        puts
-        puts "Run application tests with Crystal spec."
-        puts
-        puts "Options:"
-        puts "  --watch, -w              Run tests in watch mode"
-        puts "  --coverage, -c           Enable coverage reporting"
-        puts "  --verbose, -v            Enable verbose output"
-        puts "  --parallel, -p           Run tests in parallel"
-        puts "  --filter, -f <pattern>   Run examples matching pattern"
-        puts
-        puts "Examples:"
-        puts "  azu test"
-        puts "  azu test spec/models/"
-        puts "  azu test --watch"
-        puts "  azu test --filter User"
       end
 
       private def show_jobs_help

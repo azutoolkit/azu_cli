@@ -1,7 +1,7 @@
 # Azu CLI Reference
 
 Quick reference for the Azu CLI commands. For detail, see [docs/](docs/). `azu help` lists the commands;
-`azu help <new|generate|db|serve|dev|routes|console|doctor|test|jobs|session>` shows more. `azu --help` and `azu --version` are not
+`azu help <command>` and `azu <command> --help` show more. `azu --help` and `azu --version` are not
 options: use `azu help` and `azu version`.
 
 ## Project Commands
@@ -155,12 +155,26 @@ azu openapi:export [--output FILE] [--format yaml|json] [--project NAME] [--vers
 azu openapi:generate <spec> [--force] [--models-only] [--endpoints-only]
 ```
 
+## Scripts and AI agents
+
+```bash
+azu context [--json]           # The project from its files: versions, database, models, routes, jobs, env names
+azu commands [--json]          # Every command with its options, the generator types and the exit codes
+azu <command> --json           # Exactly one JSON document on stdout; log lines go to stderr
+azu <command> --help           # Usage, options, notes and examples; never runs the command
+```
+
+Exit codes: `0` success, `1` failure, `2` invalid usage (an unknown command or option, a bad value, a confirmation
+without a terminal and without `--yes`). `dev`, `serve`, `test`, `console`, `connect`, `joobq`, `jobs:worker`,
+`jobs:ui` and `completion` do not take `--json`. See
+[docs/command-reference/scripts-and-agents.md](docs/command-reference/scripts-and-agents.md).
+
 ## Other
 
 ```bash
 azu completion bash|zsh|fish   # shell completion script
-azu version
-azu help [new|generate|db|serve|dev|routes|console|doctor|test|jobs|session]
+azu version [--json]
+azu help [command]             # the same text as azu <command> --help
 ```
 
 ## Common Workflows

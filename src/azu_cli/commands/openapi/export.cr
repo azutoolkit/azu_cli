@@ -22,21 +22,34 @@ module AzuCLI
           AzuCLI::OpenAPI::Exporter.new(app_file).run(title, version)
         end
 
-        @help = false
-        @usage_problem : String? = nil
+        @format_given = false
 
         def initialize
           super("openapi:export", "Export the OpenAPI document of the application")
         end
 
+        def declares_options? : Bool
+          true
+        end
+
+        protected def options(parser : OptionParser) : Nil
+          parser.on("--output PATH", "Output file (default: openapi.yaml)") { |path| @output_path = path }
+          parser.on("--format FORMAT", "yaml or json (default: from the file extension, else yaml)") do |format|
+            @format = format.downcase
+            @format_given = true
+          end
+          parser.on("--project NAME", "API title (default: the shard name)") { |name| @project_name = name }
+          parser.on("--version VERSION", "API version (default: 1.0.0)") { |version| @version = version }
+        end
+
         def parse_args(args : Array(String))
-          super(args)
-          parse_arguments
+          @format_given = false
+          super
+          infer_format unless @format_given
         end
 
         def execute : Result
-          return show_help_result if @help
-          @usage_problem.try { |problem| return usage_error(problem) }
+          return usage_error("openapi:export takes no arguments (got #{positional.join(" ")})") unless positional.empty?
           return usage_error("Unknown format '#{@format}': use #{FORMATS.join(" or ")}") unless FORMATS.includes?(@format)
 
           app_file = "./src/#{Utils.project_name}.cr"
@@ -58,56 +71,27 @@ module AzuCLI
           raise AzuCLI::OpenAPI::Exporter::Error.new("cannot write #{@output_path}: #{ex.message}")
         end
 
-        private def parse_arguments
-          format_given = false
-          OptionParser.parse(get_args) do |parser|
-            parser.on("--output PATH", "Output file path") { |path| @output_path = path }
-            parser.on("--format FORMAT", "Output format (yaml, json)") do |format|
-              @format = format.downcase
-              format_given = true
-            end
-            parser.on("--project NAME", "API title") { |name| @project_name = name }
-            parser.on("--version VERSION", "API version") { |version| @version = version }
-            parser.on("-h", "--help", "Show help") { @help = true }
-            parser.invalid_option { |option| @usage_problem = "Unknown option #{option}. Run 'azu openapi:export --help'" }
-            parser.missing_option { |option| @usage_problem = "#{option} needs a value" }
-          end
-          return if format_given
+        private def infer_format : Nil
           case File.extname(@output_path)
           when ".json"         then @format = "json"
           when ".yaml", ".yml" then @format = "yaml"
           end
         end
 
-        private def show_help_result : Result
-          show_help
-          success
+        protected def help_notes : String
+          <<-HELP
+          Writes the OpenAPI 3.1 document of the application: every route of an Azu::Endpoint (scopes and mounted
+          apps included), its parameters, request bodies with their validation rules, and response schemas. The
+          document is built by Azu::OpenAPI from the endpoint contracts, so the application's code is compiled
+          and loaded (the server is not started); the first run takes as long as a build. That runs the top-level
+          code of src/<project>.cr; do not point it at a production environment.
+
+          Exit codes: 0 success, 1 the application could not be loaded, 2 invalid usage.
+          HELP
         end
 
-        def show_help
-          stdout.puts <<-HELP
-            Usage: azu openapi:export [options]
-
-            Write the OpenAPI 3.1 document of the application: every route of an Azu::Endpoint (scopes and mounted
-            apps included), its parameters, request bodies with their validation rules, and response schemas. The
-            document is built by Azu::OpenAPI from the endpoint contracts, so the application's code is compiled
-            and loaded (the server is not started); the first run takes as long as a build. That runs the top-level
-            code of src/<project>.cr; do not point it at a production environment.
-
-            Options:
-              --output PATH       Output file [default: openapi.yaml]
-              --format FORMAT     yaml or json [default: from the file extension, else yaml]
-              --project NAME      API title [default: the shard name]
-              --version VERSION   API version [default: 1.0.0]
-              --help              Show this help
-
-            Exit codes: 0 success, 1 the application could not be loaded, 2 invalid usage.
-
-            Examples:
-              azu openapi:export
-              azu openapi:export --output docs/openapi.json
-              azu openapi:export --project "Blog API" --version 2.0.0
-            HELP
+        def examples : Array(String)
+          ["azu openapi:export", "azu openapi:export --output docs/openapi.json", %(azu openapi:export --project "Blog API" --version 2.0.0)]
         end
       end
     end

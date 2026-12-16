@@ -88,7 +88,8 @@ describe AzuCLI::Commands::Doctor do
     result.exit_code.should eq 2
 
     _, help = run_command(AzuCLI::Commands::Doctor.new, ["--help"])
-    AzuCLI::Commands::Doctor::OPTIONS.each { |option| help.should contain("--#{option}") }
+    AzuCLI::Commands::Doctor.new.declared_options.each { |option| help.should contain(option.names.last) }
+    help.should contain("--json")
     %w(crystal shards dependencies database env secrets port docker gitignore).each { |id| help.should contain(id) }
   end
 

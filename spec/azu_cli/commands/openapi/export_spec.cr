@@ -22,7 +22,7 @@ private def run_export(dir : String, args : Array(String), loader = nil)
   command = AzuCLI::Commands::OpenAPI::Export.new
   command.stdout = IO::Memory.new
   command.parse_args(args)
-  result = Dir.cd(dir) { command.execute }
+  result = Dir.cd(dir) { command.preflight || command.execute }
   {result: result, asked: asked}
 ensure
   AzuCLI::Commands::OpenAPI::Export.loader = original.not_nil!
@@ -185,12 +185,15 @@ describe AzuCLI::Commands::OpenAPI::Export do
     end
   end
 
-  describe "#show_help" do
-    it "displays help information" do
-      command = AzuCLI::Commands::OpenAPI::Export.new
+  describe "--help" do
+    it "lists the options and writes no document" do
+      in_tmp_project do
+        result, help = run_command(AzuCLI::Commands::OpenAPI::Export.new, ["--help"])
 
-      # Just ensure it doesn't crash
-      command.show_help
+        result.success?.should be_true
+        %w[output format project version].each { |option| help.should contain("--#{option}") }
+        File.exists?("openapi.yaml").should be_false
+      end
     end
   end
 end

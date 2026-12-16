@@ -26,6 +26,10 @@ module AzuCLI
         true
       end
 
+      def supports_json? : Bool
+        false
+      end
+
       protected def usage_arguments : String
         "[bash|zsh|fish]"
       end

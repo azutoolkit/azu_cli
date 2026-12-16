@@ -422,6 +422,34 @@ check_openapi() {
 
 # `azu config`: the effective configuration of the app, as text and as JSON, one section, the exit codes it documents.
 # It must never print a secret, and a new project has no config/azu.yml (the CLI is configured by the environment).
+# `azu db:seed` runs src/db/seed.cr and the tracked seeds with the project's models, once each.
+check_seeds() {
+  step "azu db:seed"
+  local db="db/${NAME}_development.db" tracked=src/db/seeds/development/001_posts.cr
+  cp src/db/seed.cr "$WORK/seed.cr.orig"
+  echo 'Post.new("Seeded", "from seed.cr", true).save!' >>src/db/seed.cr
+  echo 'Post.new("Tracked", "from a tracked seed", false).save!' >"$tracked"
+
+  "$AZU_BIN" db:seed --status 2>/dev/null >"$WORK/seed_status.txt" || fail "azu db:seed --status failed"
+  [ "$(cat "$WORK/seed_status.txt")" = "$(printf 'pending\tseed\npending\t001_posts')" ] ||
+    fail "azu db:seed --status before seeding printed: $(cat "$WORK/seed_status.txt")"
+  "$AZU_BIN" db:seed || fail "azu db:seed failed"
+  [ "$(sqlite3 "$db" 'select group_concat(title) from (select title from posts order by id)')" = "Seeded,Tracked" ] ||
+    fail "azu db:seed did not run seed.cr and then the tracked seed"
+  echo "ok: seed.cr and the tracked seed ran, in that order, with the project's models"
+
+  "$AZU_BIN" db:seed || fail "the second azu db:seed failed"
+  [ "$(sqlite3 "$db" 'select count(*) from posts')" = 2 ] || fail "a seed that already ran ran again"
+  "$AZU_BIN" db:seed --status 2>/dev/null | grep -q "^ran	001_posts$" || fail "azu db:seed --status does not report the seed as ran"
+  echo "ok: a recorded seed is skipped the next time, and --status reports it"
+  ls -a | grep -q '^\.azu_seed' && fail "azu db:seed left its script behind"
+
+  # Back to an empty table whose next id is 1: the CRUD checks below expect /posts/1.
+  sqlite3 "$db" "delete from posts; delete from seed_versions; delete from sqlite_sequence where name = 'posts';"
+  cp "$WORK/seed.cr.orig" src/db/seed.cr
+  rm -f "$tracked"
+}
+
 check_config() {
   [ ! -e config/azu.yml ] || fail "azu new wrote config/azu.yml, which the CLI no longer reads"
   echo "ok: the project has no config/azu.yml"
@@ -689,6 +717,7 @@ shards install
 if [ "$SCAFFOLD" = 1 ]; then
   step "create and migrate the database (azu db:setup)"
   "$AZU_BIN" db:setup
+  [ "$DB" = sqlite ] && check_seeds
 fi
 
 ENTRY=src/server.cr

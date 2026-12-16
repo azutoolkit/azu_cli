@@ -21,6 +21,14 @@ module AzuCLI::Commands::Jobs
     @parser : OptionParser?
     ADAPTER = {{ read_file("#{__DIR__}/../integrations/jobs_operator.cr") }}
 
+    def native_json? : Bool
+      true
+    end
+
+    def json_option? : Bool
+      !{"jobs:worker", "jobs:ui"}.includes?(name)
+    end
+
     def parse_args(args : Array(String))
       super(args)
       @parse_error = nil

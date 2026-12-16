@@ -57,6 +57,10 @@ module AzuCLI
         true
       end
 
+      def supports_json? : Bool
+        false
+      end
+
       # `-h` is the host here, as it always was.
       protected def short_help? : Bool
         false

@@ -28,7 +28,7 @@ module AzuCLI
       def on_error(command : Commands::Base, error : Exception)
         return unless command.name == "generate"
 
-        Logger.error("Generator plugin error: #{error.message}")
+        Logger.debug("Generator plugin error: #{error.message}")
       end
 
       private def validate_generator_args(args : Array(String))

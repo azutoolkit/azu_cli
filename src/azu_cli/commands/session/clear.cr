@@ -9,9 +9,7 @@ module AzuCLI
       # Ends every session the app keeps server-side (Redis). Cookie and memory sessions cannot be cleared
       # from here: the command says why and what to do instead, without asking first.
       class Clear < Base
-        OPTIONS  = ["backend", "b", "force", "f"]
         BACKENDS = %w[cookie redis memory]
-        USAGE    = "Usage: azu session:clear [--backend cookie|redis|memory] [--force]"
         # The keys the session shard's RedisStore writes (`RedisStore#prefixed`: "session:<id>"). The prefix is
         # not per app, so every session in the Redis database goes.
         REDIS_KEY_PATTERN = "session:*"
@@ -27,17 +25,18 @@ module AzuCLI
           super("session:clear", "Clear all application sessions")
         end
 
-        def parse_args(args : Array(String))
-          super(args)
-          @force = has_option?("force") || has_option?("f")
-          @backend = value_option("backend", "b")
+        def declares_options? : Bool
+          true
+        end
+
+        protected def options(parser : OptionParser) : Nil
+          parser.on("-b TYPE", "--backend TYPE", "cookie, redis or memory (default: read from the session initializer)") { |value| @backend = value }
+          parser.on("-f", "--force", "Do not ask first") { @force = true }
+          parser.on("-y", "--yes", "Same as --force") { @force = true }
         end
 
         def execute : Result
-          return show_help_result if has_option?("help") || has_option?("h")
-          if problem = usage_problem
-            return usage_error("#{problem}. #{USAGE}")
-          end
+          return usage_error("session:clear takes no arguments (got #{positional.join(" ")})") unless positional.empty?
 
           backend = @backend || detected_backend
           return backend if backend.is_a?(Result)
@@ -50,7 +49,7 @@ module AzuCLI
           when "redis"
             clear_redis_sessions
           else
-            usage_error("Unknown session backend #{backend.inspect}: use #{BACKENDS.join(", ")}. #{USAGE}")
+            usage_error("Unknown session backend #{backend.inspect}: use #{BACKENDS.join(", ")}.")
           end
         end
 
@@ -67,16 +66,6 @@ module AzuCLI
             break if cursor == "0"
           end
           deleted
-        end
-
-        private def usage_problem : String?
-          if option = unknown_option(OPTIONS)
-            "Unknown option #{option}"
-          elsif @backend == ""
-            "--backend needs a value: #{BACKENDS.join(", ")}"
-          elsif !@args.empty?
-            "session:clear takes no arguments (got #{@args.join(" ")})"
-          end
         end
 
         private def clear_redis_sessions : Result
@@ -141,31 +130,19 @@ module AzuCLI
                   "Pass --backend #{BACKENDS.join("|")}.")
         end
 
-        private def show_help_result : Result
-          show_help
-          success
-        end
+        protected def help_notes : String
+          <<-HELP
+          Deletes the sessions kept in Redis: every #{REDIS_KEY_PATTERN} key in REDIS_URL's database, SCAN by SCAN,
+          including the sessions of other apps that share that database. It prints the target as
+          scheme://host:port/database (never the user or password) and asks first unless --force.
+          Without --backend, the backend is inferred only when src/initializers/session.cr is, as written, a
+          file `azu session:setup` or `azu generate auth` writes for this project (line ends and trailing blank
+          lines aside); SESSION_BACKEND is used only when that file does not exist. An edited initializer makes
+          it refuse: pass --backend. Cookie and memory sessions cannot be cleared from here: the command says
+          what to do instead, without asking.
 
-        def show_help
-          stdout.puts <<-HELP
-            #{USAGE}
-
-            Deletes the sessions kept in Redis: every #{REDIS_KEY_PATTERN} key in REDIS_URL's database, SCAN by SCAN,
-            including the sessions of other apps that share that database. It prints the target as
-            scheme://host:port/database (never the user or password) and asks first unless --force.
-            Without --backend, the backend is inferred only when src/initializers/session.cr is, as written, a
-            file `azu session:setup` or `azu generate auth` writes for this project (line ends and trailing blank
-            lines aside); SESSION_BACKEND is used only when that file does not exist. An edited initializer makes
-            it refuse: pass --backend. Cookie and memory sessions cannot be cleared from here: the command says
-            what to do instead, without asking.
-
-            Options:
-              -b, --backend <type>  cookie, redis or memory
-              -f, --force           Do not ask first
-              -h, --help            Show this help
-
-            Exit codes: 0 cleared, 1 not cleared, 2 invalid usage.
-            HELP
+          Exit codes: 0 cleared, 1 not cleared, 2 invalid usage (also: no terminal to ask on, and no --force).
+          HELP
         end
       end
     end
