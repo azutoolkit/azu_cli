@@ -10,7 +10,7 @@ module AzuCLI
 
       # The release the generated jobs, worker and initializer are compiled against (the project
       # template's shard.yml uses it too).
-      VERSION = "~> 0.5.1"
+      VERSION = "~> 0.8"
 
       property project_name : String
       property redis_url : String

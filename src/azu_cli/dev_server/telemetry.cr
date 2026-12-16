@@ -288,22 +288,61 @@ module AzuCLI
       def initialize(@queues : Array(String), @url : String? = ENV["REDIS_URL"]?)
       end
 
+      CURRENT = "joobq:v1"
+      LEGACY  = "joobq"
+      FIELDS  = 8
+
+      # The per-process processing lists of a queue (`joobq:v1:processing:<queue>:<owner>`).
+      private def processing_lists(redis : Redis, queue : String) : Array(String)
+        lists = [] of String
+        cursor = "0"
+        loop do
+          reply = redis.scan(cursor, match: "#{CURRENT}:processing:#{queue}:*", count: 500)
+          cursor = reply[0].as(String)
+          reply[1].as(Array).each { |key| lists << key.as(String) }
+          break if cursor == "0" || lists.size > 1000
+        end
+        lists
+      end
+
+      private def number(value) : Int64
+        case value
+        when Int64  then value
+        when String then value.to_i64? || 0_i64
+        else             0_i64
+        end
+      end
+
       def sample : Events::JobsSample
         redis = Redis.new(url: @url, host: ENV["REDIS_HOST"]? || "localhost",
           port: (ENV["REDIS_PORT"]? || "6379").to_i, password: ENV["REDIS_PASS"]?,
           connect_timeout: 1.second, command_timeout: 1.second)
+        # Both layouts are read and added: JoobQ 0.8 keeps its keys under `joobq:v1:` (and one processing list
+        # per worker process), earlier releases used the bare queue name and `joobq:`. Only one of them has data.
+        owned = @queues.map { |queue| processing_lists(redis, queue) }
         counts = redis.pipelined do |pipeline|
           @queues.each do |queue|
+            pipeline.llen("#{CURRENT}:queue:#{queue}")
             pipeline.llen(queue)
-            pipeline.llen("joobq:processing:#{queue}")
-            pipeline.hget("joobq:dead_letter:counts", queue)
-            pipeline.hget("joobq:stats:completed", queue)
+            pipeline.llen("#{CURRENT}:processing:#{queue}")
+            pipeline.llen("#{LEGACY}:processing:#{queue}")
+            pipeline.hget("#{CURRENT}:dead_letter:counts", queue)
+            pipeline.hget("#{LEGACY}:dead_letter:counts", queue)
+            pipeline.hget("#{CURRENT}:stats:completed", queue)
+            pipeline.hget("#{LEGACY}:stats:completed", queue)
           end
+          owned.each(&.each { |list| pipeline.llen(list) })
         end
+        offset = @queues.size * FIELDS
         queues = @queues.each_with_index.map do |(name, index)|
-          Events::Queue.new(name, counts[index * 4].as(Int64), counts[index * 4 + 1].as(Int64),
-            counts[index * 4 + 2].as(String?).try(&.to_i64) || 0_i64,
-            counts[index * 4 + 3].as(String?).try(&.to_i64) || 0_i64)
+          at = index * FIELDS
+          processing = number(counts[at + 2]) + number(counts[at + 3])
+          owned[index].each do
+            processing += number(counts[offset])
+            offset += 1
+          end
+          Events::Queue.new(name, number(counts[at]) + number(counts[at + 1]), processing,
+            number(counts[at + 4]) + number(counts[at + 5]), number(counts[at + 6]) + number(counts[at + 7]))
         end.to_a
         Events::JobsSample.new(queues)
       rescue ex

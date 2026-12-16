@@ -41,7 +41,7 @@ The boot file must configure stores without starting workers or a web server. Th
 
 ### Supported stores
 
-The bundled provider uses `JoobQ.store` on JoobQ 0.4.2, and selects `JoobQ::Runtime.store` when that namespace exists. Queue metrics, worker heartbeats and atomic dead-letter replay are discovered from the installed engine API. The published 0.4.2 release has no atomic DLQ API; its replay action is disabled. Atomic replay and worker registry support are verified on JoobQ commit `b38961d62ef1d70237a6f701b9af8ff34c9dbe8b`. Unsupported metrics remain empty or null; the worker card says unavailable when there is no registry API. Workers must publish their registry heartbeats to appear.
+The bundled provider uses `JoobQ.store` on JoobQ 0.4.2, and selects `JoobQ::Runtime.store` when that namespace exists. Queue metrics, worker heartbeats and atomic dead-letter replay are discovered from the installed engine API. The published 0.4.2 release has no atomic DLQ API; its replay action is disabled. Atomic replay and worker registry support are verified on JoobQ commit `b38961d62ef1d70237a6f701b9af8ff34c9dbe8b`, 0.5.1 and 0.8.3 (the release new projects pin). Unsupported metrics remain empty or null; the worker card says unavailable when there is no registry API. Workers must publish their registry heartbeats to appear.
 
 When the boot file loads JoobQ Pro workflows, the provider reads active executions from `JoobQPro::Workflows::Runtime.store?`, including step state and attempts. The step tree includes dependencies from the stored workflow definition.
 

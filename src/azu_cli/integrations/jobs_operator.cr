@@ -5,6 +5,15 @@ require "json"
 module AzuJobsOperator
   class UsageError < Exception
   end
+
+  # JoobQ 0.8 keeps its keys under `joobq:v1:` and names them in `JoobQ::Keys`; earlier releases used `joobq:`.
+  def self.completed_key : String
+    {% if JoobQ.has_constant?("Keys") %}
+      JoobQ::Keys.stat("completed")
+    {% else %}
+      "joobq:stats:completed"
+    {% end %}
+  end
 end
 
 begin
@@ -34,7 +43,7 @@ begin
            when "status"
              rows = selected.map do |name|
                {name: name, pending: store.queue_size(name), processing: store.processing_queue_size(name),
-                completed: store.redis.hget("joobq:stats:completed", name).try(&.to_i64) || 0_i64,
+                completed: store.redis.hget(AzuJobsOperator.completed_key, name).try(&.to_i64) || 0_i64,
                 dlq: JoobQ::DeadLetterQueue.new(store.redis).count(name), paused: store.paused?(name)}
              end
              {queues: rows, workers: JoobQ::WorkerRegistry.all(store.redis)}.to_json

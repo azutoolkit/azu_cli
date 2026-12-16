@@ -2,6 +2,10 @@
 
 ## Unreleased - one command contract: declared options, exit code 2, a clean stdout
 
+- Changed: new projects with jobs pin JoobQ `~> 0.8` (was `~> 0.5.1`). JoobQ 0.8 keeps its Redis keys under
+  `joobq:v1:` with one processing list per worker process; `jobs:status` reads the completed counter from there, and
+  the Jobs card of `azu dev` reads both layouts, so it also shows the queues of an application still on 0.5. An
+  existing application is not changed: `jobs:*` keep working with the JoobQ it has installed.
 - Added: `azu test --json` prints one document with the counts and the failing examples (`file`, `line`,
   `description`) and sends the output of `crystal spec` to stderr; `compiled` says whether the specs built.
 - Changed: `jobs:*`, `mcp` and `help` follow the command contract. They share the generated `--help`, an unknown

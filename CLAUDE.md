@@ -146,7 +146,7 @@ make e2e
 - `src/db/schema.cr` declares every table (`Azu::CQL.schema`); the model generator registers a created table there once
 - Supports PostgreSQL, MySQL, SQLite (only SQLite runs without a server: the e2e gate uses it)
 - Models include `CQL::ActiveRecord::Model(Int64)` and bind to the schema with `db_context`
-- Generated projects depend on azu `~> 1.5`, cql `~> 1.1`, session `~> 1.1` and, with jobs, joobq `Generate::JoobQ::VERSION` (`~> 0.5.1`: JoobQ 0.8 moved its Redis keys under `joobq:v1:`, and `jobs:*`, `integrations/jobs_operator.cr` and the dev dashboard's sampler read the old ones; move the pin only together with them); the drivers are `pg ~> 0.31.0`, `mysql ~> 0.18.0`, `sqlite3 ~> 0.24.0` (`templates/project/shard.yml.ecr` is the one place; the e2e gates compile against it)
+- Generated projects depend on azu `~> 1.5`, cql `~> 1.1`, session `~> 1.1` and, with jobs, joobq `Generate::JoobQ::VERSION` (`~> 0.8`: its Redis keys are under `joobq:v1:`, with one processing list per worker process. `jobs:*` and `integrations/jobs_operator.cr` go through the installed JoobQ's store, the dev dashboard's sampler reads both layouts by key name, and `scripts/check_joobq_adapter.sh` and `scripts/check_jobs_commands.py` check them against a real Redis: change a key name only together with those); the drivers are `pg ~> 0.31.0`, `mysql ~> 0.18.0`, `sqlite3 ~> 0.24.0` (`templates/project/shard.yml.ecr` is the one place; the e2e gates compile against it)
 
 ### Code Generation Workflow
 

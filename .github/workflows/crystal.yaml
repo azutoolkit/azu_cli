@@ -216,10 +216,10 @@ jobs:
             /tmp/azu-spark-e2e-*/evidence/report.json
           retention-days: 3
 
-  # The three JoobQ versions only differ in which one the adapter is compiled against, so one job runs them in turn
+  # The four JoobQ versions only differ in which one the adapter is compiled against, so one job runs them in turn
   # against the one Redis service.
   joobq-adapter:
-    name: live JoobQ adapter (0.4.2, b38961d, 0.5.1)
+    name: live JoobQ adapter (0.4.2, b38961d, 0.5.1, 0.8.3)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     container:
@@ -239,8 +239,9 @@ jobs:
           REDIS_PORT: "6379"
         run: |
           status=0
-          # JoobQ 0.5.1 includes empty-worker and typed queue-discovery fixes.
-          for ref in 0.4.2 b38961d62ef1d70237a6f701b9af8ff34c9dbe8b 0.5.1; do
+          # JoobQ 0.5.1 includes empty-worker and typed queue-discovery fixes; 0.8 keeps its keys under joobq:v1:
+          # and is what new projects pin.
+          for ref in 0.4.2 b38961d62ef1d70237a6f701b9af8ff34c9dbe8b 0.5.1 0.8.3; do
             echo "::group::JoobQ $ref"
             JOOBQ_REF=$ref scripts/check_joobq_adapter.sh || { echo "::error::the adapter check failed against JoobQ $ref"; status=1; }
             echo "::endgroup::"

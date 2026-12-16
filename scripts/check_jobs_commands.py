@@ -56,7 +56,7 @@ with tempfile.TemporaryDirectory(prefix="azu-jobs-commands-") as temporary:
         run([binary, "generate", "joobq", "--force", "--queue", "probe", "--workers", "2"])
         assert 'job_class: "ExampleJob"' in (app / "config/joobq.development.yml").read_text()
         lock = (app / "shard.lock").read_text()
-        for shard, prefix in [('azu', '1.'), ('cql', '1.'), ('joobq', '0.5.')]:
+        for shard, prefix in [('azu', '1.'), ('cql', '1.'), ('joobq', '0.8.')]:
             version = re.search(r'  ' + shard + r':\n    git: [^\n]+\n    version: ([^\n]+)', lock)
             assert version and version[1].startswith(prefix), lock
             print(f'{shard}: {version[1]}', flush=True)
@@ -66,7 +66,7 @@ with tempfile.TemporaryDirectory(prefix="azu-jobs-commands-") as temporary:
         (app / "seed_jobs.cr").write_text('''require "./src/initializers/joobq"
 3.times { ExampleJob.enqueue(message: "integration") }
 redis = JoobQ.store.redis
-redis.lpush("joobq:processing:probe", "held-by-another-worker")
+redis.lpush("joobq:v1:processing:probe", "held-by-another-worker")
 2.times do
   job = ExampleJob.new(message: "retry integration")
   JoobQ::DeadLetterQueue.add(redis, Time.utc.to_unix_ms, [job.to_json])
@@ -77,37 +77,37 @@ end
         assert (before['pending'], before['processing'], before['dlq']) == (3, 1, 2), before
         preview = cli("jobs:clear", "--queue=probe", "--dry-run")
         assert preview['jobs'] == 3 and preview['dry_run'], preview
-        assert redis_command("LLEN", "probe") == "3"
+        assert redis_command("LLEN", "joobq:v1:queue:probe") == "3"
         cli("jobs:clear", "--queue=probe", "--force")
-        assert redis_command("LLEN", "probe") == "0"
-        assert redis_command("LLEN", "joobq:processing:probe") == "1"
+        assert redis_command("LLEN", "joobq:v1:queue:probe") == "0"
+        assert redis_command("LLEN", "joobq:v1:processing:probe") == "1"
         assert len(cli("jobs:dlq", "--queue=probe", "--limit=1")["entries"]) == 1
         preview = cli("jobs:retry", "--queue=probe", "--all", "--dry-run")
         assert len(preview["entries"]) == 2
-        assert redis_command("ZCARD", "joobq:dead_letter") == "2"
+        assert redis_command("ZCARD", "joobq:v1:dead_letter") == "2"
         assert cli("jobs:retry", "--queue=probe", "--all", "--force")["succeeded"] == 2
         assert cli("jobs:retry", "--queue=probe", "--all", "--force")["succeeded"] == 0
-        assert redis_command("LLEN", "probe") == "2"
-        assert redis_command("ZCARD", "joobq:dead_letter") == "0"
+        assert redis_command("LLEN", "joobq:v1:queue:probe") == "2"
+        assert redis_command("ZCARD", "joobq:v1:dead_letter") == "0"
         cli("jobs:pause", "--queue=probe", "--force")
-        assert redis_command("GET", "joobq:queue:probe:paused") == "1"
+        assert redis_command("GET", "joobq:v1:paused:probe") == "1"
         cli("jobs:resume", "--queue=probe", "--force")
-        assert redis_command("EXISTS", "joobq:queue:probe:paused") == "0"
+        assert redis_command("EXISTS", "joobq:v1:paused:probe") == "0"
         print("Status, DLQ paging, dry runs, atomic retries, queue clearing and pause/resume passed", flush=True)
-        redis_command("DEL", "joobq:processing:probe") # remove only our artificial active-job fixture
+        redis_command("DEL", "joobq:v1:processing:probe") # remove only our artificial active-job fixture
         with open(root / "worker.log", "w+") as worker_log:
             worker = subprocess.Popen([binary, "jobs:worker", "--queues=probe", "--workers=3", "--shutdown-timeout=5"],
                                       cwd=app, env=env, stdout=worker_log, stderr=subprocess.STDOUT, start_new_session=True)
             deadline = time.monotonic() + 180
             while time.monotonic() < deadline:
-                if redis_command("HGET", "joobq:stats:completed", "probe") == "2":
+                if redis_command("HGET", "joobq:v1:stats:completed", "probe") == "2":
                     break
                 if worker.poll() is not None:
                     break
                 time.sleep(0.1)
             worker_log.seek(0)
             output = worker_log.read()
-            assert redis_command("HGET", "joobq:stats:completed", "probe") == "2", output
+            assert redis_command("HGET", "joobq:v1:stats:completed", "probe") == "2", output
             assert "Starting queues: probe (3 workers)" in output, output
             worker.send_signal(signal.SIGTERM)
             assert worker.wait(timeout=15) == 0
