@@ -1,11 +1,26 @@
 name: Crystal CI
 
-# Pushes to master, by hand, and nightly (the Crystal `latest` legs float, so a day with no push can still break).
-# A push that touches only documentation, design notes or assistant configuration skips this workflow; docs.yaml
-# checks the docs. Editing a workflow, a script, a spec or a template always runs it.
+# Pull requests, pushes to master, by hand, and nightly (the Crystal `latest` legs float, so a day with no push can
+# still break). Every green push to master is released, so a change is checked on its pull request first: master is
+# not where a failure should be found. A change that touches only documentation, design notes or assistant
+# configuration skips this workflow; docs.yaml checks the docs. Editing a workflow, a script, a spec or a template
+# always runs it.
 on:
+  pull_request:
+    paths-ignore:
+      - "docs/**"
+      - "design/**"
+      - ".claude/**"
+      - ".github/ISSUE_TEMPLATE/**"
+      - ".github/*.md"
+      - ".github/issue_template.md"
+      - "*.md"
+      - ".gitbook.yaml"
+      - "scripts/check_docs.py"
+      - "LICENSE"
   push:
     branches: [master]
+    # The same list as for pull requests.
     paths-ignore:
       - "docs/**"
       - "design/**"
@@ -24,10 +39,11 @@ on:
 permissions:
   contents: read
 
-# One queue per ref: a run that is waiting is replaced by the newest push; a running one (it may be releasing) finishes.
+# One queue per ref: a run that is waiting is replaced by the newest push. On master a running one finishes (it may
+# be releasing); on a pull request the newest commit cancels the run of the one before.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   # The CLI is compiled once per Crystal version and shared with every job below as an artifact: it used to be compiled
@@ -53,7 +69,7 @@ jobs:
       - name: Install shards
         run: shards install
       - name: Check formatting
-        run: crystal tool format --check ./src
+        run: crystal tool format --check ./src ./spec
       - name: Build the CLI
         run: |
           mkdir -p bin

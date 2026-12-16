@@ -7,7 +7,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 **Azu CLI** is a feature-complete, production-ready command-line interface for the Azu Toolkit - a Rails-like framework for Crystal that provides database management, code generation, hot reloading, and comprehensive development tools.
 
 - **Language**: Crystal 1.22.1 or newer, one floor for the CLI and the generated projects (`crystal: '>= 1.22.1'` in `shard.yml` and the project template; azu 0.5.124+ needs it). CI tests 1.22.1, the primary, and the latest release; the repository and the generated projects are pinned to 1.22.1
-- **CLI Framework**: Topia (https://github.com/azutoolkit/topia)
+- **CLI Framework**: its own (`CLI#registry`, `Commands::Base` with `OptionParser`); no command-line framework is used
 - **Target Frameworks**:
   - Azu Web Framework (https://github.com/azutoolkit/azu)
   - CQL ORM (https://github.com/azutoolkit/cql)
@@ -64,7 +64,12 @@ make install
 make install-man
 
 # Uninstall
-make clean
+make uninstall
+
+# What CI checks: format and docs, the specs, the end-to-end gates
+make lint
+make spec
+make e2e
 ```
 
 ## Architecture Overview
@@ -73,7 +78,7 @@ make clean
 
 1. **CLI Framework (src/azu_cli/cli.cr)**
 
-   - Uses Topia for command parsing and routing
+   - A registry of command classes (`CLI#registry`); each command parses its own options (`Commands::Base`)
    - Middleware system for logging, error handling, and configuration
    - Plugin architecture for extensibility
    - Command registration happens in `CLI#setup_commands`
@@ -141,7 +146,7 @@ make clean
 - `src/db/schema.cr` declares every table (`Azu::CQL.schema`); the model generator registers a created table there once
 - Supports PostgreSQL, MySQL, SQLite (only SQLite runs without a server: the e2e gate uses it)
 - Models include `CQL::ActiveRecord::Model(Int64)` and bind to the schema with `db_context`
-- Generated projects pin `cql` to exactly 0.0.604 and the drivers to `pg ~> 0.31.0`, `mysql ~> 0.18.0`, `sqlite3 ~> 0.24.0` (all on crystal-db ~> 0.15.0) (`templates/project/shard.yml.ecr`); the e2e gates run them on crystal-db 0.15. `CQL::Postgres::Connection#driver_name` is absent in tag v0.0.562 and present from v0.0.565, which is what the old TODO blamed for holding generated apps at 0.0.541
+- Generated projects depend on azu `~> 1.0.4`, cql `~> 1.0.1`, session `~> 1.1` and, with jobs, joobq `Generate::JoobQ::VERSION`; the drivers are `pg ~> 0.31.0`, `mysql ~> 0.18.0`, `sqlite3 ~> 0.24.0` (`templates/project/shard.yml.ecr` is the one place; the e2e gates compile against it)
 
 ### Code Generation Workflow
 
@@ -314,7 +319,7 @@ Generators extend `Teeplate::FileTree`:
 
 ## Testing Approach
 
-- Uses Crystal's built-in spec framework with spec2 extension
+- Uses Crystal's built-in spec framework (`require "spec"`), nothing else
 - Integration tests in `spec/azu_cli/integration/`
 - Test helpers in `spec/support/`
 - Fixtures in `spec/fixtures/`
@@ -447,7 +452,7 @@ Generators extend `Teeplate::FileTree`:
 - `azu new --docker` writes a multi-stage `Dockerfile` and `.dockerignore`; `--ci` (default `GitHub Actions`) writes
   `.github/workflows/ci.yml`. Both use `Generate::Project::CRYSTAL_VERSION` (also `.tool-versions`) and the package
   lists in `Generate::Project#build_packages` / `#runtime_packages`; change a Crystal version in one place
-- Web and api apps `require "azu/dev"` (DevDashboard and PerformanceMonitor moved there; the generated shard.yml requires `~> 0.5.118`, azu v0.5.111 is the first with the loopback default in development and `Azu::App#start`, v0.5.112 adds start-once and the container warning, v0.5.116 adds `Static`'s `except:`, v0.5.117 makes Static refuse unknown file types instead of raising a 500, v0.5.118 decides the types from its own table, not the host mime database (`azu/dev` is there since 0.5.69, `Azu::Env` since 0.5.99, the SQLite pragmas since 0.5.93); `E2E_AZU_BRANCH=<ref>` pins the generated project's azu to a branch in the e2e scripts, opt-in)
+- Web and api apps `require "azu/dev"` (DevDashboard and PerformanceMonitor moved there; the generated shard.yml requires azu `~> 1.0.4`; historically azu v0.5.111 is the first with the loopback default in development and `Azu::App#start`, v0.5.112 adds start-once and the container warning, v0.5.116 adds `Static`'s `except:`, v0.5.117 makes Static refuse unknown file types instead of raising a 500, v0.5.118 decides the types from its own table, not the host mime database (`azu/dev` is there since 0.5.69, `Azu::Env` since 0.5.99, the SQLite pragmas since 0.5.93); `E2E_AZU_BRANCH=<ref>` pins the generated project's azu to a branch in the e2e scripts, opt-in)
 - Development handlers (DevDashboard, PerformanceMonitor) are mounted by `def self.dev_handlers` in the generated app
   file, guarded by `Azu::CONFIG.env.development?` at runtime, never by the environment at generation time. The monitor
   mounted is `Azu::CONFIG.performance_monitor` (non-nil with `PERFORMANCE_MONITORING=true`, which `.env.development`
@@ -459,6 +464,15 @@ Generators extend `Teeplate::FileTree`:
 - The `Dockerfile` template starts with `FROM`, without a `# syntax=` line: that line makes BuildKit pull its frontend from the network
 
 ## Quality rules (from the PR reviews)
+
+- A generator checks its input before it writes: `Commands::Generate#input_error` (names, `--record`, mailer methods,
+  field types) and the generator's own `problem` (`Generate::Middleware.problem`, `Generate::Migration.problem`). A
+  refusal is `usage_error` (exit code 2), also when it happens inside the preview (`GeneratePlan.refusal_code`)
+- Generated security code fails closed and compiles as generated: the middleware types (`templates/middleware/types/`,
+  one ECR file each) deny until configured, read secrets with `Azu::Env.secret`, and never allow `*`. Every type is
+  compiled, mounted and driven by `scripts/check_generators.sh`: a new type or generator goes into that script
+- A generator that needs a shard adds it with `ShardFile.add_dependency` and says to run `shards install`; one that needs
+  a queue registers it (`Generate::Mailer#register_queue`). A JoobQ queue runs one job class
 
 - Validate every name a generator turns into code (identifiers, paths); never interpolate raw input into generated Crystal
 - No hard-coded secrets in generated code: read them with `Azu::Env.secret("NAME")` (the environment value, a random
