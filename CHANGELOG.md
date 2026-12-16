@@ -12,6 +12,12 @@
   the Inertia kinds add the Inertia 3 client, a page component, the root template and a welcome endpoint that
   answers with typed props. These projects require azu `~> 1.6` (`azu/vite`, `azu/inertia`), get a node stage in
   the `Dockerfile` and an asset build in the CI workflow.
+- Added: `azu generate scaffold NAME [attr:type] --inertia` in an Inertia project: the reading endpoints answer
+  `Azu::Inertia::Response` with typed props (`src/pages/<plural>/*_props.cr`) and the pages are React, Vue or
+  Svelte components in `frontend/pages/<Plural>/` (the framework is read from `package.json`). The model, the
+  services, the request contracts and the writing endpoints are the web scaffold's; a refused write comes back to
+  its form with `errors`. Refused outside an Inertia project, with `--spark`, `--api-only` or `--skip`, and when
+  a file it would write exists.
 - Added: `azu dev` runs the project's Vite (`node_modules/.bin/vite`) beside the app when there is a
   `vite.config.js`, removes a `public/hot` left by a killed run, and stops Vite with the app.
 - Changed: `azu generate mailer` writes an `Azu::Mailer` on azu's `azu/mail` (a method and an HTML and a text Jinja
