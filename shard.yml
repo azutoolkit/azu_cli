@@ -28,3 +28,7 @@ dependencies:
   readline:
     github: crystal-lang/crystal-readline
     commit: 42fb15fc28b308de6114e8ae0fe60f90bae7b08b
+development_dependencies:
+  ameba:
+    github: crystal-ameba/ameba
+    version: ~> 1.7.0

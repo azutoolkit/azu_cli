@@ -29,6 +29,7 @@ format:
 .PHONY: lint
 lint:
 	crystal tool format --check src spec
+	crystal run lib/ameba/bin/ameba.cr -- ./src
 	python3 scripts/check_docs.py
 
 # The integration specs run bin/azu, so it is built first.

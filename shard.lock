@@ -1,5 +1,9 @@
 version: 2.0
 shards:
+  ameba:
+    git: https://github.com/crystal-ameba/ameba.git
+    version: 1.7.0
+
   cadmium_inflector:
     git: https://github.com/cadmiumcr/inflector.git
     version: 0.2.0+git.commit.8ddc0e0907208f0121d9579512ffcbb2de041c10

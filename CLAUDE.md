@@ -66,7 +66,9 @@ make install-man
 # Uninstall
 make uninstall
 
-# What CI checks: format and docs, the specs, the end-to-end gates
+# What CI checks: format, ameba and docs, the specs, the end-to-end gates
+# (ameba ~> 1.7.0 on src/; .ameba.yml excludes, per rule, the files that broke it when it was added: shrink it,
+# do not add to it)
 make lint
 make spec
 make e2e

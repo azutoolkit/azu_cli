@@ -42,7 +42,7 @@ crystal spec
 | Run from source         | `crystal run src/azu_cli.cr -- doctor`                                        |
 | All specs               | `crystal spec`                                                                |
 | One spec file           | `crystal spec spec/azu_cli/integration/joobq_generator_spec.cr`               |
-| Format and docs check   | `make lint` (`crystal tool format --check ./src ./spec`, `scripts/check_docs.py`) |
+| Format and docs check   | `make lint` (`crystal tool format --check ./src ./spec`, ameba on `./src`, `scripts/check_docs.py`) |
 | What CI checks          | `make lint`, `make spec`, `make e2e`                                          |
 
 ### End-to-end gates
