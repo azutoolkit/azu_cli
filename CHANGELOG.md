@@ -2,6 +2,8 @@
 
 ## Unreleased - one command contract: declared options, exit code 2, a clean stdout
 
+- Changed: `azu serve` and `azu test --watch` detect changes with the watcher `azu dev` uses (modification time
+  and size of the files their patterns match) instead of two copies of their own.
 - Changed: `azu generate job`, `mailer`, `validator` and `component` write files that `crystal tool format`
   leaves alone (their bodies moved from strings in the generators to the templates). A generated job's `perform`
   is one stub: it no longer wraps the work in two nested `rescue`s that only re-raised, and no longer logs the

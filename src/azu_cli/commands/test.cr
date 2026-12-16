@@ -1,4 +1,5 @@
 require "./base"
+require "../dev_server/watcher"
 
 module AzuCLI
   module Commands
@@ -132,62 +133,16 @@ module AzuCLI
         Logger.info("Watching for changes; press Ctrl+C to stop")
         run_tests
 
-        file_mtimes = {} of String => Time
-        scan_files(file_mtimes)
+        watcher = DevServer::GlobWatcher.new(AzuCLI::Config.instance.test_watch_patterns)
 
         loop do
           sleep(0.5.seconds)
-          changed_files = detect_changes(file_mtimes)
+          changed_files = watcher.poll
           next if changed_files.empty?
 
           Logger.info("Changed: #{changed_files.first}")
           run_tests
         end
-      end
-
-      private def scan_files(mtimes : Hash(String, Time))
-        patterns = AzuCLI::Config.instance.test_watch_patterns
-
-        patterns.each do |pattern|
-          Dir.glob(pattern).each do |file|
-            next unless File.file?(file)
-            mtimes[file] = File.info(file).modification_time
-          end
-        end
-      rescue ex
-        Logger.warn("Error scanning files: #{ex.message}") if @verbose
-      end
-
-      private def detect_changes(mtimes : Hash(String, Time)) : Array(String)
-        changed = [] of String
-
-        patterns = AzuCLI::Config.instance.test_watch_patterns
-
-        patterns.each do |pattern|
-          Dir.glob(pattern).each do |file|
-            next unless File.file?(file)
-
-            current_mtime = File.info(file).modification_time
-
-            if !mtimes.has_key?(file) || mtimes[file] != current_mtime
-              changed << file
-              mtimes[file] = current_mtime
-            end
-          end
-        end
-
-        # Check for deleted files
-        mtimes.keys.each do |file|
-          unless File.exists?(file)
-            changed << file
-            mtimes.delete(file)
-          end
-        end
-
-        changed
-      rescue ex
-        Logger.warn("Error detecting changes: #{ex.message}") if @verbose
-        [] of String
       end
     end
   end

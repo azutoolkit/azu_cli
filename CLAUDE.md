@@ -141,6 +141,16 @@ make e2e
 
 **Type Safety**: Crystal's type system enforced throughout - explicit type annotations for public APIs
 
+### Where the large commands live
+
+A command that outgrew one file reopens its class in a directory of the same name, required from the end of the main
+file: `commands/generate.cr` (options, input checks, routing) with `generate/runners.cr` (one method per generator
+type) and `generate/scaffold.cr`; `commands/new.cr` with `new/prompts.cr` and `new/generation.cr`;
+`commands/database.cr` (connection) with `database/scripts.cr` (the scripts run in the project);
+`dev_server/hud.cr` (state, keys, layout) with `hud/console_panel.cr`, `hud/commands_panel.cr` and `hud/cards.cr`.
+File polling is `dev_server/watcher.cr`: `Watcher` for `azu dev`, `GlobWatcher` (the configured patterns) for
+`azu serve` and `azu test --watch`.
+
 ### Database Integration (CQL ORM)
 
 - Migrations are `CQL::Migration(<version>)` classes in `src/db/migrations/<version>_<name>.cr`; the version is a

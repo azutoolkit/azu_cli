@@ -1,4 +1,5 @@
 require "./base"
+require "../dev_server/watcher"
 require "file_utils"
 
 module AzuCLI
@@ -240,16 +241,13 @@ module AzuCLI
         # Simple file watching using polling
         # In production, you might want to use inotify or similar
 
-        file_mtimes = {} of String => Time
-
-        # Initial scan
-        scan_files(file_mtimes)
+        watcher = DevServer::GlobWatcher.new(@watched_patterns)
 
         loop do
           begin
             sleep(0.5.seconds)
 
-            changed_files = detect_changes(file_mtimes)
+            changed_files = watcher.poll
 
             unless changed_files.empty?
               # Debounce: don't reload too frequently
@@ -291,47 +289,6 @@ module AzuCLI
             sleep(1.second)
           end
         end
-      end
-
-      private def scan_files(mtimes : Hash(String, Time))
-        @watched_patterns.each do |pattern|
-          Dir.glob(pattern).each do |file|
-            next unless File.file?(file)
-            mtimes[file] = File.info(file).modification_time
-          end
-        end
-      rescue ex
-        Logger.warn("Error scanning files: #{ex.message}") if @verbose
-      end
-
-      private def detect_changes(mtimes : Hash(String, Time)) : Array(String)
-        changed = [] of String
-
-        @watched_patterns.each do |pattern|
-          Dir.glob(pattern).each do |file|
-            next unless File.file?(file)
-
-            current_mtime = File.info(file).modification_time
-
-            if !mtimes.has_key?(file) || mtimes[file] != current_mtime
-              changed << file
-              mtimes[file] = current_mtime
-            end
-          end
-        end
-
-        # Check for deleted files
-        mtimes.keys.each do |file|
-          unless File.exists?(file)
-            changed << file
-            mtimes.delete(file)
-          end
-        end
-
-        changed
-      rescue ex
-        Logger.warn("Error detecting changes: #{ex.message}") if @verbose
-        [] of String
       end
 
       private def wait_for_server
