@@ -463,7 +463,7 @@ Generators extend `Teeplate::FileTree`:
 
 ## End-to-end gates
 
-`scripts/e2e_frontend_app.sh [vite|inertia-react|inertia-vue|inertia-svelte]` generates a `--frontend` project, builds its assets with the real Vite, boots it and asks for the welcome page as a browser and as the Inertia client do (needs node 22+; `E2E_AZU_BRANCH` until the azu release with `azu/vite` exists). CI does not run it yet.
+`scripts/e2e_frontend_app.sh [vite|inertia-react|inertia-vue|inertia-svelte]` generates a `--frontend` project, builds its assets with the real Vite, boots it and asks for the welcome page as a browser and as the Inertia client do (needs node 22+; `E2E_AZU_BRANCH` until the azu release with `azu/vite` exists); an Inertia project also gets `generate scaffold --inertia` and its CRUD is driven with curl. CI runs it per frontend in the `frontend-app` job, which pins azu to master until an azu 1.6 tag exists and skips (with a notice) while neither has `azu/vite`.
 
 `scripts/e2e_generated_app.sh [web|api]` generates a project with the built `azu` binary, installs its shards,
 compiles it, boots it and drives it with curl (scaffold CRUD, a Chat channel with two WebSocket clients, session
