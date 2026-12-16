@@ -2,6 +2,10 @@
 
 ## Unreleased - one command contract: declared options, exit code 2, a clean stdout
 
+- Added: `CLI_REFERENCE.md` and the man page (`docs/man/azu.1`) are written from the commands themselves:
+  `azu commands --format markdown|man`, `make reference`. A spec fails when the committed files differ, so they
+  no longer list options that are gone (`azu test --coverage`, `--parallel`) or miss commands (`jobs:pause`,
+  `jobs:resume`, `jobs:dlq`, `connect`, `mcp`, `config`). Each entry of `azu commands --json` has a `usage` field.
 - Changed: new projects with jobs pin JoobQ `~> 0.8` (was `~> 0.5.1`). JoobQ 0.8 keeps its Redis keys under
   `joobq:v1:` with one processing list per worker process; `jobs:status` reads the completed counter from there, and
   the Jobs card of `azu dev` reads both layouts, so it also shows the queues of an application still on 0.5. An

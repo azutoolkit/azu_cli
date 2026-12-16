@@ -479,7 +479,10 @@ Generators extend `Teeplate::FileTree`:
 - Escape template output (`| e` on user values; azu autoescapes `.jinja` files since azu#221, so HTML you build yourself, such as `csrf_tag` or `csrf_metatag`, is printed with `| safe`); redirects after writes are 303
 - Check what a generator would overwrite and refuse (`Auth.conflict`, duplicate migration class names)
 - Specs must be able to fail: write the failing assertion first; do not claim a review that did not happen
-- Do not document commands or flags that are not registered; `azu help` and `CLI_REFERENCE.md` list what exists
+- Do not document commands or flags that are not registered; `azu help` and `CLI_REFERENCE.md` list what exists.
+  The block between the markers of `CLI_REFERENCE.md` and `docs/man/azu.1` are generated (`Commands::Reference`,
+  `azu commands --format markdown|man`): after changing a command's options, description or examples run
+  `make reference`, or `spec/azu_cli/commands/reference_spec.cr` fails. They hold no version and no date
 
 ## End-to-end gates
 

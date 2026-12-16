@@ -95,6 +95,11 @@ clean:
 distclean:
 	rm -rf $(AZU) .crystal .shards libs lib
 
+# CLI_REFERENCE.md (the block between its markers) and the man page are written from the commands themselves;
+# spec/azu_cli/commands/reference_spec.cr fails when the committed files differ.
+.PHONY: reference
+reference: build
+	python3 scripts/write_reference.py
+
 .PHONY: man
-man:
-	@echo "Man page available at docs/man/azu.1; use 'make install-man' to install"
+man: reference

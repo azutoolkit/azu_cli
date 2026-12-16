@@ -118,6 +118,11 @@ module AzuCLI
         "[options]"
       end
 
+      # The command line as the help and the reference show it.
+      def usage : String
+        "azu #{name} #{usage_arguments}".strip
+      end
+
       # Whether `-h` means help (a command may use the letter for an option of its own).
       protected def short_help? : Bool
         true
@@ -154,7 +159,7 @@ module AzuCLI
 
       private def build_parser : DeclaredOptions
         parser = DeclaredOptions.new
-        parser.banner = "Usage: azu #{name} #{usage_arguments}\n\n#{description}\n\nOptions:"
+        parser.banner = "Usage: #{usage}\n\n#{description}\n\nOptions:"
         options(parser)
         parser.on("--json", "Print one JSON document on stdout instead of text") { @json = true } if supports_json?
         parser.on("--ui MODE", "Output: rich, plain or json (default: rich on a terminal)") { }

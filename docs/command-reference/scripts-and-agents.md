@@ -145,7 +145,8 @@ Don't pipe `yes` into a destructive command. A confirmation is never read from a
       "description": "Rollback the last migration(s)",
       "options": [{"names": ["-s", "--steps"], "value": "N", "description": "Roll back N migrations (default: 1)"}],
       "json": true,
-      "examples": []
+      "examples": [],
+      "usage": "azu db:rollback [options]"
     }
   ],
   "generators": ["scaffold", "model", "endpoint"],
