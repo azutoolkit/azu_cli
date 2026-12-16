@@ -1,3 +1,4 @@
+require "./names"
 require "./spec"
 
 module AzuCLI
@@ -7,8 +8,8 @@ module AzuCLI
       def self.property_definition(name : String, schema : Schema, required : Bool) : String
         type = to_crystal_type(schema)
         type += "?" unless required || type.ends_with?("?")
-        snake = name.underscore
-        comment = schema.description.try { |description| description.lines.map { |line| "  # #{line}" }.join("\n") + "\n" } || ""
+        snake = Names.identifier(name.underscore, "Property")
+        comment = schema.description.try { |description| description.lines.map { |line| "  # #{Names.comment(line)}" }.join("\n") + "\n" } || ""
         attribute_line = name == snake ? "" : "  @[JSON::Field(key: #{name.inspect})]\n"
         "#{comment}#{attribute_line}  property #{snake} : #{type}"
       end
@@ -19,10 +20,10 @@ module AzuCLI
         properties.to_a.sort_by { |name, _| required.includes?(name) ? 0 : 1 }.map do |name, schema|
           type = to_crystal_type(schema)
           if required.includes?(name)
-            "@#{name.underscore} : #{type}"
+            "@#{Names.identifier(name.underscore, "Property")} : #{type}"
           else
             type += "?" unless type.ends_with?("?")
-            "@#{name.underscore} : #{type} = nil"
+            "@#{Names.identifier(name.underscore, "Property")} : #{type} = nil"
           end
         end.join(", ")
       end
@@ -126,8 +127,7 @@ module AzuCLI
       # Extract name from $ref
       private def self.extract_ref_name(ref : String) : String
         # $ref format: #/components/schemas/SchemaName
-        parts = ref.split("/")
-        parts.last
+        Names.constant(ref.split("/").last, "Referenced schema")
       end
 
       # Map Crystal type to OpenAPI type

@@ -40,15 +40,11 @@ module AzuCLI
           case @adapter
           when "postgres", "postgresql"
             # Terminate existing connections
-            execute_on_server(<<-SQL)
-              SELECT pg_terminate_backend(pg_stat_activity.pid)
-              FROM pg_stat_activity
-              WHERE pg_stat_activity.datname = '#{db_name}'
-                AND pid <> pg_backend_pid()
-            SQL
-            execute_on_server("DROP DATABASE #{db_name}")
+            execute_on_server(
+              "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = $1 AND pid <> pg_backend_pid()", db_name)
+            execute_on_server("DROP DATABASE #{quoted_database(db_name)}")
           when "mysql"
-            execute_on_server("DROP DATABASE #{db_name}")
+            execute_on_server("DROP DATABASE #{quoted_database(db_name)}")
           when "sqlite", "sqlite3"
             File.delete(sqlite_path(db_name)) if File.exists?(sqlite_path(db_name))
           else

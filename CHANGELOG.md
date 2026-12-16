@@ -25,6 +25,20 @@
   agent never hangs or has a prompt answered by piped input.
 - Fixed: `--env` now decides the database name inferred from the project, also when `AZU_ENV` is exported
   (`AZU_ENV=production azu db:drop --env test` named the production database).
+- Fixed: `azu db:seed` runs `src/db/seed.cr`, as the file's own header says, then `src/db/seeds/<env>/*.cr` and
+  `src/db/seeds/shared/*.cr`. Seeds are compiled inside the project (its schema, models and initializers are
+  loaded), each one that ran is recorded in `seed_versions` through the project's schema, and a recorded seed is
+  skipped next time (`--force` runs it again). It used to skip `seed.cr`, ran seeds without the models, and
+  needed a database driver in the CLI, so it failed on SQLite. `--only` with an unknown name is exit code 2;
+  `--list` prints `name<TAB>path` and `--status` prints `ran|pending<TAB>name` on stdout. `db:setup --seed` and
+  `db:reset` seed whenever there is any seed, not only when `seed.cr` exists. `db:seed` no longer rewrites
+  `DATABASE_URL` for the rest of the process.
+- Fixed: `CREATE DATABASE` / `DROP DATABASE` quote the name as an identifier and the PostgreSQL session
+  termination binds it; a `--database` that is not a plain name (letters, digits, `_`, `.`, `-`) is exit code 2.
+  A user name or password with `@`, `/` or `:` no longer changes the host of the connection URL.
+- Fixed: `azu openapi:generate` refuses a schema, property or path whose name is not a Crystal name
+  (`../../x` as a schema name wrote outside `src/models`; a property name could carry code) and writes a
+  multi-line description as one comment line. `/user-profiles` becomes the resource `user_profiles`.
 - Fixed: the scripts `db:migrate`, `db:rollback`, `db:data:migrate`, `db:schema:load`, `db:migrations:verify`
   and `db:status` compile are created exclusively under a random name (`.azu_<task>_<random>.cr`, mode 0600)
   and removed when the command ends, fails or is interrupted. They were `tmp_<task>_<unix time>.cr`, collided

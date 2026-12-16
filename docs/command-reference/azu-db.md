@@ -18,8 +18,8 @@ flowchart LR
   B -->|no| C["db:create"]
   B -->|yes| D["db:migrate"]
   C --> D
-  D --> E{"--seed and src/db/seed.cr?"}
-  E -->|yes| F["db:seed: src/db/seeds"]
+  D --> E{"--seed and any seed file?"}
+  E -->|yes| F["db:seed"]
   E -->|no| G["done"]
   F --> G
 ```
@@ -131,11 +131,11 @@ azu db:reset --force --seed
 | Option      | Short | Meaning                                                            | Default |
 | ----------- | ----- | ------------------------------------------------------------------ | ------- |
 | `--force`   | `-f`  | Do not ask first                                                   | off     |
-| `--seed`    |       | Seed after the migrations, when `src/db/seed.cr` exists            | on      |
+| `--seed`    |       | Seed after the migrations, when the project has a seed file        | on      |
 | `--no-seed` |       | Do not seed                                                        | off     |
 | `--env ENV` | `-e`  | As for `db:create`                                                 | environment |
 
-It drops the database if it exists, creates it, runs every migration and then seeds it, unless `--no-seed` is given or there is no `src/db/seed.cr`.
+It drops the database if it exists, creates it, runs every migration and then seeds it, unless `--no-seed` is given or the project has no seed file.
 
 ### azu db:setup
 
@@ -150,7 +150,7 @@ azu db:setup --seed
 | `--no-seed` | Do not seed                                                              | off     |
 | `--env ENV` | As for `db:create`                                                       | environment |
 
-It creates the database when it is missing, then migrates. With `--seed` it runs `db:seed`, but only when `src/db/seed.cr` exists. A seed failure does not fail the setup.
+It creates the database when it is missing, then migrates. With `--seed` it runs `db:seed`, when the project has a seed file. A seed failure does not fail the setup.
 
 ### azu db:seed
 
@@ -168,11 +168,11 @@ azu db:seed --only users,posts
 | `--only A,B`    |       | Run the named seeds from the seed directories                        | off     |
 | `--list`        |       | List the seed files for the environment                              | off     |
 | `--status`      |       | Show which seeds have run                                            | off     |
-| `--force`       |       | With `--file`, run it even when it has run before                    | off     |
+| `--force`       |       | Run seeds again that have run before                                 | off     |
 | `--verbose`     |       | Show the database details                                            | off     |
 | `--env ENV`     | `-e`  | As for `db:create`                                                   | environment |
 
-Without options it runs `src/db/seeds/<environment>/*.cr`, then `src/db/seeds/shared/*.cr`, each in name order. Each seed is recorded when it runs, and a recorded seed is skipped the next time.
+Without options it runs `src/db/seed.cr` (when it holds code, not only comments), then `src/db/seeds/<environment>/*.cr`, then `src/db/seeds/shared/*.cr`, each in name order. Seeds are compiled inside the project, so they use its models and schema. Each seed is recorded in the `seed_versions` table when it runs, and a recorded seed is skipped the next time. `--list` prints `name<TAB>path` and `--status` prints `ran` or `pending`, a tab and the name, one line per seed.
 
 ### azu db:status
 

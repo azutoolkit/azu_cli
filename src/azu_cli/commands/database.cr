@@ -56,7 +56,10 @@ module AzuCLI
         @database_name = infer_database_name if @inferred_database_name
       end
 
+      # A database name is letters, digits, `_`, `-` and `.`: it becomes a file name for SQLite
+      # (`db/<name>.db`), so nothing that could leave that directory.
       protected def select_database(name : String) : Nil
+        raise ArgumentError.new("Invalid database name: #{name.inspect}") unless name.matches?(DATABASE_NAME)
         @database_name = name
         @inferred_database_name = false
       end
@@ -170,13 +173,26 @@ module AzuCLI
         "#{sanitized_name}_#{@environment}"
       end
 
+      # `user:password` for a connection URL. URI.parse hands both back decoded, so they are encoded again:
+      # a password with `@`, `/` or `:` would otherwise change the host or the path.
+      private def credentials : String
+        "#{URI.encode_path_segment(@username)}:#{URI.encode_path_segment(@password)}"
+      end
+
+      DATABASE_NAME = /\A[A-Za-z0-9_][A-Za-z0-9_.\-]*\z/
+
+      # The database name as an identifier of the adapter's SQL (the name is data: it is never spliced in bare).
+      protected def quoted_database(name : String) : String
+        @adapter == "mysql" ? "`#{name.gsub("`", "``")}`" : %("#{name.gsub("\"", "\"\"")}")
+      end
+
       # Get connection URL for database server (without database name)
       protected def server_connection_url : String
         case @adapter
         when "postgres", "postgresql"
-          "postgresql://#{@username}:#{@password}@#{@host}:#{@port}/postgres"
+          "postgresql://#{credentials}@#{@host}:#{@port}/postgres"
         when "mysql"
-          "mysql://#{@username}:#{@password}@#{@host}:#{@port}/mysql"
+          "mysql://#{credentials}@#{@host}:#{@port}/mysql"
         when "sqlite", "sqlite3"
           "sqlite3:#{sqlite_path(@database_name || infer_database_name)}"
         else
@@ -190,9 +206,9 @@ module AzuCLI
 
         case @adapter
         when "postgres", "postgresql"
-          "postgresql://#{@username}:#{@password}@#{@host}:#{@port}/#{db}"
+          "postgresql://#{credentials}@#{@host}:#{@port}/#{URI.encode_path_segment(db)}"
         when "mysql"
-          "mysql://#{@username}:#{@password}@#{@host}:#{@port}/#{db}"
+          "mysql://#{credentials}@#{@host}:#{@port}/#{URI.encode_path_segment(db)}"
         when "sqlite", "sqlite3"
           "sqlite3:#{sqlite_path(db)}"
         else
@@ -201,9 +217,9 @@ module AzuCLI
       end
 
       # Execute SQL on server connection
-      protected def execute_on_server(sql : String)
+      protected def execute_on_server(sql : String, *args)
         ::DB.open(server_connection_url) do |db|
-          db.exec(sql)
+          db.exec(sql, *args)
         end
       end
 
@@ -490,6 +506,24 @@ module AzuCLI
           io << "require \"#{migrations_glob}\"\n\n"
           io << "config = CQL::MigratorConfig.new(auto_sync: false)\n\n"
           io << "migrator = #{schema_name}.migrator(config)\n\n"
+        end
+      end
+
+      # What a seed script starts with: the project's configuration, schema and models, and the schema under the
+      # name the seed scripts use.
+      protected def seed_script_header : String
+        schema_name, _ = detect_schema_info
+
+        String.build do |io|
+          io << "require \"cql\"\n"
+          io << "require \"#{adapter_shard}\"\n"
+          if initializers?
+            io << "require \"azu\"\n"
+            io << "require \"./src/initializers/**\"\n"
+          end
+          io << "require \"./src/db/schema.cr\"\n"
+          io << "require \"./src/models/**\"\n" unless Dir.glob("./src/models/**/*.cr").empty?
+          io << "AZU_SEED_SCHEMA = #{schema_name}\n"
         end
       end
 
