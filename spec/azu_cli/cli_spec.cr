@@ -26,9 +26,7 @@ describe AzuCLI::CLI do
     it "loads built-in plugins" do
       cli = AzuCLI::CLI.new
 
-      # Verify plugins are loaded
-      cli.@plugins.should_not be_empty
-      cli.@plugins.size.should be >= 3 # Generator, Database, Development plugins
+      cli.@plugins.map(&.name).should eq(["generator"])
     end
 
     it "sets up middleware chain" do
@@ -191,9 +189,7 @@ describe AzuCLI::CLI do
     it "loads built-in plugins" do
       cli = AzuCLI::CLI.new
 
-      cli.@plugins.should_not be_empty
-      # Should have Generator, Database, and Development plugins
-      cli.@plugins.size.should be >= 3
+      cli.@plugins.map(&.class).should eq([AzuCLI::Plugins::GeneratorPlugin])
     end
 
     it "calls on_load for each plugin" do

@@ -28,9 +28,11 @@
   property by `generate model`, `migration` and the other resource generators; it is now a usage error that
   lists the supported types, as `generate scaffold` already did.
 - Removed: code nothing called (34 `Utils` helpers, five `Commands::Base` error helpers,
-  `Middleware::MigrationErrorHandler`), the `topia` and `spec2` dependencies of the CLI (neither was used), and
-  leftover files in the repository root. `cql`, `readline` and `cadmium_inflector` are pinned instead of following
-  a branch, so building the CLI gives the same binary on any day.
+  `Middleware::MigrationErrorHandler`, the `DatabasePlugin` and `DevelopmentPlugin` hooks that matched a command
+  named `db` or printed nothing, `Database#dump_schema`), the `topia`, `spec2` and `cql` dependencies of the CLI
+  (the CLI never ran CQL in its own process: migrations run in the project's script), and leftover files in the
+  repository root. `readline` and `cadmium_inflector` are pinned instead of following a branch, so building the
+  CLI gives the same binary on any day.
 - Changed: new projects depend on azu `~> 1.5` and cql `~> 1.1` (they were held at `~> 1.0.4` and `~> 1.0.1`, so
   a new project never got a 1.1 to 1.5 release). The gates compile and run every generator against them.
 - Added: `azu doctor` has an `agents` check: it says whether the project has an `AGENTS.md` and warns when

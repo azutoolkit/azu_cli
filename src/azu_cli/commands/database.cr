@@ -3,7 +3,6 @@ require "db"
 require "pg"
 require "mysql"
 require "uri"
-require "cql"
 
 module AzuCLI
   module Commands
@@ -239,39 +238,6 @@ module AzuCLI
         end
       end
 
-      # Enhanced error handling with specific remediation steps
-      private def handle_database_error(ex : Exception)
-        message = ex.message || ""
-
-        case
-        when message.includes?("connection") || message.includes?("connect")
-          Logger.error("Database connection failed")
-          Logger.info("Check your database connection settings:")
-          Logger.info("  - Verify database server is running")
-          Logger.info("  - Check host and port: #{@host}:#{@port}")
-          Logger.info("  - Verify credentials: #{@username}")
-          Logger.info("  - Check firewall settings")
-        when message.includes?("authentication") || message.includes?("password")
-          Logger.error("Database authentication failed")
-          Logger.info("Check your database credentials:")
-          Logger.info("  - Username: #{@username}")
-          Logger.info("  - Verify password is correct")
-          Logger.info("  - Check if user has required permissions")
-        when message.includes?("permission") || message.includes?("access")
-          Logger.error("Database permission denied")
-          Logger.info("Check your database permissions:")
-          Logger.info("  - User needs CREATE, DROP, ALTER privileges")
-          Logger.info("  - Run: GRANT ALL PRIVILEGES ON DATABASE #{@database_name} TO #{@username}")
-        when message.includes?("timeout")
-          Logger.error("Database operation timed out")
-          Logger.info("Try increasing timeout settings:")
-          Logger.info("  - Set AZU_DB_POOL_TIMEOUT=#{@pool_timeout * 2}")
-          Logger.info("  - Set AZU_DB_CHECKOUT_TIMEOUT=#{@checkout_timeout * 2}")
-        else
-          Logger.error("Database operation failed: #{message}")
-        end
-      end
-
       # Check database connection health
       protected def check_connection_health : Bool
         return @connection_healthy if @last_connection_check &&
@@ -343,11 +309,6 @@ module AzuCLI
       # Get migrations directory
       protected def migrations_dir : String
         "./#{AzuCLI::Config::Paths::MIGRATIONS}"
-      end
-
-      # Get seed file path
-      protected def seed_file : String
-        "./src/db/seed.cr"
       end
 
       # Ensure migrations directory exists
@@ -471,20 +432,6 @@ module AzuCLI
         Utils.detect_schema_info
       end
 
-      # Map adapter string to CQL::Adapter enum
-      def map_adapter_to_cql
-        case @adapter
-        when "postgres", "postgresql"
-          CQL::Adapter::Postgres
-        when "mysql"
-          CQL::Adapter::MySql
-        when "sqlite", "sqlite3"
-          CQL::Adapter::SQLite
-        else
-          raise "Unsupported adapter: #{@adapter}"
-        end
-      end
-
       # Header shared by the temporary runner scripts (migrate, rollback, verify, data:migrate).
       #
       # Azu is required first (as in the application's main file: `azu/cql` needs `Azu::CONFIG`),
@@ -589,48 +536,6 @@ module AzuCLI
       # Public test helper to access private method for testing
       def test_applied_versions_script : String
         applied_versions_script
-      end
-
-      # Dump current database schema to file
-      def dump_schema
-        return unless Dir.exists?("./src/db")
-
-        begin
-          Logger.debug("Updating schema file...")
-
-          cql_adapter = map_adapter_to_cql
-          connection_url = database_connection_url
-          schema_name, schema_symbol = detect_schema_info
-
-          dumper = CQL::SchemaDump.new(cql_adapter, connection_url)
-          # CQL::SchemaDump expects symbol literals, but we have strings
-          # We'll use a workaround with case statement for known patterns
-          case schema_name
-          when "AppSchema"
-            dumper.dump_to_file(schema_file_path, :AppSchema, :app_schema)
-          else
-            # For dynamic schema names, we write the file manually
-            write_dynamic_schema_file(schema_name, schema_symbol, cql_adapter, connection_url)
-          end
-          dumper.close
-
-          Logger.info("✓ Schema file updated: #{schema_file_path}")
-        rescue ex
-          Logger.warn("Failed to dump schema: #{ex.message}")
-          # Don't fail the migration if schema dump fails
-        end
-      end
-
-      # Write schema file with dynamic schema name
-      private def write_dynamic_schema_file(schema_name : String, schema_symbol : String, adapter, connection_url : String)
-        # For now, we skip schema dumping for dynamic schemas
-        # This is a limitation of Crystal's compile-time symbols
-        Logger.debug("Skipping schema dump for dynamic schema: #{schema_name}")
-      end
-
-      # Public test helper to access protected method for testing
-      def test_detect_schema_info : {String, String}
-        detect_schema_info
       end
     end
   end

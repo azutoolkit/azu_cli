@@ -111,8 +111,6 @@ module AzuCLI
     # Load built-in plugins
     private def load_builtin_plugins
       @plugins << Plugins::GeneratorPlugin.new
-      @plugins << Plugins::DatabasePlugin.new
-      @plugins << Plugins::DevelopmentPlugin.new
 
       # Call on_load for each plugin
       @plugins.each(&.on_load)

@@ -1,5 +1,4 @@
 require "../database"
-require "cql"
 
 module AzuCLI
   module Commands

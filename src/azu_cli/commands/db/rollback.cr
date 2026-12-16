@@ -1,5 +1,4 @@
 require "../database"
-require "cql"
 require "../../validators/migration_validator"
 
 module AzuCLI

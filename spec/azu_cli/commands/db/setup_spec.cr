@@ -41,23 +41,10 @@ describe AzuCLI::Commands::DB::Setup do
     end
   end
 
-  describe "schema dump integration" do
-    it "has dump_schema method available" do
-      command = AzuCLI::Commands::DB::Setup.new
-      # Test that method exists by calling it
-      command.dump_schema
-    end
-
-    it "has access to schema_file_path method" do
+  describe "schema file" do
+    it "names the schema file" do
       command = AzuCLI::Commands::DB::Setup.new
       command.schema_file_path.should eq("./src/db/schema.cr")
-    end
-
-    it "can call dump_schema without raising errors" do
-      command = AzuCLI::Commands::DB::Setup.new
-      # Should not raise error even if db doesn't exist
-      # This is a smoke test to verify the method exists and can be called
-      command.dump_schema
     end
   end
 end

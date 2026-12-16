@@ -77,34 +77,6 @@ describe AzuCLI::Plugins::Base do
     end
   end
 
-  describe "#after_command" do
-    it "can be called with success result" do
-      plugin = TestPlugin.new("test_plugin")
-      command = PluginTestCommand.new
-      result = command.success("Operation completed")
-
-      plugin.after_command(command, result)
-    end
-
-    it "can be called with error result" do
-      plugin = TestPlugin.new("test_plugin")
-      command = PluginTestCommand.new
-      result = command.error("Operation failed")
-
-      plugin.after_command(command, result)
-    end
-  end
-
-  describe "#on_error" do
-    it "can be called with exception" do
-      plugin = TestPlugin.new("test_plugin")
-      command = PluginTestCommand.new
-      exception = Exception.new("Test error")
-
-      plugin.on_error(command, exception)
-    end
-  end
-
   describe "#info" do
     it "returns plugin information hash" do
       plugin = TestPlugin.new("test_plugin", "A test plugin", "2.0.0")

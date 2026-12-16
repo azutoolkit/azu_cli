@@ -124,7 +124,7 @@ make e2e
 
 6. **Plugins (src/azu_cli/plugins/)**
    - Internal hook system (`Plugins::Base`: `on_load`, `before_command`, `after_command`, `on_error`)
-   - Built-in plugins: GeneratorPlugin, DatabasePlugin, DevelopmentPlugin; there is no `azu plugin` command and
+   - Built-in plugin: GeneratorPlugin; there is no `azu plugin` command and
      no external plugin installation
 
 ### Key Design Patterns
