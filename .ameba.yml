@@ -83,6 +83,7 @@ Metrics/CyclomaticComplexity:
   - src/azu_cli/commands/db/migrate.cr
   - src/azu_cli/commands/db/rollback.cr
   - src/azu_cli/commands/db/seed.cr
+  - src/azu_cli/commands/generate/runners.cr
   - src/azu_cli/commands/generate.cr
   - src/azu_cli/commands/generate_flow.cr
   - src/azu_cli/commands/jobs.cr
