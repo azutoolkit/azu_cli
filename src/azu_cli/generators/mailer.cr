@@ -15,8 +15,10 @@ module AzuCLI
       property async : Bool
 
       def initialize(@name : String, @methods : Array(String) = [] of String, @async : Bool = true)
-        @snake_case_name = @name.underscore
-        @camel_case_name = @name.camelcase
+        # "UserMailer" and "User" both give UserMailer, not UserMailerMailer.
+        base = @name.rchop("Mailer").presence || @name
+        @snake_case_name = base.underscore
+        @camel_case_name = base.camelcase
         @methods = ["welcome"] if @methods.empty?
       end
 
@@ -92,9 +94,38 @@ module AzuCLI
         @methods
       end
 
-      # Get dependencies info
-      def dependencies : String
-        "carbon"
+      CARBON_VERSION    = "~> 0.6.1"
+      JOOBQ_INITIALIZER = "src/initializers/joobq.cr"
+
+      def job_class_name : String
+        "#{@camel_case_name}MailerJob"
+      end
+
+      # A JoobQ queue runs one job class, so every mailer has a queue of its own.
+      def queue_name : String
+        "#{@snake_case_name}_mailer"
+      end
+
+      # The lines that make a worker run the mailer's queue.
+      def queue_registration : String
+        <<-CRYSTAL
+
+          # #{@camel_case_name}Mailer delivers `*_later` mail through this queue.
+          JoobQ::QueueFactory.register_job_type(#{job_class_name})
+          JoobQ.config.queue_configs[#{queue_name.inspect}] = {job_class_name: #{job_class_name.inspect}, workers: 1, throttle: nil}
+
+          CRYSTAL
+      end
+
+      # Registers the job and its queue in the JoobQ initializer, once. False when there is no initializer.
+      def register_queue(initializer : String = JOOBQ_INITIALIZER) : Bool
+        return false unless File.exists?(initializer)
+
+        text = File.read(initializer)
+        return true if text.includes?("register_job_type(#{job_class_name})")
+
+        File.write(initializer, text.rstrip + "\n" + queue_registration)
+        true
       end
     end
   end

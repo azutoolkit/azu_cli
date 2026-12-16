@@ -94,6 +94,7 @@ module AzuCLI
       # Discovery, for scripts and agents
       register_command("commands", Commands::Catalog)
       register_command("context", Commands::Context)
+      register_command("agents:init", Commands::AgentsInit)
     end
 
     # Register a command

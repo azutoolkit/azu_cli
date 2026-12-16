@@ -160,6 +160,7 @@ azu openapi:generate <spec> [--force] [--models-only] [--endpoints-only]
 ```bash
 azu context [--json]           # The project from its files: versions, database, models, routes, jobs, env names
 azu commands [--json]          # Every command with its options, the generator types and the exit codes
+azu agents:init [--mcp]        # Write AGENTS.md and CLAUDE.md (azu new does it; --no-agents skips); --mcp adds .mcp.json
 azu <command> --json           # Exactly one JSON document on stdout; log lines go to stderr
 azu <command> --help           # Usage, options, notes and examples; never runs the command
 ```

@@ -53,6 +53,7 @@ azu serve
 | `azu openapi:generate`, `azu openapi:export` | Generate code from, or export, an OpenAPI document | [openapi](azu-openapi.md) |
 | `azu completion` | Print a shell completion script for bash, zsh or fish | [completion](azu-completion.md) |
 | `azu context` | Describe the project from its files (versions, models, routes, env names); `--json` for an agent | [scripts and agents](scripts-and-agents.md) |
+| `azu agents:init` | Write `AGENTS.md` and `CLAUDE.md` into an existing project (`--mcp` adds `.mcp.json`) | [scripts and agents](scripts-and-agents.md) |
 | `azu commands` | List every command with its options; `--json` is the machine-readable catalog | [scripts and agents](scripts-and-agents.md) |
 | `azu help [topic]`, `azu version` | Show the help (topics: `new`, `generate`, `db`, `serve`, `test`, `jobs`, `session`), or the version | below |
 

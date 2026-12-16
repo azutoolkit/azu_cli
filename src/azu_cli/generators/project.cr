@@ -1,4 +1,5 @@
 require "teeplate"
+require "./joobq"
 
 module AzuCLI
   module Generate

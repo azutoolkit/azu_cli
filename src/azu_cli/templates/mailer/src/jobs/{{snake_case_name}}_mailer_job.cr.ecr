@@ -14,7 +14,7 @@ struct <%=camel_case_name%>MailerJob
   include JoobQ::Job
 
   # Queue configuration for mailer jobs
-  @queue = "mailers"
+  @queue = "<%= queue_name %>"
   # Retry failed emails up to 3 times
   @retries = 3
   # Expire after 1 hour (JoobQ stores the Unix time in milliseconds)

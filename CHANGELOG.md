@@ -2,6 +2,34 @@
 
 ## Unreleased - one command contract: declared options, exit code 2, a clean stdout
 
+- Changed: `azu generate middleware` writes handlers that compile and fail closed. `authentication` compares a
+  bearer token from `<NAME>_TOKEN` (`Azu::Env.secret`) in constant time instead of accepting any token longer than
+  10 characters and calling `context.set` and `User.first?`, which did not compile; `authorization` denies until
+  `allowed?` is written; `cors` allows only the origins in `<NAME>_ORIGINS` instead of `*`; `rate_limiting` counts
+  per client. The skipped paths match whole segments and no longer start with `/`, which made every path public.
+  An unknown `--type` or a name that is not CamelCase is a usage error (exit code 2); `custom` is the sixth type.
+- Changed: `azu generate migration <Name>` with a name that matches no pattern (`create_<table>`,
+  `add_<columns>_to_<table>`, ...) writes a migration with an empty `up` and `down` named after it, instead of a
+  `create_table` for a table guessed from the name; with fields such a name is refused. A second migration of the
+  same class name is refused for every type, not only `create_`.
+- Changed: the names given to `generate component`, `validator` (and `--record`), `mailer` (and its methods),
+  `migration`, `data:migration`, `job`, `channel` and `seed` are checked before anything is written; a name that
+  is not an identifier is a usage error (exit code 2), as a refused resource name now is too.
+- Changed: `azu generate mailer` leaves a project that compiles and delivers. It adds `carbon` to `shard.yml`
+  when missing, registers the mailer's job and queue in `src/initializers/joobq.cr`, and refuses an asynchronous
+  mailer (exit code 2) in a project without JoobQ instead of writing a job that cannot compile. Each mailer has a
+  queue of its own (`<name>_mailer`, not the shared `mailers`, which could run only one job class), the job file
+  is `src/jobs/<name>_mailer_job.cr` (it was `<name>_job.cr`, the file of `generate job <Name>`), and
+  `generate mailer UserMailer` gives `UserMailer`, not `UserMailerMailer`.
+- Fixed: `azu generate joobq --force` replaced the project's `src/worker.cr` (which requires the whole app) with
+  a worker that loads only the jobs. An existing worker is now always kept. The command reports each file as
+  created, replaced or kept instead of "created" for all of them, and adds `joobq` to `shard.yml` when missing.
+- Fixed: a field type the generators do not know (`size:bogus`) was written as a text column and a `String`
+  property by `generate model`, `migration` and the other resource generators; it is now a usage error that
+  lists the supported types, as `generate scaffold` already did.
+- Fixed: a name, type or option the generator refuses during a preview (`--dry-run`, `--json`, `--yes`) ends with
+  exit code 2 and one line, as it does without a preview; `azu generate` no longer prints its result twice.
+
 - Added: a command can declare its options once (`Commands::Base#options`): `--help` then prints generated help
   and never runs the command, and an option it does not know or a value it refuses ends with exit code 2 and
   names the option. `test`, `serve` and `completion` are the first commands on it.
@@ -35,6 +63,16 @@
   stderr. `routes`, `config`, `doctor`, `version`, `db:status`, `context` and `commands` print their data;
   the others print `{"ok", "command", "exit_code", "message", "output", "error": {"kind", "message"}}`.
   `--format json` on `routes` and `config` still works. Commands that stream or need a terminal refuse it.
+- Added: `azu new` writes `AGENTS.md` (how to discover the project with `azu context --json`, how to run the CLI
+  without a terminal, the everyday commands, where things are, the rules the generated code follows) and a
+  `CLAUDE.md` that imports it; `--no-agents` skips them. `azu agents:init [--mcp] [--dry-run] [--force]` writes
+  the same files into an existing project (`--mcp` adds `.mcp.json` for `azu-mcp`) and keeps files that exist.
+  A spec checks that every `azu` command and option `AGENTS.md` names is registered.
+- Added: `azu generate ... --json` prints the files as one document, `{"dry_run", "written", "files": [{path,
+  change, lines}], "undo"}`: with `--dry-run` nothing is written, without it the files are written. `azu undo
+  --json` reports each step it took.
+- Fixed: `azu generate ... --yes` on a pipe wrote the files directly, with no record for `azu undo` (the help
+  said `--yes` leaves one). It goes through the plan now, so what a script or an agent generated can be undone.
 - Changed: `config`, `routes`, `doctor`, `undo`, `version`, `init`, `console`, `connect`, `joobq`, `dev`,
   `session:setup`, `session:clear`, `openapi:export` and `openapi:generate` declare their options. Their
   `--help` is generated from the declaration (and is what `azu help <command>` prints), so the help cannot list

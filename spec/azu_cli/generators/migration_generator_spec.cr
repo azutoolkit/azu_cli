@@ -114,9 +114,48 @@ describe AzuCLI::Generate::Migration do
       generator.migration_type.should eq("remove_index")
     end
 
-    it "defaults to create table for unknown patterns" do
-      generator = AzuCLI::Generate::Migration.new("products", {} of String => String)
-      generator.migration_type.should eq("create_table")
+    it "does not guess a table from a name that matches no pattern" do
+      generator = AzuCLI::Generate::Migration.new("AddAuditIndex", {} of String => String)
+      generator.migration_type.should eq("blank")
+      generator.migration_class_name.should eq("AddAuditIndex")
+      generator.migration_filename.should end_with("_add_audit_index.cr")
+    end
+
+    it "writes an empty up and down for such a name, and leaves the schema alone" do
+      TestHelpers::TestSetup.with_temp_project do |temp_project|
+        temp_project.create_shard_yml
+        Dir.mkdir_p("src/db/migrations")
+        File.write("src/db/schema.cr", "AppDB = Azu::CQL.schema do\nend\n")
+
+        generator = AzuCLI::Generate::Migration.new("BackfillSlugs", {} of String => String)
+        generator.render("src/db/migrations")
+
+        content = File.read(File.join("src/db/migrations", generator.migration_filename))
+        content.should contain("class BackfillSlugs < CQL::Migration")
+        content.should_not match(/^\s*schema\./m)
+        content.should_not contain("backfill_slugs")
+        File.read("src/db/schema.cr").should eq("AppDB = Azu::CQL.schema do\nend\n")
+      end
+    end
+
+    it "refuses fields when the name does not say where they go" do
+      fields = {"slug" => "string"}
+      AzuCLI::Generate::Migration.problem("BackfillSlugs", fields).to_s.should contain("does not say where the fields go")
+      AzuCLI::Generate::Migration.problem("BackfillSlugs", {} of String => String).should be_nil
+      AzuCLI::Generate::Migration.problem("add_slug_to_posts", fields).should be_nil
+      AzuCLI::Generate::Migration.problem("create_posts", fields).should be_nil
+    end
+
+    it "refuses a second migration of the same name, whatever its type" do
+      TestHelpers::TestSetup.with_temp_project do |temp_project|
+        temp_project.create_shard_yml
+        Dir.mkdir_p("src/db/migrations")
+        AzuCLI::Generate::Migration.new("add_slug_to_posts", {"slug" => "string"}).render("src/db/migrations")
+
+        expect_raises(Exception, /AddSlugToPosts exists already/) do
+          AzuCLI::Generate::Migration.new("add_slug_to_posts", {"slug" => "string"}).render("src/db/migrations")
+        end
+      end
     end
   end
 

@@ -80,6 +80,27 @@ describe AzuCLI::GeneratePlan do
     end
   end
 
+  it "reports what azu undo did as one JSON document with --json" do
+    with_project do |project, shadow|
+      plan_for(project, shadow).apply("azu generate model post")
+
+      Dir.cd(project) do
+        listed = AzuCLI::Commands::Undo.new.tap { |command| command.stdout = IO::Memory.new; command.parse_args(["--list", "--json"]) }
+        listed.execute.success?.should be_true
+        JSON.parse(listed.stdout.to_s).as_a.map(&.["command"].as_s).should eq ["azu generate model post"]
+
+        dry = AzuCLI::Commands::Undo.new.tap { |command| command.stdout = IO::Memory.new; command.parse_args(["--dry-run", "--json"]) }
+        dry.execute.success?.should be_true
+        document = JSON.parse(dry.stdout.to_s)
+        document["dry_run"].as_bool.should be_true
+        document["steps"].as_a.map { |step| {step["action"].as_s, step["path"].as_s, step["done"].as_bool} }.should eq [
+          {"restore", "src/db/schema.cr", true}, {"delete", "src/models/post.cr", true},
+        ]
+        File.exists?(File.join(project, "src", "models", "post.cr")).should be_true
+      end
+    end
+  end
+
   it "leaves an existing symlink alone when the shadow generated a secret file" do
     with_project do |project, shadow|
       shared = File.join(File.dirname(project), "shared.env")

@@ -368,6 +368,9 @@ Generators extend `Teeplate::FileTree`:
 - `azu commands` (`Commands::Catalog`) is generated from the registry and the declarations; `azu context`
   (`ProjectContext`) reads the project's files only and prints names of variables, never values. Both documents carry
   `"v": 1`: add fields, do not rename them. Docs: `docs/command-reference/scripts-and-agents.md`
+- `azu new` and `azu agents:init` write `AGENTS.md` from `templates/agents/AGENTS.md.ecr` (`AgentFiles`) and a
+  `CLAUDE.md` that imports it. Every `azu` command and option that template names must be registered
+  (`spec/azu_cli/agent_files_spec.cr`); when a generated convention changes, change the template too
 
 ## Development commands (`dev`, `routes`, `console`, `doctor`)
 

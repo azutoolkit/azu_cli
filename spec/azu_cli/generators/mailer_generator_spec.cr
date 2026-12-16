@@ -6,8 +6,8 @@ describe AzuCLI::Generate::Mailer do
     generator = AzuCLI::Generate::Mailer.new("UserMailer")
 
     generator.name.should eq("UserMailer")
-    generator.snake_case_name.should eq("user_mailer")
-    generator.camel_case_name.should eq("UserMailer")
+    generator.snake_case_name.should eq("user")
+    generator.camel_case_name.should eq("User")
     generator.async.should be_true
   end
 
@@ -33,7 +33,7 @@ describe AzuCLI::Generate::Mailer do
   it "converts name to snake_case" do
     generator = AzuCLI::Generate::Mailer.new("UserNotificationMailer")
 
-    generator.snake_case_name.should eq("user_notification_mailer")
+    generator.snake_case_name.should eq("user_notification")
   end
 
   it "converts name to camelCase" do
@@ -68,7 +68,7 @@ describe AzuCLI::Generate::Mailer do
       generator = AzuCLI::Generate::Mailer.new("UserMailer", ["welcome"])
 
       methods = generator.mailer_methods
-      methods.should contain("user_mailer/welcome")
+      methods.should contain("user/welcome")
     end
   end
 
@@ -78,7 +78,7 @@ describe AzuCLI::Generate::Mailer do
 
       async = generator.async_methods
       async.should contain("def welcome_later")
-      async.should contain("UserMailerMailerJob.enqueue(") # the job the mailer template defines: <Name>MailerJob
+      async.should contain("UserMailerJob.enqueue(") # "UserMailer" and "User" both name UserMailer and its UserMailerJob
       async.should_not contain("perform_later")
     end
 
@@ -132,11 +132,39 @@ describe AzuCLI::Generate::Mailer do
     end
   end
 
-  describe "#dependencies" do
-    it "returns carbon dependency" do
-      generator = AzuCLI::Generate::Mailer.new("UserMailer")
+  describe "names" do
+    it "does not double the Mailer suffix" do
+      AzuCLI::Generate::Mailer.new("UserMailer").camel_case_name.should eq("User")
+      AzuCLI::Generate::Mailer.new("User").job_class_name.should eq("UserMailerJob")
+      AzuCLI::Generate::Mailer.new("UserMailer").job_class_name.should eq("UserMailerJob")
+    end
 
-      generator.dependencies.should eq("carbon")
+    it "gives every mailer a queue of its own: a JoobQ queue runs one job class" do
+      AzuCLI::Generate::Mailer.new("User").queue_name.should eq("user_mailer")
+      AzuCLI::Generate::Mailer.new("OrderReceipt").queue_name.should eq("order_receipt_mailer")
+    end
+  end
+
+  describe "#register_queue" do
+    it "registers the job and its queue in the JoobQ initializer, once" do
+      path = File.tempname("joobq", ".cr")
+      File.write(path, "require \"joobq\"\n")
+      begin
+        generator = AzuCLI::Generate::Mailer.new("User")
+        generator.register_queue(path).should be_true
+        generator.register_queue(path).should be_true
+
+        text = File.read(path)
+        text.scan("JoobQ::QueueFactory.register_job_type(UserMailerJob)").size.should eq(1)
+        text.should contain(%(JoobQ.config.queue_configs["user_mailer"] = {job_class_name: "UserMailerJob", workers: 1, throttle: nil}))
+        text.should start_with("require \"joobq\"\n")
+      ensure
+        File.delete?(path)
+      end
+    end
+
+    it "says so when the project has no JoobQ initializer" do
+      AzuCLI::Generate::Mailer.new("User").register_queue("/nonexistent/joobq.cr").should be_false
     end
   end
 
@@ -147,7 +175,7 @@ describe AzuCLI::Generate::Mailer do
       begin
         AzuCLI::Generate::Mailer.new("UserMailer", ["welcome"], true).render(dir)
 
-        File.exists?(File.join(dir, "src/mailers/user_mailer_mailer.cr")).should be_true
+        File.exists?(File.join(dir, "src/mailers/user_mailer.cr")).should be_true
         File.exists?(File.join(dir, "src/jobs/user_mailer_job.cr")).should be_true
       ensure
         FileUtils.rm_rf(dir)
@@ -160,7 +188,7 @@ describe AzuCLI::Generate::Mailer do
       begin
         AzuCLI::Generate::Mailer.new("UserMailer", ["welcome"], false).render(dir)
 
-        File.exists?(File.join(dir, "src/mailers/user_mailer_mailer.cr")).should be_true
+        File.exists?(File.join(dir, "src/mailers/user_mailer.cr")).should be_true
         Dir.glob(File.join(dir, "src/jobs/*")).should be_empty
       ensure
         FileUtils.rm_rf(dir)

@@ -25,14 +25,23 @@ azu g mailer User welcome password_reset
 azu g mailer Receipt receipt --skip job
 ```
 
-Add the optional dependency, then run `shards install`:
+The generator adds `carbon` to `shard.yml` when the project does not have it (the file's other lines are kept); run `shards install` afterwards:
 
 ```yaml
 dependencies:
   carbon:
     github: luckyframework/carbon
-    version: 0.6.1
+    version: ~> 0.6.1
 ```
+
+Asynchronous delivery (`*_later`) goes through JoobQ, so the project needs `src/initializers/joobq.cr`: without it the generator stops with exit code 2 and tells you to run `azu generate joobq` first or pass `--skip job`. With it, the generator appends the registration of the job and of its queue to that file:
+
+```crystal
+JoobQ::QueueFactory.register_job_type(UserMailerJob)
+JoobQ.config.queue_configs["user_mailer"] = {job_class_name: "UserMailerJob", workers: 1, throttle: nil}
+```
+
+A JoobQ queue runs one job class, so every mailer has a queue of its own, named `<name>_mailer`.
 
 | Argument/flag | Effect |
 | --- | --- |
@@ -63,13 +72,13 @@ UserMailer::Delivery.configure do |settings|
 end
 ```
 
-The generated development default uses Carbon's in-memory adapter. In production, supply an installed transport adapter explicitly; the generator does not silently discard production email through the development adapter. `MAILER_FROM_EMAIL` and `MAILER_FROM_NAME` configure the sender. Register `UserMailerJob` and its `mailers` queue in the JoobQ initializer before asynchronous use.
+The generated development default uses Carbon's in-memory adapter. In production, supply an installed transport adapter explicitly; the generator does not silently discard production email through the development adapter. `MAILER_FROM_EMAIL` and `MAILER_FROM_NAME` configure the sender.
 
 ## Realistic output
 
 ```text
 src/mailers/user_mailer.cr
-src/jobs/user_job.cr
+src/jobs/user_mailer_job.cr
 ```
 
 *Files produced by `azu g mailer User welcome password_reset`; the second file defines `UserMailerJob`.*
@@ -99,9 +108,9 @@ Keep message composition in the factory, delivery configuration in initializers,
 {% endhint %}
 
 {% hint style="warning" %}
-Replace the starter `render_text` and `render_html` bodies before sending customer email. Configure a real production adapter and the worker queue; generating the files does not configure an email service. The preview method returns a message for development tooling and does not mount an HTTP route.
+Replace the starter `render_text` and `render_html` bodies before sending customer email. Configure a real production adapter; generating the files does not configure an email service. The preview method returns a message for development tooling and does not mount an HTTP route.
 {% endhint %}
 
 {% hint style="info" %}
-Use `User`, not `UserMailer`, as the generator name. `--force` replaces existing files; customize generated mailers after generating them.
+`User` and `UserMailer` both give `UserMailer`. `--force` replaces existing files; customize generated mailers after generating them.
 {% endhint %}

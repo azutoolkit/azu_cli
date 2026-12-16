@@ -364,19 +364,58 @@ describe AzuCLI::Commands::Generate do
       end
     end
 
-    it "handles mailer generation" do
+    it "generates a mailer and its job, adds carbon and registers the queue" do
       TestHelpers::TestSetup.with_temp_project do |temp_project|
         temp_project.create_shard_yml
-        temp_project.create_config_dir
         temp_project.create_src_dir
+        Dir.mkdir_p("src/initializers")
+        File.write("src/initializers/joobq.cr", "require \"joobq\"\n")
+
+        command = AzuCLI::Commands::Generate.new
+        command.parse_args(["mailer", "UserMailer"])
+
+        TestHelpers::TestSetup.with_captured_output do |_|
+          command.execute.success?.should be_true
+        end
+        File.exists?("src/mailers/user_mailer.cr").should be_true
+        File.read("src/jobs/user_mailer_job.cr").should contain(%(@queue = "user_mailer"))
+        File.read("src/initializers/joobq.cr").should contain("register_job_type(UserMailerJob)")
+        AzuCLI::ShardFile.dependency?("carbon").should be_true
+      end
+    end
+
+    it "refuses an async mailer in a project without JoobQ, and writes nothing" do
+      TestHelpers::TestSetup.with_temp_project do |temp_project|
+        temp_project.create_shard_yml
+        temp_project.create_src_dir
+        shard = File.read("shard.yml")
 
         command = AzuCLI::Commands::Generate.new
         command.parse_args(["mailer", "UserMailer"])
 
         TestHelpers::TestSetup.with_captured_output do |_|
           result = command.execute
-          result.success?.should be_true
+          result.exit_code.should eq(2)
+          result.error.to_s.should contain("azu generate joobq")
         end
+        Dir.exists?("src/mailers").should be_false
+        File.read("shard.yml").should eq(shard)
+      end
+    end
+
+    it "generates a mailer without a job with --skip job" do
+      TestHelpers::TestSetup.with_temp_project do |temp_project|
+        temp_project.create_shard_yml
+        temp_project.create_src_dir
+
+        command = AzuCLI::Commands::Generate.new
+        command.parse_args(["mailer", "Plain", "--skip", "job"])
+
+        TestHelpers::TestSetup.with_captured_output do |_|
+          command.execute.success?.should be_true
+        end
+        File.exists?("src/mailers/plain_mailer.cr").should be_true
+        Dir.glob("src/jobs/*").should be_empty
       end
     end
 
@@ -404,6 +443,44 @@ describe AzuCLI::Commands::Generate do
         result = command.execute
         result.success?.should be_false
         result.error.should contain("Unknown generator type")
+      end
+    end
+  end
+
+  describe "names that become code" do
+    {
+      ["middleware", "bad_name"]                        => "not a CamelCase name",
+      ["middleware", "Trace", "--type", "loging"]       => "Unknown middleware type 'loging'",
+      ["component", "Counter; exit"]                    => "Invalid component name",
+      ["component", "../Evil"]                          => "Invalid component name",
+      ["validator", "Audit-Record"]                     => "Invalid validator name",
+      ["validator", "Audit", "--record", "User; exit"]  => "Invalid --record",
+      ["mailer", "Notify\"x"]                           => "Invalid mailer name",
+      ["mailer", "Notify", "Welcome-Back"]              => "Invalid mailer method",
+      ["data:migration", "Back fill"]                   => "Invalid data:migration name",
+      ["migration", "add-index"]                        => "Invalid migration name",
+      ["job", "Clean#{"{"}up"]                          => "Invalid job name",
+      ["channel", "Chat/Room"]                          => "Invalid channel name",
+      ["seed", "Audit.cr"]                              => "Invalid seed name",
+      ["model", "Thing", "size:bogus"]                  => "Unsupported attribute type 'bogus'",
+      ["migration", "add_size_to_things", "size:bogus"] => "Unsupported attribute type 'bogus'",
+      ["migration", "BackfillThings", "size:string"]    => "does not say where the fields go",
+    }.each do |args, message|
+      it "refuses `generate #{args.join(" ")}` with exit code 2 and writes nothing" do
+        TestHelpers::TestSetup.with_temp_project do |temp_project|
+          temp_project.create_shard_yml
+          temp_project.create_src_dir
+          before = Dir.glob("**/*").sort
+
+          command = AzuCLI::Commands::Generate.new
+          command.parse_args(args)
+          TestHelpers::TestSetup.with_captured_output do |_|
+            result = command.execute
+            result.exit_code.should eq(2)
+            result.error.to_s.should contain(message)
+          end
+          Dir.glob("**/*").sort.should eq(before)
+        end
       end
     end
   end

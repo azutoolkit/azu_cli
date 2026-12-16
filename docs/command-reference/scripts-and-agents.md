@@ -34,12 +34,18 @@ azu routes --json
 azu doctor --json
 azu db:rollback --steps 2 --dry-run --json
 azu db:drop --yes --json
+azu generate scaffold Post title:string body:text --dry-run --json
+azu generate scaffold Post title:string body:text --json
+azu undo --json
+azu agents:init
+azu agents:init --mcp --dry-run
 ```
 
 | Command or option | What it gives you |
 | --- | --- |
 | `azu context` | The project, read from its files: name, module, type, locked `azu`/`cql`/`joobq` versions, database adapter, migrations, models, routes as written in `src/endpoints`, jobs, channels and the names in `.env.example` with `set` or not. Nothing is compiled, run or connected to. |
 | `azu commands` | Every command with its aliases, description, options, examples and whether it takes `--json`; the generator types and field types; the exit codes. |
+| `azu agents:init` | Writes `AGENTS.md` and a `CLAUDE.md` that imports it into an existing project (`azu new` writes them unless `--no-agents`). `--mcp` adds `.mcp.json` for the Azu MCP server, `--dry-run` lists the files, `--force` replaces files that exist. |
 | `--json` | Exactly one JSON document on stdout. Commands with data of their own print it (`routes`, `config`, `doctor`, `db:status`, `version`, `context`, `commands`, `jobs:*`); every other command prints `{"ok", "command", "exit_code", "message", "output", "error"}`. |
 | `--help` | The command's usage, options, notes and examples. It never runs the command. `azu help <command>` prints the same text. |
 | `--yes`, `--force` | Skip the confirmation of a destructive command. Without a terminal and without the flag the command ends with exit code 2: it does not read an answer from stdin. |
@@ -63,6 +69,14 @@ Commands that stream or need a terminal (`dev`, `serve`, `test`, `console`, `con
 {% endcode %}
 
 *One line on stdout. The log lines a terminal would show go to stderr.*
+
+{% code title="terminal: azu generate model Comment body:text --dry-run --json" %}
+```json
+{"dry_run":true,"written":false,"files":[{"path":"src/db/migrations/20261216171526_create_comments.cr","change":"new","lines":19},{"path":"src/db/schema.cr","change":"changed","lines":39},{"path":"src/models/comment.cr","change":"new","lines":13}],"undo":null}
+```
+{% endcode %}
+
+*The plan: nothing is written with `--dry-run`. Without it the same document comes back with `"written":true` and `"undo":"azu undo"`, which reverts exactly these files.*
 
 {% code title="terminal: azu db:drop --json (no terminal, no --yes)" %}
 ```json
@@ -96,6 +110,10 @@ Commands that stream or need a terminal (`dev`, `serve`, `test`, `console`, `con
 
 {% hint style="info" %}
 **Pro tip:** give an agent `azu context --json` as its first step. It costs milliseconds, and it names the files to read next.
+{% endhint %}
+
+{% hint style="info" %}
+`AGENTS.md` is yours once written: add the project's own rules to it. `CLAUDE.md` only imports it, so every agent reads the same text.
 {% endhint %}
 
 {% hint style="success" %}

@@ -1,0 +1,36 @@
+# Cross-origin requests from the origins in <%= origins_variable %> (comma-separated, for example
+# "https://app.example.com,https://admin.example.com"). With the variable unset no origin is allowed.
+# An allowed origin is echoed back, never "*".
+#
+# Azu ships a configurable handler too: Azu::Handler::CORS.
+class <%= class_name %>
+  include HTTP::Handler
+
+  METHODS = "GET, POST, PUT, PATCH, DELETE, OPTIONS"
+  HEADERS = "Content-Type, Authorization"
+  MAX_AGE = 600
+
+  def initialize(@origins : Array(String) = ENV.fetch("<%= origins_variable %>", "").split(',').map(&.strip).reject(&.empty?))
+  end
+
+  def call(context : HTTP::Server::Context)
+    request = context.request
+    response = context.response
+    origin = request.headers["Origin"]?
+    # The answer depends on the Origin header, whether it was allowed or not.
+    response.headers.add("Vary", "Origin")
+    return call_next(context) unless origin && @origins.includes?(origin)
+
+    response.headers["Access-Control-Allow-Origin"] = origin
+    return call_next(context) unless preflight?(request)
+
+    response.headers["Access-Control-Allow-Methods"] = METHODS
+    response.headers["Access-Control-Allow-Headers"] = HEADERS
+    response.headers["Access-Control-Max-Age"] = MAX_AGE.to_s
+    response.status = HTTP::Status::NO_CONTENT
+  end
+
+  private def preflight?(request : HTTP::Request) : Bool
+    request.method == "OPTIONS" && request.headers.has_key?("Access-Control-Request-Method")
+  end
+end

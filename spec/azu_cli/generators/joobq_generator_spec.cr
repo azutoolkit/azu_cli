@@ -499,4 +499,29 @@ describe AzuCLI::Generate::JoobQ do
       end
     end
   end
+
+  describe "an existing worker" do
+    it "is never replaced, even with force" do
+      dir = File.join(Dir.tempdir, "joobq_worker_#{Random::Secure.hex(8)}")
+      Dir.mkdir_p(File.join(dir, "src"))
+      File.write(File.join(dir, "src/worker.cr"), "require \"./app\"\n")
+      begin
+        generator = AzuCLI::Generate::JoobQ.new("app")
+        generator.keep_worker = true
+        generator.target_paths.should_not contain("src/worker.cr")
+        generator.render(dir, force: true, interactive: false, list: false, color: false)
+
+        File.read(File.join(dir, "src/worker.cr")).should eq("require \"./app\"\n")
+        File.exists?(File.join(dir, "src/initializers/joobq.cr")).should be_true
+      ensure
+        FileUtils.rm_rf(dir)
+      end
+    end
+
+    it "is written when the project has none" do
+      generator = AzuCLI::Generate::JoobQ.new("app")
+      generator.target_paths.should contain("src/worker.cr")
+      generator.target_paths.should contain("config/joobq.development.yml")
+    end
+  end
 end

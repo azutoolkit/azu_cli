@@ -77,6 +77,7 @@ module AzuCLI
         puts "Scripts and AI agents:"
         puts "  context                Describe the project (versions, models, routes, env names); --json for an agent"
         puts "  commands               List every command with its options; --json is the machine-readable catalog"
+        puts "  agents:init            Write AGENTS.md and CLAUDE.md into a project (azu new writes them; --mcp adds .mcp.json)"
         puts "  Most commands take --json: exactly one JSON document on stdout, logs on stderr."
         puts "  Exit codes: 0 success, 1 failure, 2 invalid usage. Nothing prompts without a terminal."
         puts
@@ -143,6 +144,7 @@ module AzuCLI
         puts "  --ci CI                CI setup (\"GitHub Actions\" or \"None\") [default: GitHub Actions]"
         puts "  --no-ci                Skip the CI workflow"
         puts "  --docker               Generate a Dockerfile and .dockerignore (web and api)"
+        puts "  --no-agents            Skip AGENTS.md and CLAUDE.md (the guide for AI coding agents)"
         puts "  --no-git               Skip git initialization"
         puts "  --no-example           Skip the example code"
         puts "  --no-joobq             Skip JoobQ integration"

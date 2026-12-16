@@ -1,0 +1,34 @@
+require "crypto/subtle"
+
+# Answers 401 unless the request carries `Authorization: Bearer <token>` with the token in <%= token_variable %>.
+#
+# One shared token suits a service-to-service API. For people, use sessions: `azu generate auth`.
+# The token is read once, when the handler is built: the environment value, a random one outside
+# production (so nothing passes until you set it), an error in production.
+class <%= class_name %>
+  include HTTP::Handler
+
+  PUBLIC_PATHS = <%= paths_literal %>
+
+  def initialize(@token : String = Azu::Env.secret("<%= token_variable %>"))
+  end
+
+  def call(context : HTTP::Server::Context)
+    return call_next(context) if public_path?(context.request.path)
+    return call_next(context) if authenticated?(context.request)
+
+    context.response.status = HTTP::Status::UNAUTHORIZED
+    context.response.headers["WWW-Authenticate"] = "Bearer"
+    context.response.content_type = "application/json"
+    context.response.print({error: "Authentication required"}.to_json)
+  end
+
+  # Compared in constant time; the token is never read from the query string, which ends up in logs.
+  private def authenticated?(request : HTTP::Request) : Bool
+    header = request.headers["Authorization"]?
+    return false unless header && header.starts_with?("Bearer ")
+
+    Crypto::Subtle.constant_time_compare(header.lchop("Bearer "), @token)
+  end
+<%= public_paths_method -%>
+end

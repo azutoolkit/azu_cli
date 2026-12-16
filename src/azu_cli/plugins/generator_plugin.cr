@@ -18,11 +18,8 @@ module AzuCLI
       def after_command(command : Commands::Base, result : Commands::Result)
         return unless command.name == "generate"
 
-        if result.success?
-          Logger.info("Code generation completed successfully")
-        else
-          Logger.error("Code generation failed: #{result.error}")
-        end
+        # The CLI prints the result once; a second line here would repeat it.
+        Logger.debug(result.success? ? "Code generation completed" : "Code generation failed: #{result.error}")
       end
 
       def on_error(command : Commands::Base, error : Exception)

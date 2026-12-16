@@ -1,0 +1,23 @@
+# Logs one line per request: method, path, status and duration. The line is written even when a
+# later handler raises.
+class <%= class_name %>
+  include HTTP::Handler
+
+  Log = ::Log.for("<%= snake_case_name %>")
+
+  # Paths that are not logged.
+  PUBLIC_PATHS = <%= paths_literal %>
+
+  def call(context : HTTP::Server::Context)
+    return call_next(context) if public_path?(context.request.path)
+
+    started = Time.instant
+    begin
+      call_next(context)
+    ensure
+      elapsed = (Time.instant - started).total_milliseconds.round(2)
+      Log.info { "#{context.request.method} #{context.request.path} #{context.response.status_code} #{elapsed}ms" }
+    end
+  end
+<%= public_paths_method -%>
+end

@@ -33,6 +33,11 @@ module AzuCLI
         record = records.first
         manifest = AzuCLI::Undo.manifest(record)
         steps = @dry_run ? AzuCLI::Undo.steps(record, Dir.current) : AzuCLI::Undo.apply(record, Dir.current)
+        if json?
+          stdout.puts({command: manifest.command, at: manifest.at, dry_run: @dry_run,
+                       steps: steps.map { |step| {action: step.action, path: step.path, done: step.ok, reason: step.reason} }}.to_json)
+          return success
+        end
         lines = steps.map do |step|
           if step.ok
             [UI::Seg["✔ ", UI::Token::Green], UI::Seg["#{step.action} ", UI::Token::Muted], UI::Seg[step.path]]
@@ -45,7 +50,15 @@ module AzuCLI
         success
       end
 
+      def native_json? : Bool
+        true
+      end
+
       private def list(records : Array(String)) : Result
+        if json?
+          stdout.puts(records.map { |record| AzuCLI::Undo.manifest(record) }.map { |manifest| {command: manifest.command, at: manifest.at, files: manifest.files.size} }.to_json)
+          return success
+        end
         if records.empty?
           stdout.puts "No undo records for this project"
         else

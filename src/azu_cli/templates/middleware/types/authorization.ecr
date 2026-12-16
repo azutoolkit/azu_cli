@@ -1,0 +1,25 @@
+# Answers 403 unless `allowed?` says yes. It says no until you write the rule: a handler that
+# allows everything protects nothing.
+#
+# Mount it after whatever identifies the caller (the session handlers of `azu generate auth`, or an
+# authentication middleware). For a rule about one record, prefer an `Azu::Policy` in the endpoint.
+class <%= class_name %>
+  include HTTP::Handler
+
+  PUBLIC_PATHS = <%= paths_literal %>
+
+  def call(context : HTTP::Server::Context)
+    return call_next(context) if public_path?(context.request.path)
+    return call_next(context) if allowed?(context.request)
+
+    context.response.status = HTTP::Status::FORBIDDEN
+    context.response.content_type = "application/json"
+    context.response.print({error: "Access denied"}.to_json)
+  end
+
+  # Decide from the request: its method, its path, and who the caller is.
+  private def allowed?(request : HTTP::Request) : Bool
+    false
+  end
+<%= public_paths_method -%>
+end

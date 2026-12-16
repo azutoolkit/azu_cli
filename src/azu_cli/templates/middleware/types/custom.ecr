@@ -1,0 +1,16 @@
+# A handler runs around every request that reaches it. `call_next` hands the request on; return
+# without calling it to answer here.
+class <%= class_name %>
+  include HTTP::Handler
+
+  PUBLIC_PATHS = <%= paths_literal %>
+
+  def call(context : HTTP::Server::Context)
+    return call_next(context) if public_path?(context.request.path)
+
+    # Before the rest of the chain: read or change the request.
+    call_next(context)
+    # After it: the status is set; the body may already be sent.
+  end
+<%= public_paths_method -%>
+end

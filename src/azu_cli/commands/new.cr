@@ -2,6 +2,7 @@ require "./base"
 require "option_parser"
 require "readline"
 require "../ui"
+require "../agent_files"
 
 module AzuCLI
   module Commands
@@ -22,6 +23,8 @@ module AzuCLI
       property git_init : Bool = true
       property include_example : Bool = true
       property include_joobq : Bool = true
+      # AGENTS.md and CLAUDE.md, the guide for AI coding agents (`--no-agents` skips them)
+      property agent_files : Bool = true
       property non_interactive : Bool = false
       # rich, plain or json; nil decides from the terminal (`AZU_UI` is the same as an environment variable).
       property ui_mode : String? = nil
@@ -119,6 +122,7 @@ module AzuCLI
           parser.on("--no-example", "Skip example code") { @include_example = false }
           parser.on("--joobq", "Include JoobQ for background jobs") { @include_joobq = true }
           parser.on("--no-joobq", "Skip JoobQ integration") { @include_joobq = false }
+          parser.on("--no-agents", "Skip AGENTS.md and CLAUDE.md (the guide for AI coding agents)") { @agent_files = false }
           parser.on("--yes", "Non-interactive mode (use defaults)") { @non_interactive = true }
           parser.on("--ui MODE", "Output: rich, plain or json (default: rich on a terminal)") { |mode| @ui_mode = mode }
           parser.on("--help", "Show help") {
@@ -422,6 +426,7 @@ module AzuCLI
           # readable; it is opened up afterwards like any project directory.
           Dir.mkdir_p(@project_name, 0o700)
           generator.render(@project_name, force: false, interactive: false, list: false, color: true)
+          AzuCLI::AgentFiles.new(@project_name, @module_name, @project_type).write(@project_name) if @agent_files
           File.chmod(@project_name, 0o755)
 
           # Remove JoobQ files if not included
@@ -610,6 +615,7 @@ module AzuCLI
         puts "  --no-ci                   Skip the CI workflow"
         puts "  --docker                  Generate a Dockerfile and .dockerignore (web and api projects)"
         puts "  --no-docker               Skip Docker support"
+        puts "  --no-agents               Skip AGENTS.md and CLAUDE.md (the guide for AI coding agents)"
         puts "  --git                     Initialize Git repository [default]"
         puts "  --no-git                  Skip Git initialization"
         puts "  --example                 Include example code [default]"

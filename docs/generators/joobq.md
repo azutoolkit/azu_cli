@@ -35,7 +35,7 @@ azu jobs:worker
 azu g joobq      # no name; writes the config, initializer, worker and example job
 ```
 
-Existing files are kept unless you pass `--force`.
+Existing files are kept unless you pass `--force`; an existing `src/worker.cr` is kept even then, since the project's own worker requires the whole app. The command lists each file as created, replaced or kept, and adds `joobq` to `shard.yml` when the project does not depend on it yet (run `shards install` afterwards).
 {% endtab %}
 
 {% tab title="Job" %}

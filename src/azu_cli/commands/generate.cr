@@ -1,3 +1,4 @@
+require "../shard_file"
 require "./base"
 require "option_parser"
 require "../logger"
@@ -26,6 +27,20 @@ module AzuCLI
 
       def initialize
         super("generate", "Generate code from templates")
+      end
+
+      def parse_args(args : Array(String))
+        super
+        @json = args.includes?("--json")
+      end
+
+      # With --json the plan is the document: {"dry_run", "written", "files": [{path, change, lines}], "undo"}.
+      def native_json? : Bool
+        true
+      end
+
+      def json_option? : Bool
+        true
       end
 
       def execute : Result
@@ -84,7 +99,10 @@ module AzuCLI
         end
 
         if RESOURCE_NAMED_GENERATORS.includes?(@generator_type) && (message = Generators::Resource.name_error(@generator_name))
-          return error(message)
+          return usage_error(message)
+        end
+        if message = input_error
+          return usage_error(message)
         end
         if @spark && @generator_type != "scaffold"
           return error("--spark is supported by scaffold; use generate spark for a live component")
@@ -192,6 +210,7 @@ module AzuCLI
           parser.on("--dry-run", "Show the files it would write, write nothing") { @dry_run = true }
           parser.on("--yes", "Write without asking (after the preview on a terminal)") { @yes = true }
           parser.on("--check", "Type-check the project with the generated files before writing") { @check = true }
+          parser.on("--json", "Print the files as one JSON document (writes them, unless --dry-run)") { @json = true }
           parser.on("--help", "Show help") {
             show_help
             exit(0)
@@ -451,48 +470,84 @@ module AzuCLI
         Dir.mkdir_p("src/initializers") unless Dir.exists?("src/initializers")
         Dir.mkdir_p("src/jobs") unless Dir.exists?("src/jobs")
 
-        # Render the generator files
+        generator.keep_worker = File.exists?(generator.worker_file_path)
+        before = generator.target_paths.to_h { |path| {path, File.exists?(path) ? File.read(path) : nil} }
         generator.render(".", force: @force, interactive: false, list: false, color: true)
 
-        Logger.success("✓ JoobQ configuration created: config/joobq.development.yml")
-        Logger.success("✓ JoobQ initializer created: src/initializers/joobq.cr")
-        if create_example
-          Logger.success("✓ Example job created: src/jobs/example_job.cr")
+        # Say what happened to each file: an existing one is replaced only with --force.
+        before.each do |path, content|
+          if content.nil?
+            Logger.success("✓ created #{path}") if File.exists?(path)
+          elsif File.read(path) != content
+            Logger.success("✓ replaced #{path}")
+          else
+            Logger.info("  kept #{path} (it exists#{@force ? " and is the same" : "; --force replaces it"})")
+          end
         end
+        Logger.info("  kept #{generator.worker_file_path}: the project's worker is never replaced") if generator.keep_worker?
 
         Logger.info("")
-        Logger.info("Next steps:")
-        Logger.info("1. Add joobq and redis to your shard.yml dependencies:")
-        Logger.info("   dependencies:")
-        Logger.info("     joobq:")
-        Logger.info("       github: azutoolkit/joobq")
-        Logger.info("       version: ~> 0.5.1")
-        Logger.info("     redis:")
-        Logger.info("       github: stefanwille/crystal-redis")
-        Logger.info("")
-        Logger.info("2. Require the initializer in your main app file:")
-        Logger.info("   require \"./initializers/joobq\"")
-        Logger.info("")
-        Logger.info("3. Start a worker process:")
-        Logger.info("   azu jobs:worker")
-        Logger.info("")
-        Logger.info("4. Create jobs with:")
-        Logger.info("   azu generate job YourJobName param:type")
+        if ShardFile.dependency?("joobq")
+          Logger.info("Next steps:")
+        elsif ShardFile.add_dependency("joobq", "azutoolkit/joobq", Generators::JoobQ::VERSION)
+          Logger.success("✓ added joobq #{Generators::JoobQ::VERSION} to shard.yml")
+          Logger.info("Next steps:")
+          Logger.info("   Run 'shards install'")
+        else
+          Logger.info("Next steps:")
+          Logger.info("   Add joobq (github: azutoolkit/joobq, version: #{Generators::JoobQ::VERSION}) to shard.yml and run 'shards install'")
+        end
+        Logger.info("   Require the initializer in your app file, if it does not load ./initializers/**: require \"./initializers/joobq\"")
+        Logger.info("   Start a worker: azu jobs:worker")
+        Logger.info("   Create jobs: azu generate job YourJobName param:type")
 
         success("JoobQ setup completed successfully")
       end
 
+      # Every name that becomes a constant, a method or a file name in generated code is checked before any
+      # generator runs: the resource generators have their own rules, these are the others.
+      IDENTIFIER = /\A[A-Za-z][A-Za-z0-9_]*\z/
+      CONSTANT   = /\A[A-Z][A-Za-z0-9]*(::[A-Z][A-Za-z0-9]*)*\z/
+      METHOD     = /\A[a-z_][a-z0-9_]*\z/
+
+      private def input_error : String?
+        type = @generator_type.downcase
+        # A type the generators do not know was written as a text column and a String property, silently.
+        if RESOURCE_GENERATORS.includes?(type)
+          @attributes.each do |name, kind|
+            if message = Generators::Field.new(name, kind).type_error(SCAFFOLD_TYPES)
+              return message
+            end
+          end
+        end
+        return if NAMELESS_GENERATORS.includes?(type) || RESOURCE_NAMED_GENERATORS.includes?(type)
+
+        if type == "middleware"
+          return Generators::Middleware.problem(@generator_name, middleware_type)
+        end
+        unless @generator_name.matches?(IDENTIFIER)
+          return "Invalid #{type} name '#{@generator_name}': use letters, digits and underscores, starting with a letter (it becomes a class and a file name)"
+        end
+        if type == "migration" && (message = Generators::Migration.problem(@generator_name, @attributes))
+          return message
+        end
+        if type == "validator" && (record = @options["record"]?) && !record.matches?(CONSTANT)
+          return "Invalid --record '#{record}': it is the class the validator checks, for example User or Billing::Invoice"
+        end
+        if type == "mailer" && (bad = @actions.find { |action| !action.matches?(METHOD) })
+          return "Invalid mailer method '#{bad}': use lowercase letters, digits and underscores (it becomes a method name)"
+        end
+        nil
+      end
+
+      private def middleware_type : String
+        (@options["type"]? || "authentication").downcase.tr("-", "_")
+      end
+
       private def generate_middleware : Result
-        Logger.info("Generating middleware")
-
-        middleware_type = @options["type"]? || "authentication"
-
-        generator = Generators::Middleware.new(
-          name: @generator_name,
-          middleware_type: middleware_type
-        )
-
+        generator = Generators::Middleware.new(name: @generator_name, middleware_type: middleware_type)
         render_generator(generator, Generators::Middleware::OUTPUT_DIR)
+        Logger.info(generator.next_step)
         success("Generated middleware #{@generator_name} successfully")
       end
 
@@ -605,18 +660,24 @@ module AzuCLI
       end
 
       private def generate_mailer : Result
-        Logger.info("Generating mailer")
-
         methods = @actions.empty? ? ["welcome"] : @actions
+        async = !@skip_components.includes?("job")
+        generator = Generators::Mailer.new(name: @generator_name, methods: methods, async: async)
 
-        generator = Generators::Mailer.new(
-          name: @generator_name,
-          methods: methods,
-          async: !@skip_components.includes?("job")
-        )
+        if async && !File.exists?(Generators::Mailer::JOOBQ_INITIALIZER)
+          return usage_error("A mailer delivers `*_later` mail through JoobQ and this project has no #{Generators::Mailer::JOOBQ_INITIALIZER}. Run 'azu generate joobq' first, or pass --skip job for a mailer that only delivers at once.")
+        end
+        added = !ShardFile.dependency?("carbon")
+        unless ShardFile.add_dependency("carbon", "luckyframework/carbon", Generators::Mailer::CARBON_VERSION)
+          return error("The mailer needs the carbon shard and shard.yml has no `dependencies:` block to add it to. Add carbon (github: luckyframework/carbon, version: #{Generators::Mailer::CARBON_VERSION}) and run the generator again.")
+        end
 
         render_generator(generator, Generators::Mailer::OUTPUT_DIR)
-        success("Generated mailer #{@generator_name} successfully")
+        generator.register_queue if async
+
+        Logger.info("Added carbon #{Generators::Mailer::CARBON_VERSION} to shard.yml: run 'shards install'") if added
+        Logger.info("Registered #{generator.job_class_name} and its queue '#{generator.queue_name}' in #{Generators::Mailer::JOOBQ_INITIALIZER}") if async
+        success("Generated mailer #{generator.camel_case_name}Mailer")
       end
 
       private def generate_channel : Result
@@ -883,7 +944,7 @@ module AzuCLI
         puts "    Generate a background job class with parameters"
         puts "    Example: azu generate job EmailNotification user_id:int32 template:string"
         puts
-        puts "  middleware <name> [--type authentication|authorization|logging|cors|rate_limiting]"
+        puts "  middleware <name> [--type authentication|authorization|logging|cors|rate_limiting|custom]"
         puts "    Generate middleware for request/response processing"
         puts "    Example: azu generate middleware Authentication --type authentication"
         puts
@@ -952,6 +1013,7 @@ module AzuCLI
         puts "  --dry-run                  Show the files it would write (and the diff of files it changes), write nothing"
         puts "  --yes                      Write without asking (on a terminal the preview still shows)"
         puts "  --check                    Type-check the project with the generated files first"
+        puts "  --json                     Print the files as one JSON document; writes them unless --dry-run"
         puts "  --ui MODE                  rich (the preview, the default on a terminal) or plain"
         puts "  --skip-tests               Do not generate the migration (generate model)"
         puts "  --api-only                 Generate API-only components (JSON responses)"
