@@ -5,157 +5,79 @@ module AzuCLI
     # Test command with watch mode and coverage
     class Test < Base
       property watch : Bool = false
-      property coverage : Bool = false
       property verbose : Bool = false
-      property parallel : Bool = false
       property filter : String?
-      property file : String?
 
       def initialize
-        super("test", "Run application tests")
+        super("test", "Run the project's specs (as CRYSTAL_ENV=test)")
+      end
+
+      def declares_options? : Bool
+        true
+      end
+
+      protected def usage_arguments : String
+        "[options] [spec paths]"
+      end
+
+      protected def options(parser : OptionParser) : Nil
+        parser.on("-w", "--watch", "Run again when a watched file changes") { @watch = true }
+        parser.on("-f TEXT", "--filter TEXT", "Run the examples whose description contains TEXT") { |text| @filter = text }
+        parser.on("-v", "--verbose", "Print each example's description") { @verbose = true }
+      end
+
+      # The spec files or directories to run; none runs the whole suite.
+      def paths : Array(String)
+        positional
       end
 
       def execute : Result
-        parse_options
-
-        if @watch
-          run_with_watch
-        else
-          run_tests
-        end
-      rescue ex
-        Logger.info("\n🛑 Test run interrupted")
-        error("Test error: #{ex.message}")
+        @watch ? run_with_watch : run_tests
       end
 
-      private def parse_options
-        args = get_args
-        args.each_with_index do |arg, index|
-          case arg
-          when "--watch", "-w"
-            @watch = true
-          when "--coverage", "-c"
-            @coverage = true
-          when "--verbose", "-v"
-            @verbose = true
-          when "--parallel", "-p"
-            @parallel = true
-          when "--filter", "-f"
-            @filter = args[index + 1]? if index + 1 < args.size
-          else
-            # Treat non-flag arguments as file paths
-            unless arg.starts_with?("--") || arg.starts_with?("-")
-              @file = arg
-            end
-          end
+      # What `crystal` is run with.
+      def test_args : Array(String)
+        args = ["spec"] + paths
+        if filter = @filter
+          args << "--example" << filter
         end
+        args << "--verbose" if @verbose
+        args
       end
 
       private def run_tests : Result
-        Logger.info("🧪 Running tests...")
-        show_test_config
-
-        args = build_test_args
-
-        output = IO::Memory.new
-        error = IO::Memory.new
+        Logger.info("Running: crystal #{test_args.join(" ")}")
         start_time = Time.instant
 
         # The specs run as `test` whatever the shell says: .env.test (loaded at startup for this command) names
-        # the test database.
-        status = Process.run(
-          "crystal",
-          args,
-          env: {"CRYSTAL_ENV" => "test"},
-          output: output,
-          error: error
-        )
-
+        # the test database. The output is the compiler's and the specs' own, as it comes.
+        status = Process.run("crystal", test_args, env: {"CRYSTAL_ENV" => "test"}, output: stdout, error: STDERR)
         duration = (Time.instant - start_time).total_seconds
 
-        # Display output
-        puts output.to_s unless output.empty?
-        puts error.to_s unless error.empty?
-
         if status.success?
-          Logger.info("✅ Tests passed in #{duration.round(2)}s")
-          success("Tests passed")
+          success("Tests passed in #{duration.round(2)}s")
         else
-          Logger.error("❌ Tests failed")
-          error("Tests failed")
+          Result.error("Tests failed", status.exit_code.zero? ? 1 : status.exit_code)
         end
+      rescue ex : File::NotFoundError
+        Result.error("The crystal compiler is not on PATH")
       end
 
-      private def run_with_watch
-        Logger.info("👀 Running tests in watch mode...")
-        Logger.info("Press Ctrl+C to stop")
-        puts ""
-
-        # Run tests initially
+      private def run_with_watch : Result
+        Logger.info("Watching for changes; press Ctrl+C to stop")
         run_tests
 
-        # Watch for file changes
         file_mtimes = {} of String => Time
         scan_files(file_mtimes)
 
         loop do
           sleep(0.5.seconds)
-
           changed_files = detect_changes(file_mtimes)
+          next if changed_files.empty?
 
-          unless changed_files.empty?
-            puts "\n" + "=" * 80
-            Logger.info("📝 File changed: #{changed_files.first}")
-            Logger.info("🔄 Re-running tests...")
-            puts "=" * 80
-            puts ""
-
-            run_tests
-
-            puts ""
-          end
+          Logger.info("Changed: #{changed_files.first}")
+          run_tests
         end
-      end
-
-      private def show_test_config
-        Logger.info("Watch mode: #{@watch ? "enabled" : "disabled"}")
-        Logger.info("Coverage: #{@coverage ? "enabled" : "disabled"}")
-        Logger.info("Parallel: #{@parallel ? "enabled" : "disabled"}")
-        Logger.info("Filter: #{@filter || "none"}") if @filter
-        Logger.info("File: #{@file}") if @file
-        puts ""
-      end
-
-      private def build_test_args : Array(String)
-        args = ["spec"]
-
-        # Add file/directory to test
-        if file = @file
-          args << file
-        end
-
-        # Add filter
-        if filter = @filter
-          args << "--example" << filter
-        end
-
-        # Add verbose flag
-        if @verbose
-          args << "--verbose"
-        end
-
-        # Add parallel flag (Crystal doesn't have built-in parallel, but we can pass it through)
-        if @parallel
-          args << "--parallel"
-        end
-
-        # Add coverage (would require additional tooling)
-        if @coverage
-          Logger.warn("Coverage reporting requires additional setup")
-          Logger.info("Consider using coverage tools like crystalcoverage")
-        end
-
-        args
       end
 
       private def scan_files(mtimes : Hash(String, Time))

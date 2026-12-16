@@ -104,4 +104,7 @@ module AzuCLI
   end
 end
 
-AzuCLI.run
+# Not when the specs load this file: they drive `AzuCLI::CLI` themselves.
+{% unless @top_level.has_constant?("Spec") %}
+  AzuCLI.run
+{% end %}

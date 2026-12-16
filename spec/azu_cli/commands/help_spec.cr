@@ -20,7 +20,6 @@ describe AzuCLI::Commands::Help do
       result = command.execute
 
       result.success?.should be_true
-      result.message.should contain("Help information displayed")
     end
 
     it "displays help for new command" do
@@ -30,7 +29,6 @@ describe AzuCLI::Commands::Help do
       result = command.execute
 
       result.success?.should be_true
-      result.message.should contain("Help information displayed")
     end
 
     it "displays help for generate command" do
@@ -40,7 +38,6 @@ describe AzuCLI::Commands::Help do
       result = command.execute
 
       result.success?.should be_true
-      result.message.should contain("Help information displayed")
     end
 
     it "displays help for g alias" do
@@ -50,7 +47,6 @@ describe AzuCLI::Commands::Help do
       result = command.execute
 
       result.success?.should be_true
-      result.message.should contain("Help information displayed")
     end
 
     it "displays help for db command" do
@@ -60,7 +56,6 @@ describe AzuCLI::Commands::Help do
       result = command.execute
 
       result.success?.should be_true
-      result.message.should contain("Help information displayed")
     end
 
     it "displays help for serve command" do
@@ -70,7 +65,6 @@ describe AzuCLI::Commands::Help do
       result = command.execute
 
       result.success?.should be_true
-      result.message.should contain("Help information displayed")
     end
 
     it "displays help for test command" do
@@ -80,7 +74,6 @@ describe AzuCLI::Commands::Help do
       result = command.execute
 
       result.success?.should be_true
-      result.message.should contain("Help information displayed")
     end
 
     it "displays help for jobs command" do
@@ -90,7 +83,6 @@ describe AzuCLI::Commands::Help do
       result = command.execute
 
       result.success?.should be_true
-      result.message.should contain("Help information displayed")
     end
 
     it "displays help for session command" do
@@ -100,7 +92,6 @@ describe AzuCLI::Commands::Help do
       result = command.execute
 
       result.success?.should be_true
-      result.message.should contain("Help information displayed")
     end
 
     it "handles unknown command gracefully" do

@@ -1,5 +1,23 @@
 # Changelog - Azu CLI
 
+## Unreleased - one command contract: declared options, exit code 2, a clean stdout
+
+- Added: a command can declare its options once (`Commands::Base#options`): `--help` then prints generated help
+  and never runs the command, and an option it does not know or a value it refuses ends with exit code 2 and
+  names the option. `test`, `serve` and `completion` are the first commands on it.
+- Fixed: `azu test --filter User` ran `User` as a spec file as well; it is now only `--example User`. Several
+  spec paths are accepted, and the specs' output streams as it comes. Removed: `--parallel` (passed an option
+  `crystal spec` does not have) and `--coverage` (only printed a warning).
+- Fixed: `azu serve` left the app's stdout in a pipe nobody read, so the app blocked once it had written about
+  64 KB of logs. Without `--verbose` stdout is discarded and stderr is read as it comes (its last lines are
+  shown when the app exits early).
+- Fixed: on a pipe the CLI's own log lines go to stderr, so `eval "$(azu completion bash)"`, `azu version` and
+  `azu help` put only their data on stdout. Completion lists every registered command and generator type from
+  the registry (`mcp` and eleven generator types were missing).
+- Changed: `azu version` on a pipe prints the CLI, Crystal and the project's locked azu, cql and joobq; it no
+  longer names Topia or plugin versions that do not exist.
+- Fixed: loading the specs no longer runs the CLI once (`AzuCLI.run` at the end of `src/azu_cli.cr`).
+
 ## Unreleased - generated projects depend on azu 0.10 and session 1.1
 
 - Added: the Commands panel of `azu dev` lists every command that runs to an end without a terminal: `db:validate`,

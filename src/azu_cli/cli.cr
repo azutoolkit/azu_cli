@@ -141,6 +141,9 @@ module AzuCLI
 
       begin
         command.parse_args(args)
+        if early = command.preflight
+          return handle_result(early, command)
+        end
 
         # Run middleware before command (a plugin may reject the arguments by raising)
         @middleware.each(&.before(command, args))

@@ -51,7 +51,7 @@ module AzuCLI
         # Show help if no generator type provided
         if @generator_type.empty?
           show_help
-          return success("Help information displayed")
+          return success
         end
 
         if generators_without_name.includes?(@generator_type.downcase)

@@ -76,8 +76,80 @@ module AzuCLI
         false
       end
 
+      # Options every command accepts; a command adds its own in `options`.
+      @parser : OptionParser?
+      @usage_problem : String?
+      @help_requested = false
+      # The arguments that are not options, in order (only for a command that declares its options).
+      getter positional : Array(String) = [] of String
+
+      # Whether the command declares its options in `options`. Such a command refuses an option it does not know
+      # (exit code 2) and answers `--help` without running: see `preflight`.
+      def declares_options? : Bool
+        false
+      end
+
+      # The command's own options, for a command that `declares_options?`.
+      protected def options(parser : OptionParser) : Nil
+      end
+
+      # The line after "Usage: azu <name>" in the generated help.
+      protected def usage_arguments : String
+        "[options]"
+      end
+
+      # Whether `-h` means help (a command may use the letter for an option of its own).
+      protected def short_help? : Bool
+        true
+      end
+
+      private def build_parser : OptionParser
+        OptionParser.new do |parser|
+          parser.banner = "Usage: azu #{name} #{usage_arguments}\n\n#{description}\n\nOptions:"
+          options(parser)
+          parser.on("--ui MODE", "Output: rich, plain or json (default: rich on a terminal)") { }
+          if short_help?
+            parser.on("-h", "--help", "Show this help") { @help_requested = true }
+          else
+            parser.on("--help", "Show this help") { @help_requested = true }
+          end
+          parser.unknown_args { |before, after| @positional = before + after }
+        end
+      end
+
+      private def parse_declared(args : Array(String)) : Nil
+        @usage_problem = nil
+        @help_requested = false
+        @positional = [] of String
+        parser = build_parser
+        @parser = parser
+        parser.parse(args.dup)
+      rescue ex : OptionParser::Exception | ArgumentError
+        @usage_problem = ex.message
+      end
+
+      # The help of a command that declares its options.
+      def help_text : String
+        (@parser || build_parser).to_s
+      end
+
+      # What the CLI answers before running the command: the help for `--help`, a usage error (exit code 2) for
+      # an option the command does not know or a value it refuses. nil lets the command run.
+      def preflight : Result?
+        return nil unless declares_options?
+        if @help_requested
+          stdout.puts help_text
+          return success
+        end
+        if problem = @usage_problem
+          return usage_error("#{problem}. Run 'azu #{name} --help' for the options.")
+        end
+        nil
+      end
+
       # Parse command line arguments using Crystal's OptionParser
       def parse_args(args : Array(String))
+        parse_declared(args) if declares_options?
         # Reset state
         @options.clear
         @args.clear

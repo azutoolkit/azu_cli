@@ -15,6 +15,37 @@ module AzuCLI
       property reload_delay : Float64 = 0.5
 
       @server_process : Process?
+      @stderr_tail : StderrTail?
+
+      # The last lines of a stream, read as they come so the writer never waits for a reader.
+      class StderrTail
+        LINES = 10
+        @lines = Deque(String).new
+        @lock = Mutex.new
+
+        def self.follow(io : IO) : StderrTail
+          tail = new
+          spawn(name: "serve-stderr") { tail.drain(io) }
+          tail
+        end
+
+        def drain(io : IO) : Nil
+          io.each_line { |line| add(line) }
+        rescue IO::Error
+        end
+
+        def add(line : String) : Nil
+          @lock.synchronize do
+            @lines << line
+            @lines.shift if @lines.size > LINES
+          end
+        end
+
+        def text : String
+          @lock.synchronize { @lines.join("\n") }
+        end
+      end
+
       @last_reload : Time = Time.utc
       @watched_patterns : Array(String) = AzuCLI::Config.instance.watch_patterns
 
@@ -22,9 +53,26 @@ module AzuCLI
         super("serve", "Start development server with hot reloading")
       end
 
-      def execute : Result
-        parse_options
+      def declares_options? : Bool
+        true
+      end
 
+      # `-h` is the host here, as it always was.
+      protected def short_help? : Bool
+        false
+      end
+
+      protected def options(parser : OptionParser) : Nil
+        parser.on("-p PORT", "--port PORT", "Port (default: PORT, else #{AzuCLI::Config::Ports::DEV_SERVER})") do |value|
+          @port = value.to_i? || raise ArgumentError.new("Invalid port: #{value}")
+        end
+        parser.on("-h HOST", "--host HOST", "Address to bind (default: HOST, else the app's own)") { |value| @host = value }
+        parser.on("-e NAME", "--env NAME", "Environment (default: CRYSTAL_ENV, else development)") { |value| @environment = value }
+        parser.on("--no-watch", "Do not rebuild and restart when a file changes") { @watch = false }
+        parser.on("-v", "--verbose", "Show the app's own output") { @verbose = true }
+      end
+
+      def execute : Result
         Logger.info("🚀 Starting Azu development server...")
         Logger.info("Environment: #{@environment}")
         server_lines.each { |line| Logger.info(line) }
@@ -53,24 +101,6 @@ module AzuCLI
         Logger.info("\n🛑 Stopping development server...")
         stop_server
         error("Server error: #{ex.message}")
-      end
-
-      private def parse_options
-        args = get_args
-        args.each_with_index do |arg, index|
-          case arg
-          when "--port", "-p"
-            @port = args[index + 1]?.try(&.to_i) || @port if index + 1 < args.size
-          when "--host", "-h"
-            @host = args[index + 1]? || @host if index + 1 < args.size
-          when "--env", "-e"
-            @environment = args[index + 1]? || @environment if index + 1 < args.size
-          when "--no-watch"
-            @watch = false
-          when "--verbose", "-v"
-            @verbose = true
-          end
-        end
       end
 
       private def compile_application : Bool
@@ -153,12 +183,16 @@ module AzuCLI
         env = child_env
 
         binary_name = get_binary_name
-        @server_process = Process.new(
+        # Without --verbose the app's stdout is discarded, never left in a pipe nobody reads (the app would
+        # block on its next write once the pipe is full), and the end of its stderr is kept for `report_early_exit`.
+        process = Process.new(
           "./bin/#{binary_name}",
           env: env,
-          output: @verbose ? Process::Redirect::Inherit : Process::Redirect::Pipe,
+          output: @verbose ? Process::Redirect::Inherit : Process::Redirect::Close,
           error: @verbose ? Process::Redirect::Inherit : Process::Redirect::Pipe
         )
+        @server_process = process
+        @stderr_tail = @verbose ? nil : StderrTail.follow(process.error)
 
         # Give server a moment to start
         sleep(0.5.seconds)
@@ -179,8 +213,8 @@ module AzuCLI
       private def report_early_exit(process : Process)
         return if @verbose # the output is already on the terminal
 
-        message = process.error.gets_to_end.strip
-        Logger.error(message.lines.last(10).join("\n")) unless message.empty?
+        message = @stderr_tail.try(&.text) || ""
+        Logger.error(message) unless message.empty?
       end
 
       private def stop_server

@@ -6,64 +6,57 @@ module AzuCLI
     class Completion < Base
       property shell : String? = nil
 
-      # All available commands for completion
-      COMMANDS = %w[
-        new init generate g undo serve server s dev connect joobq routes config console doctor test t help version
-        db:create db:drop db:migrate db:rollback db:seed db:reset db:status db:setup
-        db:schema:load db:data:migrate db:migrations:verify db:validate
-        jobs:worker jobs:status jobs:clear jobs:retry jobs:ui jobs:pause jobs:resume jobs:dlq
-        session:setup session:clear
-        openapi:generate openapi:export
-        completion
-      ]
+      SHELLS = %w[bash zsh fish]
 
-      # Generator types
-      GENERATORS = %w[
-        endpoint model service middleware request page component spark spark:component spark:scaffold
-        migration scaffold auth channel mailer job joobq
-      ]
+      # Every name the CLI answers to: the registry itself, so a new command completes without a second list.
+      def self.commands : Array(String)
+        CLI.new.command_names
+      end
+
+      # Every type `azu generate` routes.
+      def self.generators : Array(String)
+        Generate::GENERATOR_TYPES
+      end
 
       def initialize
-        super("completion", "Generate shell completion scripts")
+        super("completion", "Print a shell completion script (bash, zsh, fish)")
       end
 
+      def declares_options? : Bool
+        true
+      end
+
+      protected def usage_arguments : String
+        "[bash|zsh|fish]"
+      end
+
+      protected def options(parser : OptionParser) : Nil
+        parser.on("-s SHELL", "--shell SHELL", "bash, zsh or fish (default: from $SHELL)") { |value| @shell = value }
+      end
+
+      def help_text : String
+        <<-HELP
+        #{super}
+        Install:
+          eval "$(azu completion bash)"                               # in ~/.bashrc
+          eval "$(azu completion zsh)"                                # in ~/.zshrc
+          azu completion fish > ~/.config/fish/completions/azu.fish
+        HELP
+      end
+
+      # Only the script goes to stdout: `eval "$(azu completion bash)"` runs every line of it.
       def execute : Result
-        parse_options
+        shell_type = (@shell || positional.first? || detect_shell).try(&.downcase)
+        return usage_error("Could not detect the shell: name it, as in 'azu completion bash'") unless shell_type
 
-        shell_type = @shell || detect_shell
-
-        unless shell_type
-          show_help
-          return error("Could not detect shell. Please specify with --shell")
+        case shell_type
+        when "bash" then stdout.puts generate_bash_completion
+        when "zsh"  then stdout.puts generate_zsh_completion
+        when "fish" then stdout.puts generate_fish_completion
+        else             return usage_error("Unsupported shell: #{shell_type}. Supported: #{SHELLS.join(", ")}")
         end
 
-        case shell_type.downcase
-        when "bash"
-          puts generate_bash_completion
-        when "zsh"
-          puts generate_zsh_completion
-        when "fish"
-          puts generate_fish_completion
-        else
-          return error("Unsupported shell: #{shell_type}. Supported: bash, zsh, fish")
-        end
-
-        success("Completion script generated for #{shell_type}")
-      end
-
-      private def parse_options
-        args = get_args
-        args.each_with_index do |arg, index|
-          case arg
-          when "--shell", "-s"
-            @shell = args[index + 1]? if index + 1 < args.size
-          when "bash", "zsh", "fish"
-            @shell = arg
-          when "--help", "-h"
-            show_help
-            exit(0)
-          end
-        end
+        success
       end
 
       private def detect_shell : String?
@@ -90,10 +83,10 @@ module AzuCLI
             prev="${COMP_WORDS[COMP_CWORD-1]}"
 
             # Top-level commands
-            local commands="#{COMMANDS.join(" ")}"
+            local commands="#{Completion.commands.join(" ")}"
 
             # Generator types
-            local generators="#{GENERATORS.join(" ")}"
+            local generators="#{Completion.generators.join(" ")}"
 
             case "${prev}" in
                 azu)
@@ -148,11 +141,11 @@ module AzuCLI
             local -a commands generators
 
             commands=(
-                #{COMMANDS.map { |c| "'#{c}:#{command_description(c)}'" }.join("\n                ")}
+                #{Completion.commands.map { |c| "'#{c}:#{command_description(c)}'" }.join("\n                ")}
             )
 
             generators=(
-                #{GENERATORS.map { |g| "'#{g}:Generate #{g}'" }.join("\n                ")}
+                #{Completion.generators.map { |g| "'#{g}:Generate #{g}'" }.join("\n                ")}
             )
 
             _arguments -C \\
@@ -181,11 +174,11 @@ module AzuCLI
       end
 
       private def generate_fish_completion : String
-        commands_str = COMMANDS.map { |c|
+        commands_str = Completion.commands.map { |c|
           "complete -c azu -n '__fish_use_subcommand' -a '#{c}' -d '#{command_description(c)}'"
         }.join("\n")
 
-        generators_str = GENERATORS.map { |g|
+        generators_str = Completion.generators.map { |g|
           "complete -c azu -n '__fish_seen_subcommand_from generate g' -a '#{g}' -d 'Generate #{g}'"
         }.join("\n")
 
@@ -262,37 +255,6 @@ module AzuCLI
         when "completion"           then "Generate completions"
         else                             cmd
         end
-      end
-
-      def show_help
-        puts "Usage: azu completion [shell]"
-        puts ""
-        puts "Generate shell completion scripts for Azu CLI."
-        puts ""
-        puts "Options:"
-        puts "  --shell, -s SHELL   Shell type (bash, zsh, fish)"
-        puts "  --help, -h          Show this help message"
-        puts ""
-        puts "Shells:"
-        puts "  bash    Bash completion script"
-        puts "  zsh     Zsh completion script"
-        puts "  fish    Fish completion script"
-        puts ""
-        puts "Installation:"
-        puts ""
-        puts "  Bash (add to ~/.bashrc):"
-        puts "    eval \"$(azu completion bash)\""
-        puts ""
-        puts "  Zsh (add to ~/.zshrc):"
-        puts "    eval \"$(azu completion zsh)\""
-        puts ""
-        puts "  Fish (save to completions):"
-        puts "    azu completion fish > ~/.config/fish/completions/azu.fish"
-        puts ""
-        puts "Examples:"
-        puts "  azu completion bash"
-        puts "  azu completion --shell zsh"
-        puts "  azu completion fish > ~/.config/fish/completions/azu.fish"
       end
     end
   end

@@ -15,7 +15,7 @@ module AzuCLI
           show_general_help
         end
 
-        success("Help information displayed")
+        success
       end
 
       private def show_general_help

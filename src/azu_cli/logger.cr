@@ -39,8 +39,9 @@ module AzuCLI
           show_icons: true
         )
       else
+        # On a pipe stdout is the command's data (a script, JSON, a table): the CLI's own lines go to stderr.
         ::Log::IOBackend.new(
-          io: STDOUT, # Changed to STDOUT for regular output
+          io: STDOUT.tty? ? STDOUT : STDERR,
           formatter: create_formatter(config.log_format),
           dispatcher: ::Log::DispatchMode::Sync
         )
