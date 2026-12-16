@@ -2,6 +2,8 @@
 
 ## Unreleased - one command contract: declared options, exit code 2, a clean stdout
 
+- Added: `azu test --json` prints one document with the counts and the failing examples (`file`, `line`,
+  `description`) and sends the output of `crystal spec` to stderr; `compiled` says whether the specs built.
 - Changed: `jobs:*`, `mcp` and `help` follow the command contract. They share the generated `--help`, an unknown
   option is exit code 2 with the usage hint, and `--json` on a `jobs:*` usage error prints the CLI's one document.
   `azu help <name>` for a name that is not a command is exit code 2 instead of "No detailed help" with exit 0,

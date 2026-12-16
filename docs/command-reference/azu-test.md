@@ -34,12 +34,19 @@ azu t -v
 
 | Option                 | Short | Meaning                                                                          | Default  |
 | ---------------------- | ----- | -------------------------------------------------------------------------------- | -------- |
-| `[file]`               |       | A spec file, passed to `crystal spec` after `spec`                               | the whole suite |
+| `[paths]`              |       | Spec files or directories, passed to `crystal spec` after `spec`                 | the whole suite |
 | `--watch`              | `-w`  | Rerun the suite when a `.cr` file under `src/` or `spec/` changes (Ctrl+C stops) | off      |
 | `--filter PATTERN`     | `-f`  | Run only the examples whose description matches (`crystal spec --example`)       | all      |
 | `--verbose`            | `-v`  | Pass `--verbose` to `crystal spec`                                               | off      |
-| `--parallel`           | `-p`  | Pass `--parallel` to `crystal spec`. The CLI does no sharding itself             | off      |
-| `--coverage`           | `-c`  | Prints a warning. No coverage is collected                                       | off      |
+| `--json`               |       | One JSON document on stdout: counts and failing examples                         | off      |
+
+`--json` prints one document on stdout and sends what `crystal spec` prints to stderr, so a script or an agent reads the result without parsing the dots:
+
+```json
+{"v":1,"ok":false,"exit_code":1,"compiled":true,"examples":3,"failures":1,"errors":0,"pending":1,"duration_seconds":4.25,"failed":[{"file":"spec/models/post_spec.cr","line":12,"description":"Post is published"}]}
+```
+
+`compiled` is `false` when the specs did not build; the compiler's message is on stderr. `--watch` has no single document, so `--watch --json` is refused with exit code 2.
 
 Watch mode runs the suite once at start, then polls every 0.5 s. Each change reruns the same selection, so `--filter` and a file argument apply to every run.
 
@@ -54,8 +61,7 @@ azu test
 
 <summary>What the test command does not do</summary>
 
-- It does not collect coverage. `--coverage` only prints a warning that coverage needs extra setup.
-- It does not run specs in parallel of its own. `--parallel` only adds a flag to `crystal spec`.
+- It does not collect coverage and does not run specs in parallel: it has no `--coverage` or `--parallel` option (either is refused with exit code 2).
 - It does not pick up only the changed specs in watch mode. Each change reruns the selection.
 - It does not stop the watch loop on a failing run. The loop keeps watching and reruns on the next change.
 
@@ -71,13 +77,13 @@ warning: DATABASE_URL is set in your environment and wins over .env.test: the sp
 
 *Printed on stderr before the run. `azu test` still runs; the specs use the shell's database.*
 
-{% code title="terminal: azu test --coverage --ui plain" %}
+{% code title="terminal: azu test --coverage" %}
 ```text
-WARNING: Coverage reporting requires additional setup
+ERROR: Invalid option: --coverage. Run 'azu test --help' for the options.
 ```
 {% endcode %}
 
-*The only effect of `--coverage`. The run goes on without a report.*
+*An option the command does not have is refused with exit code 2, before anything runs.*
 
 {% code title="terminal: azu test (the tail of the crystal spec output)" %}
 ```text
@@ -99,7 +105,7 @@ Set up the test database once with `azu db:setup --env test`, then run `azu test
 {% endhint %}
 
 {% hint style="warning" %}
-`--coverage` does not produce a report. Use a coverage tool that wraps `crystal spec` if you need one.
+`azu test` collects no coverage. Use a coverage tool that wraps `crystal spec` if you need a report.
 {% endhint %}
 
 {% hint style="warning" %}

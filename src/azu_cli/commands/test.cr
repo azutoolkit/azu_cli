@@ -12,8 +12,56 @@ module AzuCLI
         super("test", "Run the project's specs (as CRYSTAL_ENV=test)")
       end
 
-      def supports_json? : Bool
-        false
+      # With --json the document is the run: counts and the failing examples.
+      def native_json? : Bool
+        true
+      end
+
+      protected def help_notes : String
+        "With --json stdout is one document: {v, ok, exit_code, compiled, examples, failures, errors, pending,\n" \
+        "duration_seconds, failed: [{file, line, description}]}; what crystal spec prints goes to stderr.\n" \
+        "compiled is false when the specs did not build (the compiler's message is on stderr)."
+      end
+
+      def examples : Array(String)
+        ["azu test", "azu test spec/models --filter User", "azu test --json"]
+      end
+
+      # What one run of the specs came to, read from what `crystal spec` printed.
+      record Run, exit_code : Int32, examples : Int32?, failures : Int32, errors : Int32, pending : Int32,
+        duration_seconds : Float64, failed : Array(NamedTuple(file: String, line: Int32, description: String)) do
+        SUMMARY = /^(\d+) examples?, (\d+) failures?, (\d+) errors?, (\d+) pending/
+        FAILED  = /^crystal spec (\S+?):(\d+) # (.*)$/
+
+        def self.from(output : String, exit_code : Int32, duration_seconds : Float64) : Run
+          plain = output.gsub(/\e\[[0-9;]*m/, "")
+          failed = plain.lines.compact_map do |line|
+            FAILED.match(line.strip).try { |match| {file: match[1], line: match[2].to_i, description: match[3]} }
+          end
+          counts = plain.lines.compact_map { |line| SUMMARY.match(line.strip) }.last?
+          new(exit_code, counts.try(&.[1].to_i), counts.try(&.[2].to_i) || 0, counts.try(&.[3].to_i) || 0,
+            counts.try(&.[4].to_i) || 0, duration_seconds.round(2), failed)
+        end
+
+        # No summary line means the specs never ran: they did not compile.
+        def compiled? : Bool
+          !examples.nil?
+        end
+
+        def to_json(json : JSON::Builder) : Nil
+          json.object do
+            json.field "v", 1
+            json.field "ok", exit_code.zero?
+            json.field "exit_code", exit_code
+            json.field "compiled", compiled?
+            json.field "examples", examples || 0
+            json.field "failures", failures
+            json.field "errors", errors
+            json.field "pending", pending
+            json.field "duration_seconds", duration_seconds
+            json.field "failed", failed
+          end
+        end
       end
 
       protected def usage_arguments : String
@@ -32,7 +80,24 @@ module AzuCLI
       end
 
       def execute : Result
+        return usage_error("--watch runs until stopped and has no one document: leave out --json") if @watch && json?
+        return run_as_document if json?
         @watch ? run_with_watch : run_tests
+      end
+
+      # Runs the specs with their output on stderr, and prints what it came to.
+      private def run_as_document : Result
+        captured = IO::Memory.new
+        start_time = Time.instant
+        status = Process.run("crystal", test_args + ["--no-color"], env: {"CRYSTAL_ENV" => "test"},
+          output: IO::MultiWriter.new(captured, STDERR), error: STDERR)
+        code = status.success? ? 0 : (status.exit_code.zero? ? 1 : status.exit_code)
+        run = Run.from(captured.to_s, code, (Time.instant - start_time).total_seconds)
+        stdout.puts run.to_json
+        return success("Tests passed") if code.zero?
+        Result.error(run.compiled? ? "Tests failed" : "The specs did not compile", code)
+      rescue ex : File::NotFoundError
+        Result.error("The crystal compiler is not on PATH")
       end
 
       # What `crystal` is run with.

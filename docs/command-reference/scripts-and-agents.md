@@ -46,7 +46,7 @@ azu agents:init --mcp --dry-run
 | `azu context` | The project, read from its files: name, module, type, locked `azu`/`cql`/`joobq` versions, database adapter, migrations, models, routes as written in `src/endpoints`, jobs, channels and the names in `.env.example` with `set` or not. Nothing is compiled, run or connected to. |
 | `azu commands` | Every command with its aliases, description, options, examples and whether it takes `--json`; the generator types and field types; the exit codes. |
 | `azu agents:init` | Writes `AGENTS.md` and a `CLAUDE.md` that imports it into an existing project (`azu new` writes them unless `--no-agents`). `--mcp` adds `.mcp.json` for the Azu MCP server, `--dry-run` lists the files, `--force` replaces files that exist. |
-| `--json` | Exactly one JSON document on stdout. Commands with data of their own print it (`routes`, `config`, `doctor`, `db:status`, `version`, `context`, `commands`, `jobs:*`); every other command prints `{"ok", "command", "exit_code", "message", "output", "error"}`. |
+| `--json` | Exactly one JSON document on stdout. Commands with data of their own print it (`routes`, `config`, `doctor`, `db:status`, `version`, `context`, `commands`, `jobs:*`, `generate`, `undo`, `test`); every other command prints `{"ok", "command", "exit_code", "message", "output", "error"}`. |
 | `--help` | The command's usage, options, notes and examples. It never runs the command. `azu help <command>` prints the same text. |
 | `--yes`, `--force` | Skip the confirmation of a destructive command. Without a terminal and without the flag the command ends with exit code 2: it does not read an answer from stdin. |
 

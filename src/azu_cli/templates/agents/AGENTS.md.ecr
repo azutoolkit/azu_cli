@@ -37,6 +37,7 @@ azu db:migrate                         # run pending migrations
 azu db:seed                            # run src/db/seed.cr and src/db/seeds/, once each
 azu routes --json                      # the routes, exact (compiles the app)
 azu test                               # crystal spec (azu test --filter NAME runs matching examples)
+azu test --json                        # the counts and the failing examples as one JSON document
 crystal tool format --check src spec   # formatting, as CI checks it
 shards build                           # compile to bin/<%= @name %>
 <%- end -%>
