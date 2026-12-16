@@ -25,6 +25,67 @@ module AzuCLI::DevServer
     end
   end
 
+  # `azu/mail` deliveries and registered previews, from the app's `mailers` section. Metadata only: the app never
+  # exports an address, a subject or a body.
+  module MailersTab
+    def self.items(data : JSON::Any?) : Array(UI::Inspector::Item)
+      items = DiagnosticData.rows(data, "recent", 100).each_with_index.compact_map do |(row, index)|
+        next unless row.as_h?
+        name = DiagnosticData.text(row, "name")[0, 128]
+        at = DiagnosticData.text(row, "at", "")
+        outcome = DiagnosticData.text(row, "outcome")
+        label = "#{clock(at)} #{outcome.ljust(9)} #{name}"
+        if DiagnosticData.field(row, "transport").try(&.as_s?)
+          label += " · #{DiagnosticData.text(row, "transport")} · #{DiagnosticData.text(row, "recipients")} to · #{DiagnosticData.text(row, "ms")} ms"
+        end
+        details = ["#{name}: #{outcome}", "Time: #{at}", "Transport: #{DiagnosticData.text(row, "transport", "not reported")}",
+                   "Recipients: #{DiagnosticData.text(row, "recipients", "not reported")}",
+                   "Duration: #{DiagnosticData.text(row, "ms", "not reported")} ms"]
+        DiagnosticData.field(row, "error").try(&.as_s?).try { |error| details << "Error: #{error[0, 512]}" }
+        details << "" << "Addresses, subject and body are never exported."
+        UI::Inspector::Item.new("delivery:#{at}:#{name}:#{index}", label, details)
+      end.to_a
+      DiagnosticData.rows(data, "registered", 100).each do |row|
+        next unless row.as_h?
+        name = DiagnosticData.text(row, "name")[0, 128]
+        items << UI::Inspector::Item.new("preview:#{name}", "preview   #{name}",
+          ["#{name}: static preview", ""] + DiagnosticData.text(row, "preview", "Preview not supplied").lines.first(100).map(&.[0, 1024]))
+      end
+      items
+    end
+
+    # The time of day of an RFC 3339 stamp; the stamp itself when it is something else.
+    def self.clock(at : String) : String
+      Time.parse_rfc3339(at).to_local.to_s("%H:%M:%S")
+    rescue Time::Format::Error | ArgumentError
+      at[0, 25]
+    end
+  end
+
+  # The flags of `azu/features`, from the app's `flags` section: read-only, and without scope ids.
+  module FeaturesTab
+    def self.items(data : JSON::Any?) : Array(UI::Inspector::Item)
+      DiagnosticData.rows(data, "list", 200).compact_map do |row|
+        next unless row.as_h?
+        name = DiagnosticData.text(row, "name")[0, 64]
+        active = DiagnosticData.field(row, "active").try(&.as_bool?)
+        state = active.nil? ? "?  " : (active ? "on " : "off")
+        source = DiagnosticData.text(row, "source")
+        percentage = DiagnosticData.field(row, "percentage").try(&.as_i64?)
+        scoped = DiagnosticData.field(row, "scoped").try(&.as_i64?) || 0_i64
+        label = "#{state} #{name} · #{source}"
+        label += " · #{percentage}%" if percentage
+        label += " · #{scoped} scoped" if scoped > 0
+        details = ["#{name}: #{state.strip} for a request without a scope", "Decided by: #{source}",
+                   "Default: #{DiagnosticData.text(row, "default")}", "Rollout: #{percentage ? "#{percentage}%" : "none"}",
+                   "Scopes with a switch of their own: #{scoped}"]
+        DiagnosticData.field(row, "description").try(&.as_s?).try { |text| details << "" << text[0, 512] }
+        details << "" << "Read-only. Change a flag with Azu::Features.enable, disable or rollout, or FEATURE_#{name.upcase}."
+        UI::Inspector::Item.new("flag:#{name}", label, details)
+      end
+    end
+  end
+
   class ErrorsTab
     getter inspector = UI::Inspector.new
     getter? available = false

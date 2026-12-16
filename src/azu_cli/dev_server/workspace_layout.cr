@@ -18,10 +18,10 @@ module AzuCLI::DevServer
 
     private def section_group(section : Tab) : String
       case section
-      when .db?, .migrations?, .auth?, .sql?, .database?, .cache?                                                       then "Data & Access"
-      when .jobs?, .joob_q?                                                                                             then "Jobs"
-      when .console?, .commands?, .build?, .config?, .generators?, .serve?, .server?, .doctor?, .components?, .mailers? then "Develop"
-      else                                                                                                                   "Observe"
+      when .db?, .migrations?, .auth?, .sql?, .database?, .cache?                                                                   then "Data & Access"
+      when .jobs?, .joob_q?                                                                                                         then "Jobs"
+      when .console?, .commands?, .build?, .config?, .generators?, .serve?, .server?, .doctor?, .components?, .mailers?, .features? then "Develop"
+      else                                                                                                                               "Observe"
       end
     end
 
@@ -260,8 +260,8 @@ module AzuCLI::DevServer
                 "No samples received"
               end
       at = tab.jobs? ? @jobs_received : (tab.auth? && @auth.available? ? @auth.received : @received)
-      if {Tab::Tracing, Tab::Profiler, Tab::Cache, Tab::Components, Tab::Mailers, Tab::Runtime}.includes?(tab)
-        name = tab.runtime? ? "process" : section_name(tab).downcase
+      if {Tab::Tracing, Tab::Profiler, Tab::Cache, Tab::Components, Tab::Mailers, Tab::Features, Tab::Runtime}.includes?(tab)
+        name = tab.runtime? ? "process" : (tab.features? ? "flags" : section_name(tab).downcase)
         title += " · #{@dashboard.status(name)}"
         empty = "#{@dashboard.status(name)} · #{@dashboard.section(name) ? "No samples recorded" : "Application adapter not supplied"}"
       end

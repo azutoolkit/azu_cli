@@ -14,7 +14,7 @@ Press `[` / `]` to change Overview pages or Database subviews, Tab to move focus
 
 The full card grid needs the additive shared dashboard snapshot in Azu. Older v1 applications retain existing request, SQL, and error feeds. For SQL, load `azu/cql`, attach the schema with `Azu::CQL.attach { AppDB }`, and run application queries. A missing query is different from a zero-duration query; Esc clears any active filter.
 
-Generated authentication reports verified sign-in/out/up outcomes. Cookie sessions have no active-session inventory. Generated mailers register static previews and delivery outcomes without exporting real recipients or bodies. See [integration architecture](../architecture/mission-control.md).
+Generated authentication reports verified sign-in/out/up outcomes. Cookie sessions have no active-session inventory. Generated mailers register static previews and delivery outcomes without exporting real recipients or bodies. With `azu/mail`, **Mailers** lists every delivery the app attempted: the mailer, the transport, the number of recipients, the duration and, for a failure, the error class. With `azu/features`, **Features** lists every flag: on or off for a request without a scope, what decided it, the rollout percentage and how many scopes have a switch of their own. Both are read-only and need an azu that exports them; an older app shows the view as unavailable. See [integration architecture](../architecture/mission-control.md).
 
 ## Overview & visual demo
 
@@ -151,7 +151,7 @@ Don't stop `azu dev` with SIGKILL. It cannot stop the app then, and the app keep
 | Log | The app's stdout and stderr |
 | Config | What the app runs with, as `azu config` last read it: server, TLS, templates, database, limits, uploads, WebSocket, i18n, assets; secrets only as set or not set |
 
-Keys follow the sidebar: `1` Overview, `2` Errors, `3` Tracing, `4` Logs, `5` Profiler, `6` Sessions, `7` Database, `8` Cache, `9` JoobQ, `0` Queues, `c` Components and `m` Mailers. Alt-Left/Right moves between sections. Ctrl-P searches all views and tools; `?` opens help; `q` or Ctrl-C quits. The backtick key opens Console. In JoobQ, `r` requests a confirmed DLQ replay; elsewhere it rebuilds the application.
+Keys follow the sidebar: `1` Overview, `2` Errors, `3` Tracing, `4` Logs, `5` Profiler, `6` Sessions, `7` Database, `8` Cache, `9` JoobQ, `0` Queues, `c` Components, `m` Mailers and `F` Features. Alt-Left/Right moves between sections. Ctrl-P searches all views and tools; `?` opens help; `q` or Ctrl-C quits. The backtick key opens Console. In JoobQ, `r` requests a confirmed DLQ replay; elsewhere it rebuilds the application.
 
 SQL and Errors use a master/detail viewport: Tab switches panes, arrows select or scroll, and PgUp/PgDn and Home/End navigate longer content. Block scrollbars mark overflow; selected IDs remain stable across refreshes.
 

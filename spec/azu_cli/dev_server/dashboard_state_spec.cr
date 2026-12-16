@@ -29,7 +29,7 @@ describe DS do
     screen = AzuCLI::DevServer::MissionControl.new(workspace, "blog", true)
     screen.update(AzuCLI::DevServer::Events::Telemetry.new(JSON.parse(File.read("spec/fixtures/telemetry/azu-dashboard-v1.json"))))
     [{200, 60}, {140, 45}, {100, 30}, {80, 24}].each do |width, height|
-      {"Overview", "Errors", "Tracing", "Logs", "Profiler", "Sessions", "Database", "Cache", "JoobQ", "Queues & Activity", "Components", "Mailers"}.each do |name|
+      {"Overview", "Errors", "Tracing", "Logs", "Profiler", "Sessions", "Database", "Cache", "JoobQ", "Queues & Activity", "Components", "Mailers", "Features"}.each do |name|
         screen.update(DU::Key.new(DU::KeyCode::CtrlP))
         name.each_char { |char| screen.update(DU::Key.new(DU::KeyCode::Char, char)) }
         screen.update(DU::Key.new(DU::KeyCode::Enter))

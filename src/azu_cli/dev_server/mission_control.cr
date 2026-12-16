@@ -36,18 +36,19 @@ module AzuCLI::DevServer
       Generators
       Serve
       Doctor
+      Features
     end
 
     # Stable keys follow the sidebar, even when an optional integration is hidden.
     NAVIGATION = {Tab::Dashboard, Tab::Errors, Tab::Tracing, Tab::Logs, Tab::Profiler,
                   Tab::Auth, Tab::Database, Tab::Cache, Tab::JoobQ, Tab::Jobs,
                   Tab::Commands, Tab::Console, Tab::Build, Tab::Config, Tab::Generators,
-                  Tab::Serve, Tab::Server, Tab::Doctor, Tab::Components, Tab::Mailers}
+                  Tab::Serve, Tab::Server, Tab::Doctor, Tab::Components, Tab::Mailers, Tab::Features}
     SHORTCUTS = {
       Tab::Dashboard => '1', Tab::Errors => '2', Tab::Tracing => '3',
       Tab::Logs => '4', Tab::Profiler => '5', Tab::Auth => '6',
       Tab::Database => '7', Tab::Cache => '8', Tab::JoobQ => '9', Tab::Jobs => '0',
-      Tab::Components => 'c', Tab::Mailers => 'm',
+      Tab::Components => 'c', Tab::Mailers => 'm', Tab::Features => 'F',
       Tab::Generators => 'g', Tab::Serve => 'S', Tab::Doctor => 'D',
       Tab::SQL => 's', Tab::DB => 'u', Tab::Migrations => 'i',
       Tab::Console => '`', Tab::Build => 'd', Tab::Commands => 'x',
@@ -414,9 +415,11 @@ module AzuCLI::DevServer
 
     private def ingest : Nil
       {Tab::Tracing => "tracing", Tab::Profiler => "profiler", Tab::Database => "database",
-       Tab::Cache => "cache", Tab::Components => "components", Tab::Mailers => "mailers", Tab::Runtime => "process"}.each do |section, name|
+       Tab::Cache => "cache", Tab::Components => "components", Tab::Runtime => "process"}.each do |section, name|
         replace(section, @dashboard.items(name))
       end
+      replace(Tab::Mailers, MailersTab.items(@dashboard.section("mailers")))
+      replace(Tab::Features, FeaturesTab.items(@dashboard.section("flags")))
       requests = field(@snapshot, "requests")
       @request_logs = SharedTelemetry.request_logs(@snapshot)
       refresh_logs

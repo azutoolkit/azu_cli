@@ -397,7 +397,7 @@ Generators extend `Teeplate::FileTree`:
   multi-line input, `Editor.complete?` decides Enter). Ctrl-O is `Action::Handoff`: `Program` closes its key reader
   (a dup of the terminal), restores the terminal, runs `crystal i`, and takes the terminal back
 - `azu dev`'s dashboard (`dev_server/hud.cr`) gets build/app/log events from `Commands::Dev` and telemetry from the app
-  over `AZU_TELEMETRY_SOCKET` (azu's `Dev::Telemetry`, JSON lines, `"v": 1`; unknown fields ignored)
+  over `AZU_TELEMETRY_SOCKET` (azu's `Dev::Telemetry`, JSON lines, `"v": 1`; unknown fields ignored). The Mailers and Features views (`MailersTab`, `FeaturesTab` in `dev_server/diagnostic_tabs.cr`) read the snapshot's `dashboard.mailers` and `dashboard.flags`; a new view goes in `MissionControl::Tab`, `NAVIGATION` and `SHORTCUTS`
 - `azu generate` on a terminal (or with `--dry-run`/`--check`) runs itself in a shadow copy (`GeneratePlan`,
   `AZU_GENERATE_SHADOW=1` marks the inner run) and writes exactly what the preview showed; `azu undo` uses the records in
   `$XDG_STATE_HOME/azu`
