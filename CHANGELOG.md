@@ -27,6 +27,8 @@
 - Fixed: a field type the generators do not know (`size:bogus`) was written as a text column and a `String`
   property by `generate model`, `migration` and the other resource generators; it is now a usage error that
   lists the supported types, as `generate scaffold` already did.
+- Fixed: `azu generate endpoint Posts index:get` read `index:get` as a field, dropped it and wrote all five
+  actions. It is now a usage error that names the actions; write `azu generate endpoint Posts index show`.
 - Removed: code nothing called (34 `Utils` helpers, five `Commands::Base` error helpers,
   `Middleware::MigrationErrorHandler`, the `DatabasePlugin` and `DevelopmentPlugin` hooks that matched a command
   named `db` or printed nothing, `Database#dump_schema`), the `topia`, `spec2` and `cql` dependencies of the CLI

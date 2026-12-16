@@ -512,6 +512,10 @@ module AzuCLI
 
       private def input_error : String?
         type = @generator_type.downcase
+        # An endpoint takes actions. `index:get` was read as a field and dropped, so all five actions were written.
+        if type == "endpoint" && (field = @attributes.first_key?)
+          return "generate endpoint takes action names (#{Generators::Endpoint::ACTIONS.join(", ")}), not '#{field}:#{@attributes[field]}'"
+        end
         # A type the generators do not know was written as a text column and a String property, silently.
         if RESOURCE_GENERATORS.includes?(type)
           @attributes.each do |name, kind|

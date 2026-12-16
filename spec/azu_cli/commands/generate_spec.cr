@@ -463,6 +463,7 @@ describe AzuCLI::Commands::Generate do
       ["channel", "Chat/Room"]                          => "Invalid channel name",
       ["seed", "Audit.cr"]                              => "Invalid seed name",
       ["model", "Thing", "size:bogus"]                  => "Unsupported attribute type 'bogus'",
+      ["endpoint", "Posts", "index:get"]                => "takes action names",
       ["migration", "add_size_to_things", "size:bogus"] => "Unsupported attribute type 'bogus'",
       ["migration", "BackfillThings", "size:string"]    => "does not say where the fields go",
     }.each do |args, message|

@@ -7,7 +7,7 @@ describe "Endpoint Generator E2E" do
   it "generates endpoint for web project, compiles and responds" do
     with_temp_project("testapp", "web") do |project_path|
       # Generate endpoint
-      result = run_generator("generate endpoint Posts index:get show:get", project_path)
+      result = run_generator("generate endpoint Posts index show", project_path)
       unless result.success?
         puts "Error output: #{result.error}"
         puts "Output: #{result.output}"
@@ -38,7 +38,7 @@ describe "Endpoint Generator E2E" do
   it "generates endpoint for api project, compiles and responds" do
     with_temp_project("testapp", "api") do |project_path|
       # Generate endpoint
-      result = run_generator("generate endpoint Users index:get show:get", project_path)
+      result = run_generator("generate endpoint Users index show", project_path)
       unless result.success?
         puts "Error output: #{result.error}"
         puts "Output: #{result.output}"

@@ -51,29 +51,6 @@ module AzuCLI
           raise ArgumentError.new("Generator name is required. Use: azu generate #{generator_type} <name>")
         end
       end
-
-      # Get available generator types
-      def available_generators : Array(String)
-        [
-          "model - Generate CQL model with migrations",
-          "endpoint - Generate REST endpoint with contracts and pages",
-          "service - Generate service layer with business logic",
-          "contract - Generate validation contracts",
-          "page - Generate view pages with templates",
-          "job - Generate background jobs",
-          "middleware - Generate HTTP middleware",
-          "migration - Generate database migrations",
-          "scaffold - Generate complete CRUD resource",
-          "component - Generate reusable components",
-          "spark - Generate typed live components",
-          "spark:scaffold - Generate live database CRUD",
-          "channel - Generate WebSocket channels",
-          "handler - Generate request handlers",
-          "request - Generate request objects",
-          "response - Generate response objects",
-          "validator - Generate custom validators",
-        ]
-      end
     end
   end
 end

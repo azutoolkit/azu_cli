@@ -58,17 +58,4 @@ describe AzuCLI::Plugins::GeneratorPlugin do
       end
     end
   end
-
-  describe "#available_generators" do
-    it "returns list of available generators" do
-      plugin = AzuCLI::Plugins::GeneratorPlugin.new
-
-      generators = plugin.available_generators
-
-      generators.size.should be > 0
-      generators.any? { |g| g.includes?("model") }.should be_true
-      generators.any? { |g| g.includes?("endpoint") }.should be_true
-      generators.any? { |g| g.includes?("service") }.should be_true
-    end
-  end
 end
