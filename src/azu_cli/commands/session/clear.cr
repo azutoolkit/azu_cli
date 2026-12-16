@@ -85,11 +85,8 @@ module AzuCLI
 
           stdout.puts "This deletes every #{REDIS_KEY_PATTERN} key in database #{target.database} of #{target}, " \
                       "including the sessions of other apps that share that database: every user of each of them is logged out."
-          unless @force
-            stdout.print "Delete them? [y/N]: "
-            stdout.flush
-            response = gets
-            return error("Operation cancelled") unless response && response.downcase.starts_with?("y")
+          if refusal = confirmation("Delete them?", @force)
+            return refusal
           end
           delete_sessions(target)
         end

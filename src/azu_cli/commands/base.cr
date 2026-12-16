@@ -147,6 +147,18 @@ module AzuCLI
         nil
       end
 
+      # Asks before a destructive step and answers nil to go on. `assumed` is the command's `--force`/`--yes`.
+      # Without a terminal nobody can answer, so the command ends as a usage error (exit code 2) instead of
+      # waiting on stdin: a script or an agent passes the flag.
+      protected def confirmation(question : String, assumed : Bool) : Result?
+        return nil if assumed
+        return usage_error("Confirmation required: #{question} Pass --force (or --yes) to run without a prompt.") unless STDIN.tty?
+
+        STDERR.print "#{question} [y/N]: "
+        return nil if STDIN.gets.try(&.strip.downcase.starts_with?("y"))
+        Result.error("Cancelled")
+      end
+
       # Parse command line arguments using Crystal's OptionParser
       def parse_args(args : Array(String))
         parse_declared(args) if declares_options?

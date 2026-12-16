@@ -16,6 +16,19 @@
   the registry (`mcp` and eleven generator types were missing).
 - Changed: `azu version` on a pipe prints the CLI, Crystal and the project's locked azu, cql and joobq; it no
   longer names Topia or plugin versions that do not exist.
+- Changed: every `db:*` command declares its options. `azu db:migrate --help` prints help and migrates nothing
+  (it used to run the migration), and a mistyped option such as `db:rollback --step 2` ends with exit code 2
+  instead of being ignored (it rolled back one migration). `--steps` and `--version` refuse a value that is not
+  a number. `-y`/`--yes` is accepted wherever `--force` skips a prompt.
+- Fixed: `db:drop`, `db:reset`, `db:rollback` and `session:clear` no longer read an answer from stdin when it is
+  not a terminal: without `--force` they end with exit code 2 and say which flag to pass, so a script or an
+  agent never hangs or has a prompt answered by piped input.
+- Fixed: `--env` now decides the database name inferred from the project, also when `AZU_ENV` is exported
+  (`AZU_ENV=production azu db:drop --env test` named the production database).
+- Fixed: the scripts `db:migrate`, `db:rollback`, `db:data:migrate`, `db:schema:load`, `db:migrations:verify`
+  and `db:status` compile are created exclusively under a random name (`.azu_<task>_<random>.cr`, mode 0600)
+  and removed when the command ends, fails or is interrupted. They were `tmp_<task>_<unix time>.cr`, collided
+  within a second and stayed behind after Ctrl-C.
 - Fixed: loading the specs no longer runs the CLI once (`AzuCLI.run` at the end of `src/azu_cli.cr`).
 
 ## Unreleased - generated projects depend on azu 0.10 and session 1.1

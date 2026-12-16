@@ -17,15 +17,7 @@ module AzuCLI
           super("db:seed", "seed the database with initial data")
         end
 
-        # Override parse_args to also trigger custom parsing
-        def parse_args(args : Array(String))
-          super(args)
-          parse_options
-        end
-
         def execute : Result
-          parse_options
-
           db_name = @database_name || infer_database_name
 
           unless database_exists?(db_name)
@@ -111,32 +103,14 @@ module AzuCLI
           end
         end
 
-        private def parse_options
-          args = get_args
-          args.each_with_index do |arg, index|
-            case arg
-            when "--file", "-f"
-              if f = args[index + 1]?
-                @file = f
-              end
-            when "--verbose"
-              @verbose = true
-            when "--force"
-              @force = true
-            when "--list"
-              @list = true
-            when "--status"
-              @status = true
-            when "--only"
-              if o = args[index + 1]?
-                @only = o
-              end
-            when "--env", "-e"
-              if env = args[index + 1]?
-                @environment = env
-              end
-            end
-          end
+        protected def options(parser : OptionParser) : Nil
+          super
+          parser.on("-f FILE", "--file FILE", "Run this seed file only") { |value| @file = value }
+          parser.on("--verbose", "Show the database and each step") { @verbose = true }
+          parser.on("--force", "Run seeds that already ran") { @force = true }
+          parser.on("--list", "List the seed files") { @list = true }
+          parser.on("--status", "Show which seeds ran") { @status = true }
+          parser.on("--only NAMES", "Run only these seeds (comma separated)") { |value| @only = value }
         end
 
         private def run_seed_file(path : String)

@@ -13,15 +13,7 @@ module AzuCLI
           super("db:validate", "Validate database configuration and connectivity")
         end
 
-        # Override parse_args to also trigger custom parsing
-        def parse_args(args : Array(String))
-          super(args)
-          parse_options
-        end
-
         def execute : Result
-          parse_options
-
           db_name = @database_name || infer_database_name
 
           Logger.info("Validating database configuration...")
@@ -81,22 +73,11 @@ module AzuCLI
           end
         end
 
-        private def parse_options
-          args = get_args
-          args.each_with_index do |arg, index|
-            case arg
-            when "--no-connection"
-              @check_connection = false
-            when "--no-permissions"
-              @check_permissions = false
-            when "--no-migrations"
-              @check_migrations = false
-            when "--env", "-e"
-              if env = args[index + 1]?
-                @environment = env
-              end
-            end
-          end
+        protected def options(parser : OptionParser) : Nil
+          super
+          parser.on("--no-connection", "Skip the connection check") { @check_connection = false }
+          parser.on("--no-permissions", "Skip the permissions check") { @check_permissions = false }
+          parser.on("--no-migrations", "Skip the migration checks") { @check_migrations = false }
         end
 
         # Check database permissions

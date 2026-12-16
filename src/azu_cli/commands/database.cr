@@ -23,6 +23,7 @@ module AzuCLI
       property environment : String = "development"
       @sqlite_file : String?
       @url_database_name : String?
+      @inferred_database_name = false
 
       # Connection pool configuration
       property pool_size : Int32 = 10
@@ -36,6 +37,34 @@ module AzuCLI
       def initialize(name : String = "", description : String = "")
         super(name, description)
         load_database_config
+      end
+
+      # Every database command declares its options: an unknown one is a usage error, `--help` never touches
+      # the database.
+      def declares_options? : Bool
+        true
+      end
+
+      protected def options(parser : OptionParser) : Nil
+        parser.on("-e NAME", "--env NAME", "Environment (default: CRYSTAL_ENV, else development)") { |value| select_environment(value) }
+      end
+
+      # `--env` beats AZU_ENV and CRYSTAL_ENV, also for the database name inferred from the project
+      # (`<project>_<env>`): `db:drop --env test` never acts on the database of the shell's environment.
+      protected def select_environment(name : String) : Nil
+        @environment = name
+        @database_name = infer_database_name if @inferred_database_name
+      end
+
+      protected def select_database(name : String) : Nil
+        @database_name = name
+        @inferred_database_name = false
+      end
+
+      protected def positive_integer(value : String, option : String) : Int32
+        number = value.to_i?
+        raise ArgumentError.new("#{option} needs a positive integer, not '#{value}'") unless number && number > 0
+        number
       end
 
       # Load database configuration from environment or config files
@@ -53,7 +82,10 @@ module AzuCLI
           # Load from individual environment variables
           @host = ENV["AZU_DB_HOST"]? || @host
           @port = ENV["AZU_DB_PORT"]?.try(&.to_i) || @port
-          @database_name = ENV["AZU_DB_NAME"]? || ENV["DATABASE_NAME"]? || infer_database_name
+          @database_name = ENV["AZU_DB_NAME"]? || ENV["DATABASE_NAME"]? || begin
+            @inferred_database_name = true
+            infer_database_name
+          end
           @username = ENV["AZU_DB_USER"]? || ENV["DATABASE_USER"]? || @username
           @password = ENV["AZU_DB_PASSWORD"]? || ENV["DATABASE_PASSWORD"]? || @password
           @adapter = ENV["AZU_DB_ADAPTER"]? || project_adapter || @adapter
@@ -511,9 +543,8 @@ module AzuCLI
       end
 
       private def applied_versions_script : String
-        script_path = File.join(Dir.current, "tmp_applied_#{Time.utc.to_unix}.cr")
-        File.write(script_path, migrator_script_header + "migrator.applied_migrations.each { |migration| puts \"APPLIED \#{migration.version}\" }\n")
-        script_path
+        scratch_prefix = ".azu_applied_"
+        ScratchFile.create(scratch_prefix, migrator_script_header + "migrator.applied_migrations.each { |migration| puts \"APPLIED \#{migration.version}\" }\n", Dir.current)
       end
 
       private def warn_unreadable_migrations(message : String?)

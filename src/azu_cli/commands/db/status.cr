@@ -10,14 +10,7 @@ module AzuCLI
           super("db:status", "Show migration status")
         end
 
-        # Override parse_args to also trigger custom parsing
-        def parse_args(args : Array(String))
-          super(args)
-          parse_options
-        end
-
         def execute : Result
-          parse_options
           db_name = @database_name || infer_database_name
 
           unless database_exists?(db_name)
@@ -116,16 +109,8 @@ module AzuCLI
           end
         end
 
-        private def parse_options
-          args = get_args
-          args.each_with_index do |arg, index|
-            case arg
-            when "--env", "-e"
-              if env = args[index + 1]?
-                @environment = env
-              end
-            end
-          end
+        protected def options(parser : OptionParser) : Nil
+          super
         end
 
         private def load_migrations : Array(String)

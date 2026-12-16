@@ -11,27 +11,15 @@ module AzuCLI
           super("db:drop", "Drop the database for the current environment")
         end
 
-        # Override parse_args to also trigger custom parsing
-        def parse_args(args : Array(String))
-          super(args)
-          parse_options
-        end
-
         def execute : Result
-          parse_options
-
           db_name = @database_name || infer_database_name
 
           unless database_exists?(db_name)
             return error("Database '#{db_name}' does not exist")
           end
 
-          unless @force
-            print "Are you sure you want to drop database '#{db_name}'? [y/N]: "
-            response = gets
-            unless response && response.downcase.starts_with?("y")
-              return error("Database drop cancelled")
-            end
+          if refusal = confirmation("Drop database '#{db_name}'?", @force)
+            return refusal
           end
 
           Logger.info("Dropping database '#{db_name}'...")
@@ -41,22 +29,11 @@ module AzuCLI
           success("Database dropped")
         end
 
-        private def parse_options
-          args = get_args
-          args.each_with_index do |arg, index|
-            case arg
-            when "--force", "-f"
-              @force = true
-            when "--database", "-d"
-              if db = args[index + 1]?
-                @database_name = db
-              end
-            when "--env", "-e"
-              if env = args[index + 1]?
-                @environment = env
-              end
-            end
-          end
+        protected def options(parser : OptionParser) : Nil
+          super
+          parser.on("-f", "--force", "Do not ask for confirmation") { @force = true }
+          parser.on("-y", "--yes", "Same as --force") { @force = true }
+          parser.on("-d NAME", "--database NAME", "Database name (default: from DATABASE_URL, else <project>_<env>)") { |value| select_database(value) }
         end
 
         private def drop_database(db_name : String)

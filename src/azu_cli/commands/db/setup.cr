@@ -14,15 +14,7 @@ module AzuCLI
           super("db:setup", "setup database (create, migrate, seed)")
         end
 
-        # Override parse_args to also trigger custom parsing
-        def parse_args(args : Array(String))
-          super(args)
-          parse_options
-        end
-
         def execute : Result
-          parse_options
-
           db_name = @database_name || infer_database_name
 
           Logger.info("Setting up database '#{db_name}'...")
@@ -65,20 +57,10 @@ module AzuCLI
           success("Database setup completed")
         end
 
-        private def parse_options
-          args = get_args
-          args.each_with_index do |arg, index|
-            case arg
-            when "--seed"
-              @with_seed = true
-            when "--no-seed"
-              @with_seed = false
-            when "--env", "-e"
-              if env = args[index + 1]?
-                @environment = env
-              end
-            end
-          end
+        protected def options(parser : OptionParser) : Nil
+          super
+          parser.on("--seed", "Seed after migrating (default)") { @with_seed = true }
+          parser.on("--no-seed", "Do not seed") { @with_seed = false }
         end
       end
     end
