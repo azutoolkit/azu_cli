@@ -8,6 +8,8 @@ description: Generate a full CRUD resource in one command, with the model, migra
 
 For live database CRUD with typed Spark events, paging and updates between open tabs, add `--spark`: `azu generate scaffold Product name:string price_cents:int32 active:bool --spark`. See [Spark components and live scaffolds](spark.md) for supported fields, deployment wiring and authorization boundaries.
 
+In an Inertia project (`azu new --frontend inertia-react|inertia-vue|inertia-svelte`), add `--inertia` and the pages are components of that framework instead of Jinja templates: `azu generate scaffold Post title:string body:text --inertia`.
+
 ## Overview & visual demo
 
 Generate a complete CRUD starting point with models, migrations, endpoints, and UI wiring. Add `--spark` for live CRUD; review the generated files before applying the migration.
@@ -49,6 +51,17 @@ azu g api_resource post title:string body:text      # the same, as a named gener
 ```
 
 Five endpoints (no `new` or `edit`) and JSON response classes. An API project gets this without the flag.
+{% endtab %}
+
+{% tab title="Inertia" %}
+```bash
+azu g scaffold post title:string body:text published:bool --inertia
+npm run build        # or leave `azu dev` running: Vite picks the pages up
+```
+
+The model, services, request contracts and the three writing endpoints are the web scaffold's. The four reading endpoints answer `Azu::Inertia::Response(Posts::<Action>Props)`, typed props in `src/pages/posts/`, and the pages are `frontend/pages/Posts/{Index,Show,New,Edit,Form}` in the project's framework, drawn from the field list in `fields.js`. A write still answers `303`; a refused one comes back to its form with `errors`, and what was typed is kept.
+
+It needs an Inertia project and every layer: `--skip`, `--spark` and `--api-only` are refused with it, and it never replaces a page that exists.
 {% endtab %}
 
 {% tab title="Preview" %}
@@ -265,6 +278,10 @@ With `--api-only`, the tree changes to `src/responses/posts/index_response.cr` a
 </details>
 
 ## Do's and don'ts
+
+{% hint style="warning" %}
+With `--inertia`, what `Posts::RecordProps` lists is everything the browser receives: props are JSON in the page, readable by whoever loads it. Remove a getter there before you add a column that must stay on the server.
+{% endhint %}
 
 {% hint style="info" %}
 **Pro tip:** run `azu g scaffold ... --dry-run` first. It lists every file and the lines in each, so you can see what `--skip` and `--api-only` leave out before anything is written.

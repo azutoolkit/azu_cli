@@ -1,2 +1,2 @@
-Generate message factories here with azu generate mailer User welcome.
-Add the optional Carbon dependency before compiling generated mailers.
+Generate mailers here with `azu generate mailer User welcome`.
+They build on azu's mail module (require "azu/mail"); src/initializers/mail.cr loads it.

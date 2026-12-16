@@ -98,6 +98,7 @@ azu new shop --db mysql --yes
 | `--api` | Shorthand for `--type api` | off |
 | `--db DATABASE` | `sqlite`, `postgresql` or `mysql` | `sqlite` |
 | `--test TEST` | `spec` or `minitest` | `spec` |
+| `--frontend FRONTEND` | `tailwind`, `vite`, `inertia-react`, `inertia-vue` or `inertia-svelte` (web only), see [Frontend](#frontend) | `tailwind` |
 | `--docker`, `--no-docker` | `Dockerfile` and `.dockerignore` (web and api only) | off |
 | `--ci CI`, `--no-ci` | `"GitHub Actions"` or `"None"` | `GitHub Actions` |
 | `--git`, `--no-git` | `git init` and a first commit | on |
@@ -155,6 +156,23 @@ Docs https://azutoolkit.org · Support https://github.com/azutoolkit/azu
 
 *The last card of a successful run with JoobQ on; the border is left out here.*
 
+## Frontend
+
+`--frontend` chooses what builds the pages' assets. It is for web projects; with `--type api` or `--type cli` it is refused.
+
+| Value | What you get |
+|---|---|
+| `tailwind` | The default. The CSS is compiled and committed (`public/assets/app.css`); the app runs without Node. |
+| `vite` | `vite.config.js`, `frontend/app.js` and `{{ vite_tags(...) }}` in the layout (azu's `azu/vite`). Tailwind runs as a Vite plugin. |
+| `inertia-react`, `inertia-vue`, `inertia-svelte` | Vite plus an [Inertia](https://inertiajs.com) client (version 3): `frontend/pages/Welcome/Index.*`, the root template `public/templates/app.jinja`, and a welcome endpoint that answers `Azu::Inertia.render` with typed props (azu's `azu/inertia`). `INERTIA_SECRET` is added to `.env` and `.env.example`. |
+
+A Vite project needs Node.js 22 or newer: run `npm install`, then `azu dev`, which starts Vite beside the app
+(hot module replacement, its output in the same log). `npm run build` writes `public/build` for production; the
+generated `Dockerfile` and CI workflow run it. Scaffold and authentication pages stay server-rendered Jinja
+pages and share the style sheet.
+
+A Vite project requires azu `~> 1.6`, the release line with `azu/vite` and `azu/inertia`.
+
 ## Do's and don'ts
 
 {% hint style="info" %}
@@ -193,7 +211,7 @@ Without a keyboard and screen (`--ui plain`, a pipe, `AZU_UI=plain`) the command
 blog/
 ├── shard.yml, README.md, LICENSE, .gitignore, .editorconfig, .tool-versions
 ├── .env (0600, git-ignored), .env.development, .env.test, .env.example
-├── config/           jobs.yml (JoobQ), mailer.yml, openapi.yml, api.yml
+├── config/           jobs.yml (JoobQ), openapi.yml, api.yml
 ├── public/           assets/, templates/ (layout.jinja, helpers/_nav.jinja, <app>/welcome/index_page.jinja)
 ├── spec/             spec_helper.cr, blog_spec.cr
 └── src/
@@ -201,7 +219,7 @@ blog/
     ├── server.cr     starts the server (the build target of a web app)
     ├── api.cr        starts the server (the build target of an api app)
     ├── db/           schema.cr, seed.cr, seeds/
-    ├── initializers/ cql_config.cr, logger.cr, mailer.cr, joobq.cr (JoobQ)
+    ├── initializers/ cql_config.cr, logger.cr, joobq.cr (JoobQ)
     ├── endpoints/ pages/ requests/ responses/   the welcome and health examples
     ├── models/ services/ validators/ components/ middleware/ channels/ jobs/ tasks/
     ├── tasks.cr      the tasks target (with --example)

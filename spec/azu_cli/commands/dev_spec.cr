@@ -211,4 +211,39 @@ describe AzuCLI::Commands::Dev do
   it "is registered with the CLI" do
     AzuCLI::CLI.new.command_names.should contain("dev")
   end
+
+  describe "Vite" do
+    it "has nothing to run in a project without a vite.config.js" do
+      in_tmp_project { |dir| dev.attach_vite(dir).should be_nil }
+    end
+
+    it "does not start a Vite that is not installed" do
+      in_tmp_project do |dir|
+        File.write(File.join(dir, "vite.config.js"), "")
+        dev.attach_vite(dir).should be_nil
+      end
+    end
+
+    it "runs the project's Vite beside the app, after removing a stale hot file, and stops it with the app" do
+      in_tmp_project do |dir|
+        File.write(File.join(dir, "vite.config.js"), "")
+        Dir.mkdir_p(File.join(dir, "node_modules", ".bin"))
+        Dir.mkdir_p(File.join(dir, "public"))
+        File.write(File.join(dir, "public", "hot"), "http://localhost:1")
+        vite = File.join(dir, "node_modules", ".bin", "vite")
+        File.write(vite, "#!/bin/sh\npwd > vite-started\nexec sleep 30\n")
+        File.chmod(vite, 0o755)
+
+        command = dev
+        child = command.attach_vite(dir).not_nil!
+        File.exists?(File.join(dir, "public", "hot")).should be_false
+        child.start
+        sleep 300.milliseconds
+        File.read(File.join(dir, "vite-started")).strip.should eq File.realpath(dir)
+        child.running?.should be_true
+        command.stop
+        child.running?.should be_false
+      end
+    end
+  end
 end

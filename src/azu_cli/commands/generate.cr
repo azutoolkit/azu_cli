@@ -22,6 +22,7 @@ module AzuCLI
       property skip_components : Array(String) = [] of String
       property parse_error : String? = nil
       property spark : Bool = false
+      property inertia : Bool = false
       property demo_page : Bool = false
 
       def initialize
@@ -89,6 +90,9 @@ module AzuCLI
         if @spark && @generator_type != "scaffold"
           return error("--spark is supported by scaffold; use generate spark for a live component")
         end
+        if @inertia && @generator_type != "scaffold"
+          return error("--inertia is supported by scaffold")
+        end
         if @demo_page && !{"spark", "spark:component"}.includes?(@generator_type)
           return error("--page is supported by generate spark")
         end
@@ -143,6 +147,8 @@ module AzuCLI
           generate_scaffold
         when "mailer"
           generate_mailer
+        when "feature"
+          generate_feature
         when "channel"
           generate_channel
         when "auth", "authentication"
@@ -170,8 +176,11 @@ module AzuCLI
           parser.on("--queue NAME", "JoobQ queue name") { |v| @options["queue"] = v }
           parser.on("--workers N", "JoobQ workers per queue") { |v| @options["workers"] = v }
           parser.on("--no-example", "Skip the JoobQ example job and queue") { @options["no-example"] = "true" }
+          parser.on("--social PROVIDERS", "Authentication: social sign-in (github,google,microsoft,discord)") { |v| @options["social"] = v }
+          parser.on("--percentage N", "Feature flag: on for N% of the scopes asked about") { |v| @options["percentage"] = v }
 
           parser.on("--spark", "Generate a database-backed live CRUD scaffold") { @spark = true }
+          parser.on("--inertia", "Generate a scaffold whose pages are Inertia page components") { @inertia = true }
           parser.on("--page", "Include a runnable demo page for a Spark component") { @demo_page = true }
           parser.on("--api-only", "Generate API-only components") { @api_only = true }
           parser.on("--web-only", "Generate web-only components") { @web_only = true }
@@ -607,16 +616,50 @@ module AzuCLI
       private def generate_mailer : Result
         Logger.info("Generating mailer")
 
-        methods = @actions.empty? ? ["welcome"] : @actions
+        if Dir.exists?("lib/azu") && !File.exists?("lib/azu/src/azu/mail/mail.cr")
+          return error("This project's azu has no `azu/mail`: update azu (`shards update azu`) and generate the mailer again")
+        end
 
-        generator = Generators::Mailer.new(
-          name: @generator_name,
-          methods: methods,
-          async: !@skip_components.includes?("job")
-        )
+        generator = Generators::Mailer.new(@generator_name, @actions, async: File.exists?("src/initializers/joobq.cr"))
+        written = generator.render(Generators::Mailer::OUTPUT_DIR, force: @force)
+        written.each { |path| Logger.info("  #{path}") }
+        list_mail_settings
+        success("Generated mailer #{generator.camel_case_name} successfully")
+      rescue ex : ArgumentError
+        error(ex.message.to_s)
+      end
 
-        render_generator(generator, Generators::Mailer::OUTPUT_DIR)
-        success("Generated mailer #{@generator_name} successfully")
+      private def generate_feature : Result
+        Logger.info("Generating feature flag")
+
+        if Dir.exists?("lib/azu") && !File.exists?("lib/azu/src/azu/features/features.cr")
+          return error("This project's azu has no `azu/features`: update azu (`shards update azu`) and generate the flag again")
+        end
+
+        percentage = @options["percentage"]?.try { |value| value.to_i? || return error("--percentage takes a number from 0 to 100, not #{value}") }
+        generator = Generators::Feature.new(@generator_name, percentage)
+        path = generator.render(".")
+        Logger.info("  #{path}: #{generator.definition}")
+        Logger.info("  Turn it on with Azu::Features.enable(:#{generator.name}), or #{generator.variable}=true in the environment")
+        success("Generated feature flag #{generator.name} successfully")
+      rescue ex : ArgumentError
+        error(ex.message.to_s)
+      end
+
+      MAIL_SETTINGS = <<-ENV
+
+        # Mail (azu/mail). Unset: mail is logged in development; a production boot is refused.
+        # MAIL_URL=smtp://user:password@smtp.example.com:587
+        # MAIL_FROM="App <noreply@example.com>"
+
+        ENV
+
+      # `.env.example` is the list of settings the app reads: the mail ones join it once.
+      private def list_mail_settings : Nil
+        path = ".env.example"
+        return unless File.exists?(path)
+        return if File.read(path).includes?("MAIL_URL")
+        File.write(path, File.read(path).rstrip + "\n" + MAIL_SETTINGS)
       end
 
       private def generate_channel : Result
@@ -648,6 +691,10 @@ module AzuCLI
           return error("Unsupported strategy '#{strategy}': the generated authentication uses a session cookie only.") unless strategy == "session"
         end
 
+        social = social_auth_generator
+        return social if social.is_a?(Result)
+        return add_social_sign_in(social) if social && authentication_generated?
+
         if conflict = Generators::Auth.conflict
           return error(conflict)
         end
@@ -655,9 +702,38 @@ module AzuCLI
         render_generator(Generators::Auth.new, Generators::Auth::OUTPUT_DIR)
 
         Logger.success("✓ Authentication generated: /register, /login, /logout and /account")
+        return add_social_sign_in(social) if social
         Logger.info("Next steps: azu db:migrate; azu serve (SESSION_SECRET is in the git-ignored .env)")
 
         success("Generated authentication successfully")
+      end
+
+      # The generator for `--social`, nil without the option, or the reason it cannot run.
+      private def social_auth_generator : Generators::SocialAuth | Result | Nil
+        value = @options["social"]? || return
+        if Dir.exists?("lib/authly") && !File.exists?("lib/authly/src/authly/social/jwks_cache.cr")
+          return error("This project's authly does not verify social ID tokens: update it (`shards update authly`, #{Generators::SocialAuth::AUTHLY_VERSION}) and run again")
+        end
+        if conflict = Generators::SocialAuth.conflict
+          return error(conflict)
+        end
+        Generators::SocialAuth.new(Generators::SocialAuth.parse(value), Utils.project_module_name)
+      rescue ex : ArgumentError
+        error(ex.message.to_s)
+      end
+
+      # `azu generate auth` ran here before: `--social` then adds only the social sign-in.
+      private def authentication_generated? : Bool
+        File.exists?("src/models/user.cr") && File.exists?("src/initializers/session.cr") &&
+          File.read("src/initializers/session.cr").starts_with?(Generators::Auth::INITIALIZER_MARKER)
+      end
+
+      private def add_social_sign_in(generator : Generators::SocialAuth) : Result
+        generator.render(".").each { |path| Logger.info("  #{path}") }
+        Logger.success("✓ Social sign-in generated: /auth/:provider and /auth/:provider/callback (#{generator.providers.join(", ")})")
+        names = generator.providers.flat_map { |provider| generator.variables(provider).to_a }
+        Logger.info("Next steps: shards install; azu db:migrate; set #{names.join(", ")} (see .env.example) and register APP_URL/auth/<provider>/callback with each provider")
+        success("Generated social sign-in successfully")
       end
 
       private def generate_api_resource : Result
@@ -681,11 +757,18 @@ module AzuCLI
         validation_result = validate_scaffold_parameters
         return validation_result unless validation_result.success?
 
+        inertia = inertia_scaffold
+        return inertia if inertia.is_a?(Result)
+
         generated = scaffold_steps.compact_map do |component, (generators, output_dir)|
           next if should_skip_component?(component)
 
           generators.each { |generator| render_generator(generator, output_dir) }
           component
+        end
+        if inertia
+          inertia.render(".").each { |path| Logger.info("  #{path}") }
+          generated << "inertia pages (#{inertia.framework})"
         end
 
         Logger.info("✅ Scaffold generation completed")
@@ -696,6 +779,20 @@ module AzuCLI
         success("Generated scaffold #{@generator_name} successfully")
       rescue ex : Exception
         error("Scaffold generation failed: #{ex.message}")
+      end
+
+      # `--inertia`: the generator of the Inertia read side, an error when this project cannot take it, nil without the flag.
+      private def inertia_scaffold : Generators::InertiaScaffold | Result | Nil
+        return unless @inertia
+        return error("--inertia and --spark are two different scaffolds: choose one") if @spark
+        return error("Inertia scaffolds need a web project") if @api_only || !ProjectDetector.new.web_project?
+        return error("--skip is not supported for Inertia scaffolds: its pages need every layer") unless @skip_components.empty?
+        framework = Generators::InertiaScaffold.framework || return error("This is not an Inertia project (no azu/inertia, frontend/pages or @inertiajs package): create one with `azu new NAME --frontend inertia-react|inertia-vue|inertia-svelte`")
+        generator = Generators::InertiaScaffold.new(@generator_name, @attributes, framework)
+        generator.conflict.try { |message| return error(message) }
+        generator
+      rescue ex : ArgumentError
+        error(ex.message.to_s)
       end
 
       # The generators of each scaffold component with the directory they render into. The model
@@ -709,9 +806,14 @@ module AzuCLI
           steps["migration"] = {[Generators::Migration.new("create_#{Generators::Resource.plural(@generator_name)}", @attributes, table: Generators::Resource.plural(@generator_name)).as(Teeplate::FileTree)], Generators::Migration::OUTPUT_DIR}
         end
         endpoint_actions = @spark ? scaffold_actions.reject("index") : scaffold_actions
+        # The Inertia scaffold writes the reading endpoints and their pages itself.
+        endpoint_actions = Generators::InertiaScaffold::WRITES if @inertia
         steps["endpoint"] = {generators_for(endpoint_actions) { |action| Generators::Endpoint.new(@generator_name, action, type) }, Generators::Endpoint::OUTPUT_DIR}
         steps["service"] = {generators_for(Generators::Service::ACTIONS) { |action| Generators::Service.new(@generator_name, action, @attributes, broadcast: @spark) }, Generators::Service::OUTPUT_DIR}
         steps["request"] = {generators_for(scaffold_actions) { |action| Generators::Request.new(@generator_name, action, @attributes) }, Generators::Request::OUTPUT_DIR}
+
+        # The Inertia scaffold has no Jinja pages: its page components come from `inertia_scaffold`.
+        return steps if @inertia
 
         if @api_only
           steps["response"] = {generators_for(Generators::Response::ACTIONS) { |action| Generators::Response.new(@generator_name, action, @attributes) }, Generators::Response::OUTPUT_DIR}
@@ -738,7 +840,7 @@ module AzuCLI
       # Every generator type `execute` routes (the generator plugin validates against this list)
       GENERATOR_TYPES = %w(
         model endpoint service request contract page job joobq middleware migration data:migration data_migration
-        seed component spark spark:component spark:scaffold validator response template scaffold mailer channel auth authentication api_resource
+        seed component spark spark:component spark:scaffold validator response template scaffold mailer feature channel auth authentication api_resource
         api-resource validate
       )
       # The generators that take no name
@@ -927,9 +1029,13 @@ module AzuCLI
         puts "    Generate a complete CRUD scaffold with all components"
         puts "    Example: azu generate scaffold Post title:string content:text published:bool"
         puts
-        puts "  mailer <name> [methods]"
-        puts "    Generate a mailer class for sending emails"
-        puts "    Example: azu generate mailer UserMailer welcome password_reset"
+        puts "  mailer <name> [emails]"
+        puts "    Generate an Azu::Mailer with a method and Jinja templates per email"
+        puts "    Example: azu generate mailer User welcome password_reset"
+        puts
+        puts "  feature <name> [--percentage N]"
+        puts "    Define a feature flag in src/initializers/features.cr"
+        puts "    Example: azu generate feature new_checkout --percentage 10"
         puts
         puts "  channel <name>"
         puts "    Generate a WebSocket channel served at /<name>; every message reaches all its clients"
@@ -956,6 +1062,7 @@ module AzuCLI
         puts "  --skip-tests               Do not generate the migration (generate model)"
         puts "  --api-only                 Generate API-only components (JSON responses)"
         puts "  --spark                    Generate live CRUD for a web scaffold"
+        puts "  --inertia                  Generate the scaffold's pages as Inertia components (Inertia projects)"
         puts "  --page                     Include a demo page for a Spark component"
         puts "  --web-only                 Generate web-only components (HTML pages)"
         puts "  --skip COMPONENTS          Skip specific components (comma-separated)"

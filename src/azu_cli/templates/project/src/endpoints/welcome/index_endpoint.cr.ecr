@@ -1,5 +1,15 @@
 module <%= @module_name %>
   struct Welcome::IndexEndpoint
+<% if inertia? -%>
+    include Azu::Endpoint(Welcome::IndexRequest, Azu::Inertia::Response(Welcome::IndexProps))
+
+    get "/"
+
+    # Renders frontend/pages/Welcome/Index.<%= frontend.page_extension %> with these props.
+    def call : Azu::Inertia::Response(Welcome::IndexProps)
+      Azu::Inertia.render "Welcome/Index", Welcome::IndexProps.new
+    end
+<% else -%>
     include Azu::Endpoint(Welcome::IndexRequest, Welcome::IndexPage)
 
     get "/"
@@ -11,5 +21,6 @@ module <%= @module_name %>
         csrf_metatag: csrf_metatag,
       )
     end
+<% end -%>
   end
 end

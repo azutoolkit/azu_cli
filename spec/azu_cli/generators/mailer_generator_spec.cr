@@ -1,170 +1,93 @@
 require "../../spec_helper"
-require "teeplate"
+require "file_utils"
+
+private def in_temp_dir(&)
+  dir = File.tempname("azu-mailer-spec")
+  Dir.mkdir_p(dir)
+  yield dir
+ensure
+  FileUtils.rm_rf(dir) if dir
+end
 
 describe AzuCLI::Generate::Mailer do
-  it "creates a mailer generator with name" do
-    generator = AzuCLI::Generate::Mailer.new("UserMailer")
-
-    generator.name.should eq("UserMailer")
-    generator.snake_case_name.should eq("user_mailer")
-    generator.camel_case_name.should eq("UserMailer")
-    generator.async.should be_true
-  end
-
-  it "creates a mailer generator with custom methods" do
-    methods = ["welcome", "password_reset", "confirmation"]
-    generator = AzuCLI::Generate::Mailer.new("UserMailer", methods)
-
-    generator.methods.should eq(methods)
-  end
-
-  it "creates a mailer generator with async disabled" do
-    generator = AzuCLI::Generate::Mailer.new("UserMailer", [] of String, false)
-
-    generator.async.should be_false
-  end
-
-  it "uses default method when none provided" do
-    generator = AzuCLI::Generate::Mailer.new("NotificationMailer")
-
-    generator.methods.should eq(["welcome"])
-  end
-
-  it "converts name to snake_case" do
-    generator = AzuCLI::Generate::Mailer.new("UserNotificationMailer")
-
-    generator.snake_case_name.should eq("user_notification_mailer")
-  end
-
-  it "converts name to camelCase" do
-    generator = AzuCLI::Generate::Mailer.new("user_mailer")
-
-    generator.camel_case_name.should eq("UserMailer")
-  end
-
-  describe "#mailer_methods" do
-    it "generates mailer method definitions" do
-      generator = AzuCLI::Generate::Mailer.new("UserMailer", ["welcome"])
-
-      methods = generator.mailer_methods
-      methods.should contain("def welcome(to email : Carbon::Address")
-      methods.should contain("Message.new")
-      methods.should_not contain("Carbon::Email.new")
-      methods.should contain("Carbon::Address.new(from_name, from_email)")
-      methods.should contain("text_body")
-      methods.should contain("html_body")
+  it "names the mailer after what it mails about, with or without the Mailer suffix" do
+    %w(User UserMailer user user_mailer).each do |name|
+      generator = AzuCLI::Generate::Mailer.new(name)
+      generator.camel_case_name.should eq("UserMailer")
+      generator.snake_case_name.should eq("user_mailer")
+      generator.template_folder.should eq("mailers/user")
     end
+    AzuCLI::Generate::Mailer.new("OrderReceipt").camel_case_name.should eq("OrderReceiptMailer")
+  end
 
-    it "generates multiple mailer methods" do
-      methods_list = ["welcome", "password_reset"]
-      generator = AzuCLI::Generate::Mailer.new("UserMailer", methods_list)
+  it "writes one method and two templates per email, welcome by default" do
+    AzuCLI::Generate::Mailer.new("User").methods.should eq(["welcome"])
 
-      methods = generator.mailer_methods
-      methods.should contain("def welcome")
-      methods.should contain("def password_reset")
+    generator = AzuCLI::Generate::Mailer.new("User", ["welcome", "password_reset", "welcome"])
+    generator.methods.should eq(["welcome", "password_reset"])
+    generator.files.keys.should eq [
+      "src/mailers/user_mailer.cr",
+      "public/templates/mailers/user/welcome.html.jinja",
+      "public/templates/mailers/user/welcome.text.jinja",
+      "public/templates/mailers/user/password_reset.html.jinja",
+      "public/templates/mailers/user/password_reset.text.jinja",
+    ]
+  end
+
+  it "builds on Azu::Mailer, without Carbon or placeholder renderers" do
+    source = AzuCLI::Generate::Mailer.new("User", ["password_reset"]).mailer_source
+    source.should contain("class UserMailer < Azu::Mailer")
+    source.should contain("def password_reset(to : String) : Azu::Mail::Message")
+    source.should contain(%(mail to: to, subject: "Password reset", template: "mailers/user/password_reset", data: {email: to}))
+    source.should_not contain("Carbon")
+    source.should_not contain("TODO")
+  end
+
+  it "mentions queued delivery only for a project with JoobQ" do
+    AzuCLI::Generate::Mailer.new("User", async: true).mailer_source.should contain("deliver_later")
+    AzuCLI::Generate::Mailer.new("User", async: false).mailer_source.should_not contain("deliver_later")
+    AzuCLI::Generate::Mailer.new("User", async: true).initializer_source.should contain(%(# require "azu/mail/joobq"))
+    AzuCLI::Generate::Mailer.new("User", async: false).initializer_source.should contain("azu generate joobq")
+  end
+
+  it "prints the recipient through the template engine, which escapes it in HTML" do
+    generator = AzuCLI::Generate::Mailer.new("User")
+    generator.html_template("welcome").should contain("{{ email }}")
+    generator.html_template("welcome").should_not contain("| safe")
+    generator.text_template("welcome").should start_with("Welcome\n")
+  end
+
+  it "refuses names that would not be valid Crystal" do
+    ["User Mailer", "1user", "User;system", "", "Mailer", "../user"].each do |name|
+      expect_raises(ArgumentError) { AzuCLI::Generate::Mailer.new(name) }
     end
-
-    it "includes template paths" do
-      generator = AzuCLI::Generate::Mailer.new("UserMailer", ["welcome"])
-
-      methods = generator.mailer_methods
-      methods.should contain("user_mailer/welcome")
+    ["Welcome", "pass-word", "1st", "a b", %(x"; system("id")), "end", "mail", "initialize"].each do |method|
+      expect_raises(ArgumentError) { AzuCLI::Generate::Mailer.new("User", [method]) }
     end
   end
 
-  describe "#async_methods" do
-    it "generates async delivery methods when enabled" do
-      generator = AzuCLI::Generate::Mailer.new("UserMailer", ["welcome"], true)
+  it "writes the files and the initializer, once" do
+    in_temp_dir do |dir|
+      written = AzuCLI::Generate::Mailer.new("User").render(dir)
+      written.should contain("src/initializers/mail.cr")
+      File.read(File.join(dir, "src/initializers/mail.cr")).should contain(%(require "azu/mail"\n))
+      File.read(File.join(dir, "src/mailers/user_mailer.cr")).should contain("class UserMailer < Azu::Mailer")
+      File.exists?(File.join(dir, "public/templates/mailers/user/welcome.text.jinja")).should be_true
 
-      async = generator.async_methods
-      async.should contain("def welcome_later")
-      async.should contain("UserMailerMailerJob.enqueue(") # the job the mailer template defines: <Name>MailerJob
-      async.should_not contain("perform_later")
-    end
-
-    it "returns empty string when async is disabled" do
-      generator = AzuCLI::Generate::Mailer.new("UserMailer", ["welcome"], false)
-
-      async = generator.async_methods
-      async.should be_empty
-    end
-
-    it "generates async methods for all mailer methods" do
-      generator = AzuCLI::Generate::Mailer.new("UserMailer", ["welcome", "confirmation"])
-
-      async = generator.async_methods
-      async.should contain("def welcome_later")
-      async.should contain("def confirmation_later")
+      File.write(File.join(dir, "src/initializers/mail.cr"), "# mine\n")
+      AzuCLI::Generate::Mailer.new("Order").render(dir).should_not contain("src/initializers/mail.cr")
+      File.read(File.join(dir, "src/initializers/mail.cr")).should eq("# mine\n")
     end
   end
 
-  describe "#adapter_config" do
-    it "generates Carbon adapter configuration" do
-      generator = AzuCLI::Generate::Mailer.new("UserMailer")
-
-      config = generator.adapter_config
-      config.should contain("Carbon::DevAdapter")
-      config.should contain("Carbon::SendGridAdapter")
-      config.should contain("Carbon::SmtpAdapter")
-    end
-  end
-
-  describe "#async_enabled?" do
-    it "returns true when async is enabled" do
-      generator = AzuCLI::Generate::Mailer.new("UserMailer", [] of String, true)
-
-      generator.async_enabled?.should be_true
-    end
-
-    it "returns false when async is disabled" do
-      generator = AzuCLI::Generate::Mailer.new("UserMailer", [] of String, false)
-
-      generator.async_enabled?.should be_false
-    end
-  end
-
-  describe "#template_names" do
-    it "returns list of method names for templates" do
-      methods = ["welcome", "confirmation", "password_reset"]
-      generator = AzuCLI::Generate::Mailer.new("UserMailer", methods)
-
-      generator.template_names.should eq(methods)
-    end
-  end
-
-  describe "#dependencies" do
-    it "returns carbon dependency" do
-      generator = AzuCLI::Generate::Mailer.new("UserMailer")
-
-      generator.dependencies.should eq("carbon")
-    end
-  end
-
-  describe "rendering" do
-    it "writes the mailer and its job when async is enabled" do
-      dir = File.join(Dir.tempdir, "mailer_render_#{Random::Secure.hex(8)}")
-      Dir.mkdir_p(dir)
-      begin
-        AzuCLI::Generate::Mailer.new("UserMailer", ["welcome"], true).render(dir)
-
-        File.exists?(File.join(dir, "src/mailers/user_mailer_mailer.cr")).should be_true
-        File.exists?(File.join(dir, "src/jobs/user_mailer_job.cr")).should be_true
-      ensure
-        FileUtils.rm_rf(dir)
-      end
-    end
-
-    it "writes no job file when async is disabled (--skip job)" do
-      dir = File.join(Dir.tempdir, "mailer_render_#{Random::Secure.hex(8)}")
-      Dir.mkdir_p(dir)
-      begin
-        AzuCLI::Generate::Mailer.new("UserMailer", ["welcome"], false).render(dir)
-
-        File.exists?(File.join(dir, "src/mailers/user_mailer_mailer.cr")).should be_true
-        Dir.glob(File.join(dir, "src/jobs/*")).should be_empty
-      ensure
-        FileUtils.rm_rf(dir)
-      end
+  it "does not replace a mailer that exists unless forced" do
+    in_temp_dir do |dir|
+      AzuCLI::Generate::Mailer.new("User").render(dir)
+      File.write(File.join(dir, "src/mailers/user_mailer.cr"), "# edited\n")
+      expect_raises(ArgumentError, /already exist/) { AzuCLI::Generate::Mailer.new("User").render(dir) }
+      File.read(File.join(dir, "src/mailers/user_mailer.cr")).should eq("# edited\n")
+      AzuCLI::Generate::Mailer.new("User").render(dir, force: true)
+      File.read(File.join(dir, "src/mailers/user_mailer.cr")).should contain("class UserMailer")
     end
   end
 end

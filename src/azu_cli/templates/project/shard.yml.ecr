@@ -18,7 +18,7 @@ dependencies:
   # Supported Azu v1 and CQL v1 releases, exercised by generated-app CI.
   azu:
     github: azutoolkit/azu
-    version: ~> 1.0.4
+    version: <%= azu_version %>
 
   cql:
     github: azutoolkit/cql
@@ -28,10 +28,6 @@ dependencies:
   session:
     github: azutoolkit/session
     version: ~> 1.1
-
-  # Optional: Uncomment if you need email functionality
-  # carbon:
-  #   github: luckyframework/carbon
 
 <% if has_joobq? -%>
   # The generated jobs, worker and initializer are compiled against this release (scripts/e2e_generated_app.sh)

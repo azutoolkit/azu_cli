@@ -2,6 +2,35 @@
 
 ## Unreleased - generated projects depend on azu 0.10 and session 1.1
 
+- Added: `azu generate auth --social github,google[,microsoft,discord]` adds social sign-in on Authly
+  (`~> 2.0`, the release line that verifies ID tokens and binds the flow to its browser): the start and
+  callback endpoints, an `Identity` model and migration, the sign-in buttons and the settings in `.env.example`.
+  An identity signs in as the user it is stored for, creates a user for a verified email nobody has, and is
+  never joined to an existing account by email. It can be added to a project that already has authentication.
+- Added: `azu new --frontend vite|inertia-react|inertia-vue|inertia-svelte` (web projects; `tailwind`, the
+  committed-CSS setup, stays the default). `vite` adds `vite.config.js`, an entry and `vite_tags` in the layout;
+  the Inertia kinds add the Inertia 3 client, a page component, the root template and a welcome endpoint that
+  answers with typed props. These projects require azu `~> 1.6` (`azu/vite`, `azu/inertia`), get a node stage in
+  the `Dockerfile` and an asset build in the CI workflow.
+- Added: `azu generate scaffold NAME [attr:type] --inertia` in an Inertia project: the reading endpoints answer
+  `Azu::Inertia::Response` with typed props (`src/pages/<plural>/*_props.cr`) and the pages are React, Vue or
+  Svelte components in `frontend/pages/<Plural>/` (the framework is read from `package.json`). The model, the
+  services, the request contracts and the writing endpoints are the web scaffold's; a refused write comes back to
+  its form with `errors`. Refused outside an Inertia project, with `--spark`, `--api-only` or `--skip`, and when
+  a file it would write exists.
+- Added: `azu dev` runs the project's Vite (`node_modules/.bin/vite`) beside the app when there is a
+  `vite.config.js`, removes a `public/hot` left by a killed run, and stops Vite with the app.
+- Changed: `azu generate mailer` writes an `Azu::Mailer` on azu's `azu/mail` (a method and an HTML and a text Jinja
+  template per email, and `src/initializers/mail.cr`) instead of a Carbon message factory with placeholder
+  renderers. It needs an azu release that has `azu/mail` and refuses, writing nothing, with an older one. The
+  per-mailer JoobQ job and `--skip job` are gone: `azu/mail/joobq` gives every message `deliver_later`. Email names
+  and the mailer's name are validated before any file is written. Existing Carbon mailers keep working as they are.
+- Removed: `config/mailer.yml` (it was read by nothing and held placeholder SMTP credentials) and the comment-only
+  `src/initializers/mailer.cr` from new projects. Mail is configured by `MAIL_URL` and `MAIL_FROM`.
+- Added: `azu generate feature NAME [--percentage N]` defines a feature flag (azu's `azu/features`) in
+  `src/initializers/features.cr`.
+- Added: new projects get an `AGENTS.md`: the commands, layout and rules of the project for coding agents, and where
+  the documentation of the installed azu, cql and joobq versions is on disk (`lib/<shard>/docs`).
 - Added: the Commands panel of `azu dev` lists every command that runs to an end without a terminal: `db:validate`,
   `db:migrations:verify --no-rollback`, `openapi:export`, and after `y` `db:rollback`, `db:seed`, `db:data:migrate`,
   `db:create`, `db:setup`, `db:schema:load`, `db:reset` and `db:drop`; in a JoobQ project also `jobs:status`,

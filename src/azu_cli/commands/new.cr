@@ -19,6 +19,8 @@ module AzuCLI
       property test_framework : String = "spec"
       property ci_setup : String = "GitHub Actions"
       property docker_support : Bool = false
+      # tailwind (the default, no node needed to run), vite, or inertia-react|vue|svelte
+      property frontend : String = AzuCLI::Generate::Frontend::DEFAULT
       property git_init : Bool = true
       property include_example : Bool = true
       property include_joobq : Bool = true
@@ -111,6 +113,7 @@ module AzuCLI
           parser.on("--test TEST", "Test framework (spec, minitest)") { |test| @test_framework = test }
           parser.on("--ci CI", "CI setup (\"GitHub Actions\" or \"None\")") { |ci| @ci_setup = ci }
           parser.on("--no-ci", "Skip the CI workflow") { @ci_setup = "None" }
+          parser.on("--frontend FRONTEND", "Frontend (#{AzuCLI::Generate::Frontend::KINDS.join(", ")})") { |frontend| @frontend = frontend }
           parser.on("--docker", "Include Docker support") { @docker_support = true }
           parser.on("--no-docker", "Skip Docker support") { @docker_support = false }
           parser.on("--git", "Initialize Git repository") { @git_init = true }
@@ -369,6 +372,7 @@ module AzuCLI
           {"Type", @project_type},
           {"Tests", @test_framework},
           {"CI", @ci_setup},
+          {"Frontend", @frontend},
           {"Docker", @docker_support ? "yes" : "no"},
           {"Git", @git_init ? "init + first commit" : "no"},
           {"Example", @include_example ? "yes" : "no"},
@@ -394,6 +398,12 @@ module AzuCLI
         unless AzuCLI::Generate::Project::CI_SETUPS.includes?(@ci_setup)
           return "Unknown CI setup '#{@ci_setup}'. Choose one of: #{AzuCLI::Generate::Project::CI_SETUPS.join(", ")}."
         end
+        unless AzuCLI::Generate::Frontend::KINDS.includes?(@frontend)
+          return "Unknown frontend '#{@frontend}'. Choose one of: #{AzuCLI::Generate::Frontend::KINDS.join(", ")}."
+        end
+        if @frontend != AzuCLI::Generate::Frontend::DEFAULT && @project_type != "web"
+          return "--frontend #{@frontend} is for web projects; a #{@project_type} project renders no pages."
+        end
         "--docker is for web and api projects; a cli project has no server to run in a container." if @docker_support && @project_type == "cli"
       end
 
@@ -414,7 +424,8 @@ module AzuCLI
             git_init: @git_init,
             include_example: @include_example,
             include_joobq: @include_joobq,
-            env: "development"
+            env: "development",
+            frontend: @frontend
           )
 
           # Generate the project in the target directory
@@ -422,6 +433,7 @@ module AzuCLI
           # readable; it is opened up afterwards like any project directory.
           Dir.mkdir_p(@project_name, 0o700)
           generator.render(@project_name, force: false, interactive: false, list: false, color: true)
+          generator.render_frontend(@project_name)
           File.chmod(@project_name, 0o755)
 
           # Remove JoobQ files if not included
@@ -553,7 +565,9 @@ module AzuCLI
         return ["cd #{@project_name}", "shards build", "./bin/#{@project_name.downcase.gsub(/[^a-z0-9_]/, "_")} --help"] if @project_type == "cli"
 
         url = "http://localhost:#{AzuCLI::Config::Ports::DEV_SERVER}"
-        steps = ["cd #{@project_name}", "azu db:setup", "azu serve"]
+        steps = ["cd #{@project_name}", "azu db:setup"]
+        # A Vite frontend has no committed build: `azu dev` runs Vite beside the app once the packages are installed.
+        steps += @frontend == AzuCLI::Generate::Frontend::DEFAULT ? ["azu serve"] : ["npm install", "azu dev"]
         steps << (@project_type == "api" ? "Test: curl #{url}/health" : "Visit: #{url}")
         steps << "Start background workers: azu jobs:worker" if @include_joobq
         steps
@@ -608,6 +622,7 @@ module AzuCLI
         puts "  --test TEST               Test framework (spec, minitest) [default: spec]"
         puts "  --ci CI                   CI setup (\"GitHub Actions\" or \"None\") [default: GitHub Actions]"
         puts "  --no-ci                   Skip the CI workflow"
+        puts "  --frontend FRONTEND       tailwind (default), vite, inertia-react, inertia-vue or inertia-svelte (web projects)"
         puts "  --docker                  Generate a Dockerfile and .dockerignore (web and api projects)"
         puts "  --no-docker               Skip Docker support"
         puts "  --git                     Initialize Git repository [default]"
@@ -625,6 +640,7 @@ module AzuCLI
         puts "  azu new my_blog --type web"
         puts
         puts "Non-interactive Examples:"
+        puts "  azu new my_shop --frontend inertia-react --yes"
         puts "  azu new my_api --type api --db postgresql --yes"
         puts "  azu new my_tool --type cli --no-docker --no-git --yes"
         puts "  azu new my_service --author \"John Doe\" --email john@example.com --license MIT --yes"

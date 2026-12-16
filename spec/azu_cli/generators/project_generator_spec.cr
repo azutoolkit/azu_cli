@@ -624,9 +624,31 @@ describe AzuCLI::Generate::Project do
 
     it "gives a cli project only the program, its specs and the project files: no server, database, jobs or assets" do
       rendered.call("cli", "./tmp_test_files_cli").should eq [
-        ".editorconfig", ".github/workflows/ci.yml", ".gitignore", ".tool-versions", "LICENSE", "README.md",
+        ".editorconfig", ".github/workflows/ci.yml", ".gitignore", ".tool-versions", "AGENTS.md", "LICENSE", "README.md",
         "shard.yml", "spec/mytool_spec.cr", "spec/spec_helper.cr", "src/mytool.cr",
       ]
+    end
+
+    it "writes AGENTS.md pointing a web project at the installed libraries' docs, and a cli project at none" do
+      rendered.call("web", "./tmp_test_agents_web")
+      web = File.read("./tmp_test_agents_web/AGENTS.md")
+      web.should contain("# MyTool: guide for coding agents")
+      %w(lib/azu/docs/SUMMARY.md lib/cql/docs/SUMMARY.md lib/joobq/docs/SUMMARY.md).each { |path| web.should contain(path) }
+      web.should contain("public/templates/my_tool/<plural>/<action>_page.jinja")
+      web.should contain("`MyTool::Posts::CreateEndpoint`")
+      web.should_not contain("<%")
+
+      rendered.call("api", "./tmp_test_agents_api")
+      api = File.read("./tmp_test_agents_api/AGENTS.md")
+      api.should contain("src/responses/")
+      api.should_not contain("CSRF")
+
+      rendered.call("cli", "./tmp_test_agents_cli")
+      cli = File.read("./tmp_test_agents_cli/AGENTS.md")
+      cli.should contain("bin/mytool")
+      cli.should_not contain("lib/azu")
+    ensure
+      %w(web api cli).each { |type| FileUtils.rm_rf("./tmp_test_agents_#{type}") }
     end
 
     it "gives a cli project a shard.yml without azu, cql, a database driver or the tasks target" do

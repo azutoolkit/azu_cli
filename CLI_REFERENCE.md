@@ -27,6 +27,7 @@ azu test [options]            # Run specs (alias: t)
 | `--api`                        | Shorthand for `--type api`                                  |
 | `--db DATABASE`                | `sqlite` (default, no server), `postgresql` or `mysql`      |
 | `--test TEST`                  | `spec` (default) or `minitest`                              |
+| `--frontend FRONTEND`          | `tailwind` (default), `vite`, `inertia-react`, `inertia-vue` or `inertia-svelte` (web) |
 | `--docker` / `--no-docker`     | Generate a `Dockerfile` and `.dockerignore` (web and api)   |
 | `--ci CI` / `--no-ci`          | `GitHub Actions` (default) or `None`                        |
 | `--git` / `--no-git`           | Initialize a git repository (default: yes)                  |
@@ -100,7 +101,7 @@ azu generate <type> <name> [attribute:type...] [options]     # alias: azu g
 | Generator        | Description                                    | Example                                   |
 | ---------------- | ---------------------------------------------- | ----------------------------------------- |
 | `model`          | Model with its migration                       | `azu generate model User name:string`     |
-| `scaffold`       | CRUD: model, endpoints, pages, migration       | `azu generate scaffold Post title:string` |
+| `scaffold`       | CRUD: model, endpoints, pages, migration; `--inertia` writes the pages as Inertia components | `azu generate scaffold Post title:string` |
 | `endpoint`       | Endpoints with request and page                | `azu generate endpoint Users index show`  |
 | `migration`      | Database migration                             | `azu generate migration create_posts`     |
 | `data:migration` | Data migration                                 | `azu generate data:migration BackfillSlugs` |
@@ -111,13 +112,14 @@ azu generate <type> <name> [attribute:type...] [options]     # alias: azu g
 | `component`      | Component                                      | `azu generate component Counter`          |
 | `middleware`     | HTTP middleware                                | `azu generate middleware Auth`            |
 | `validator`      | Custom validator                               | `azu generate validator Email`            |
-| `mailer`         | Mailer                                         | `azu generate mailer Welcome`             |
+| `mailer`         | `Azu::Mailer` with templates per email         | `azu generate mailer User welcome`        |
+| `feature`        | Feature flag (`--percentage N`)                | `azu generate feature new_checkout`       |
 | `channel`        | WebSocket channel (`Azu::Channel`)             | `azu generate channel Chat`               |
-| `auth`           | Session authentication (web projects)          | `azu generate auth`                       |
+| `auth`           | Session authentication (web projects); `--social github,google` adds social sign-in | `azu generate auth`       |
 | `job`, `joobq`   | JoobQ job; JoobQ setup                         | `azu generate job SendEmail`              |
 | `seed`, `template`, `api_resource` | Seed file; template; API resource | `azu generate seed Users`             |
 
-Options: `--force`, `--skip-tests` (model: no migration), `--skip COMPONENTS`, `--api-only`, `--web-only`,
+Options: `--force`, `--skip-tests` (model: no migration), `--skip COMPONENTS`, `--api-only`, `--web-only`, `--inertia` (scaffold, Inertia projects),
 `--strategy session`, `--type`, `--record`, `--dry-run` (show the files and diffs, write nothing), `--check` (type-check
 the project with the generated files first), `--yes` (write without asking), `--ui rich|plain`.
 

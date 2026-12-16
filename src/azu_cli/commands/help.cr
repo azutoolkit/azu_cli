@@ -81,7 +81,7 @@ module AzuCLI
         puts
         puts "Generator Types:"
         puts "  model, endpoint, service, request, response, page, migration, data:migration, seed"
-        puts "  scaffold, component, spark, spark:scaffold, middleware, validator, job, mailer, channel, auth, template, api_resource"
+        puts "  scaffold, component, spark, spark:scaffold, middleware, validator, job, mailer, feature, channel, auth, template, api_resource"
         puts
         puts "Examples:"
         puts "  azu new my-app"
@@ -147,6 +147,7 @@ module AzuCLI
         puts "  --test TEST            Test framework (spec, minitest) [default: spec]"
         puts "  --ci CI                CI setup (\"GitHub Actions\" or \"None\") [default: GitHub Actions]"
         puts "  --no-ci                Skip the CI workflow"
+        puts "  --frontend FRONTEND    tailwind (default), vite, inertia-react, inertia-vue or inertia-svelte (web)"
         puts "  --docker               Generate a Dockerfile and .dockerignore (web and api)"
         puts "  --no-git               Skip git initialization"
         puts "  --no-example           Skip the example code"
@@ -193,6 +194,7 @@ module AzuCLI
         puts "  --skip COMPONENTS          Skip components (comma-separated)"
         puts "  --api-only, --web-only     Generate only API or only web components"
         puts "  --strategy STRATEGY        Authentication strategy (session)"
+        puts "  --social PROVIDERS         Authentication: add social sign-in (github,google,microsoft,discord)"
         puts "  --type TYPE, --record RECORD   Generator-specific options"
         puts
         puts "Examples:"

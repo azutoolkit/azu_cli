@@ -1,0 +1,89 @@
+# <%= @module_name %>: guide for coding agents
+
+Read this before changing the project. It says how the code is laid out, which commands check a change, and
+where the documentation of the installed framework versions is.
+
+<% if cli_project? -%>
+## Commands
+
+```bash
+shards install                 # dependencies
+shards build                   # bin/<%= binary_name %>
+<%= test_command %>                   # tests
+crystal tool format --check    # formatting, as CI checks it
+```
+
+## Layout
+
+- `src/<%= @project %>.cr`: the program
+- `spec/`: its tests
+
+## Rules
+
+- Give public methods a return type.
+- A bug fix comes with a test that fails without it.
+- Run the tests and the format check before you say a change is done; report a failure as it is.
+<% else -%>
+## Commands
+
+```bash
+shards install                 # dependencies (run it first: the docs below live in lib/)
+azu db:setup                   # create the database and run the migrations
+azu dev                        # run the app, rebuilding on change
+<%= test_command %>                   # tests
+crystal tool format --check    # formatting, as CI checks it
+azu routes                     # every route with its request and response types
+azu generate --help            # the generators; prefer them to writing a layer by hand
+```
+
+## Documentation for the installed versions
+
+After `shards install` the documentation of each library, at the version this project uses, is on disk.
+Read it there instead of answering from memory: these libraries change between releases.
+
+| Library | Start at | For |
+|---|---|---|
+| Azu | `lib/azu/docs/SUMMARY.md` | endpoints, request contracts, responses, templates, channels, handlers |
+| CQL | `lib/cql/docs/SUMMARY.md` | models, queries, migrations, schema |
+<% if has_joobq? -%>
+| JoobQ | `lib/joobq/docs/SUMMARY.md` | background jobs, queues, the worker |
+<% end -%>
+
+`lib/` is installed code: read it, never edit it.
+
+## Layout
+
+| Path | Holds |
+|---|---|
+| `src/<%= @project %>.cr` | the app module: configuration, the handler stack, requires |
+| `src/endpoints/<plural>/<action>_endpoint.cr` | one `Azu::Endpoint(Request, Response)` per action |
+| `src/requests/<plural>/<action>_request.cr` | request contracts: `Azu::Request` structs with `validate` |
+<% if web_project? -%>
+| `src/pages/<plural>/<action>_page.cr` | page responses; they render `public/templates/<%= app_dir %>/<plural>/<action>_page.jinja` |
+<% else -%>
+| `src/responses/` | JSON responses |
+<% end -%>
+| `src/services/` | business logic, called from endpoints |
+| `src/models/` | CQL models |
+| `src/db/schema.cr`, `src/db/migrations/` | every table, and the migrations that create them |
+| `src/initializers/` | loaded at boot, in name order |
+| `spec/` | tests, mirroring `src/` |
+
+## Rules of this codebase
+
+- An endpoint has one response type. An action that redirects returns `Azu::Response::Empty`
+  (`redirect to: "/posts/#{record.id}", status: 303`); one that renders returns its page. Never a union.
+- Names follow `<%= @module_name %>::<Plural>::<Action><Layer>`: `<%= @module_name %>::Posts::CreateEndpoint`,
+  `<%= @module_name %>::Posts::CreateRequest`, `<%= @module_name %>::Posts::ShowPage`.
+- Input is validated in the request contract, not in the endpoint.
+- Query values are bound parameters. Never build SQL from input.
+<% if web_project? -%>
+- Templates escape output. Print HTML you built yourself with `| safe`, and only that.
+- A form that writes carries the CSRF field; a write answers `303`.
+<% end -%>
+- Secrets come from the environment: `Azu::Env.secret("NAME")`. Never write one into the code. Every variable
+  the app reads is listed in `.env.example`.
+- A new table goes in a migration and in `src/db/schema.cr`.
+- A bug fix comes with a test that fails without it.
+- Run the tests and the format check before you say a change is done; report a failure as it is.
+<% end -%>
