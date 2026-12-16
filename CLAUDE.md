@@ -146,7 +146,7 @@ make e2e
 - `src/db/schema.cr` declares every table (`Azu::CQL.schema`); the model generator registers a created table there once
 - Supports PostgreSQL, MySQL, SQLite (only SQLite runs without a server: the e2e gate uses it)
 - Models include `CQL::ActiveRecord::Model(Int64)` and bind to the schema with `db_context`
-- Generated projects depend on azu `~> 1.0.4`, cql `~> 1.0.1`, session `~> 1.1` and, with jobs, joobq `Generate::JoobQ::VERSION`; the drivers are `pg ~> 0.31.0`, `mysql ~> 0.18.0`, `sqlite3 ~> 0.24.0` (`templates/project/shard.yml.ecr` is the one place; the e2e gates compile against it)
+- Generated projects depend on azu `~> 1.5`, cql `~> 1.1`, session `~> 1.1` and, with jobs, joobq `Generate::JoobQ::VERSION` (`~> 0.5.1`: JoobQ 0.8 moved its Redis keys under `joobq:v1:`, and `jobs:*`, `integrations/jobs_operator.cr` and the dev dashboard's sampler read the old ones; move the pin only together with them); the drivers are `pg ~> 0.31.0`, `mysql ~> 0.18.0`, `sqlite3 ~> 0.24.0` (`templates/project/shard.yml.ecr` is the one place; the e2e gates compile against it)
 
 ### Code Generation Workflow
 
@@ -452,7 +452,7 @@ Generators extend `Teeplate::FileTree`:
 - `azu new --docker` writes a multi-stage `Dockerfile` and `.dockerignore`; `--ci` (default `GitHub Actions`) writes
   `.github/workflows/ci.yml`. Both use `Generate::Project::CRYSTAL_VERSION` (also `.tool-versions`) and the package
   lists in `Generate::Project#build_packages` / `#runtime_packages`; change a Crystal version in one place
-- Web and api apps `require "azu/dev"` (DevDashboard and PerformanceMonitor moved there; the generated shard.yml requires azu `~> 1.0.4`; historically azu v0.5.111 is the first with the loopback default in development and `Azu::App#start`, v0.5.112 adds start-once and the container warning, v0.5.116 adds `Static`'s `except:`, v0.5.117 makes Static refuse unknown file types instead of raising a 500, v0.5.118 decides the types from its own table, not the host mime database (`azu/dev` is there since 0.5.69, `Azu::Env` since 0.5.99, the SQLite pragmas since 0.5.93); `E2E_AZU_BRANCH=<ref>` pins the generated project's azu to a branch in the e2e scripts, opt-in)
+- Web and api apps `require "azu/dev"` (DevDashboard and PerformanceMonitor moved there; the generated shard.yml requires azu `~> 1.5`; historically azu v0.5.111 is the first with the loopback default in development and `Azu::App#start`, v0.5.112 adds start-once and the container warning, v0.5.116 adds `Static`'s `except:`, v0.5.117 makes Static refuse unknown file types instead of raising a 500, v0.5.118 decides the types from its own table, not the host mime database (`azu/dev` is there since 0.5.69, `Azu::Env` since 0.5.99, the SQLite pragmas since 0.5.93); `E2E_AZU_BRANCH=<ref>` pins the generated project's azu to a branch in the e2e scripts, opt-in)
 - Development handlers (DevDashboard, PerformanceMonitor) are mounted by `def self.dev_handlers` in the generated app
   file, guarded by `Azu::CONFIG.env.development?` at runtime, never by the environment at generation time. The monitor
   mounted is `Azu::CONFIG.performance_monitor` (non-nil with `PERFORMANCE_MONITORING=true`, which `.env.development`

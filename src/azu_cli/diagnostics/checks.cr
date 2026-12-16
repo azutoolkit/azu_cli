@@ -1,3 +1,4 @@
+require "json"
 require "yaml"
 require "uri"
 require "./check"
@@ -22,7 +23,7 @@ module AzuCLI
       end
 
       def run : Array(Check)
-        [crystal, shards, dependencies, database, environment, secrets, port, docker, gitignore]
+        [crystal, shards, dependencies, database, environment, secrets, port, docker, gitignore, agents]
       end
 
       def production? : Bool
@@ -255,6 +256,29 @@ module AzuCLI
         return Check.ok("gitignore", ".env is git-ignored") if ignored
 
         Check.fail("gitignore", ".env is not git-ignored", "add '.env' to .gitignore")
+      end
+
+      # What a coding agent finds in the project: AGENTS.md (optional) and, when `.mcp.json` names a server for
+      # azu, whether that server can be started.
+      def agents : Check
+        server = mcp_command
+        if server && !@system.capture("sh", ["-c", %(command -v "$1"), "sh", server], root).try(&.[0].zero?)
+          return Check.warn("agents", ".mcp.json starts '#{server}', which was not found", "install it ('azu mcp setup' says how) or remove the entry from .mcp.json")
+        end
+        if File.exists?(File.join(root, "AGENTS.md"))
+          return Check.ok("agents", server ? "AGENTS.md, and .mcp.json starts #{server}" : "AGENTS.md is present")
+        end
+
+        Check.ok("agents", "no AGENTS.md (optional: 'azu agents:init' writes one)")
+      end
+
+      private def mcp_command : String?
+        path = File.join(root, ".mcp.json")
+        return unless File.exists?(path)
+
+        JSON.parse(File.read(path)).dig?("mcpServers", "azu", "command").try(&.as_s?).presence
+      rescue JSON::ParseException
+        nil
       end
 
       private def git_ignored? : Bool

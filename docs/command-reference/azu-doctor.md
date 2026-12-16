@@ -50,6 +50,7 @@ The checks, in the order they run:
 | `port`         | `PORT` (default `4000`) is a valid port and free. In use, or below 1024 and not bindable, warns.                 |
 | `docker`       | Docker is installed. Only a warning when the project has a `Dockerfile`.                                          |
 | `gitignore`    | `.env`, if present, is git-ignored. A tracked `.env` fails.                                                       |
+| `agents`       | Says whether the project has an `AGENTS.md` (optional). Warns when `.mcp.json` starts an azu server that is not installed. |
 
 With `CRYSTAL_ENV=production`, the `env` and `secrets` problems become failures instead of warnings.
 
@@ -66,8 +67,9 @@ ok    secrets       no weak or hard-coded secrets found
 ok    port          port 4000 is free
 ok    docker        docker is installed
 ok    gitignore     .env is git-ignored
+ok    agents        AGENTS.md is present
 
-9 ok, 0 warnings, 0 failures
+10 ok, 0 warnings, 0 failures
 ```
 {% endcode %}
 

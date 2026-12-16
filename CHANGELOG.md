@@ -31,6 +31,10 @@
   `Middleware::MigrationErrorHandler`), the `topia` and `spec2` dependencies of the CLI (neither was used), and
   leftover files in the repository root. `cql`, `readline` and `cadmium_inflector` are pinned instead of following
   a branch, so building the CLI gives the same binary on any day.
+- Changed: new projects depend on azu `~> 1.5` and cql `~> 1.1` (they were held at `~> 1.0.4` and `~> 1.0.1`, so
+  a new project never got a 1.1 to 1.5 release). The gates compile and run every generator against them.
+- Added: `azu doctor` has an `agents` check: it says whether the project has an `AGENTS.md` and warns when
+  `.mcp.json` starts an azu server that is not installed.
 - Fixed: a name, type or option the generator refuses during a preview (`--dry-run`, `--json`, `--yes`) ends with
   exit code 2 and one line, as it does without a preview; `azu generate` no longer prints its result twice.
 

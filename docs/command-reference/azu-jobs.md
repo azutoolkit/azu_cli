@@ -4,7 +4,7 @@ description: Run JoobQ workers and inspect or manage queues using the applicatio
 
 # Background jobs commands
 
-Generated applications target Azu `~> 1.0.4`, CQL `~> 1.0.1` and JoobQ `~> 0.5.1`.
+Generated applications target Azu `~> 1.5`, CQL `~> 1.1` and JoobQ `~> 0.5.1`. The `jobs:*` commands read the Redis keys of JoobQ 0.4 and 0.5; JoobQ 0.8 moved them under `joobq:v1:`, which these commands do not read yet.
 The jobs commands compile a temporary adapter against **your application's JoobQ**.
 This preserves its queue types, DLQ replay rules and Redis configuration. It takes
 longer than a direct Redis lookup; use `azu dev` for continuous queue metrics.

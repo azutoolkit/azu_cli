@@ -223,10 +223,10 @@ targets:
 dependencies:
   azu:
     github: azutoolkit/azu
-    version: ~> 1.0.4
+    version: ~> 1.5
   cql:
     github: azutoolkit/cql
-    version: ~> 1.0.1
+    version: ~> 1.1
   session:
     github: azutoolkit/session
     version: ~> 1.1

@@ -561,11 +561,14 @@ check_doctor() {
   PORT="$1" "$AZU_BIN" doctor --json >"$WORK/doctor.json" || code=$?
   [ "$code" = 0 ] || [ "$DB" != sqlite ] || fail "azu doctor --json failed"
   [ "$(head -c 1 "$WORK/doctor.json")" = "{" ] || fail "azu doctor --json prints something besides JSON"
-  for id in crystal shards dependencies database env secrets port docker gitignore; do
+  for id in crystal shards dependencies database env secrets port docker gitignore agents; do
     grep -q "\"id\": \"$id\"" "$WORK/doctor.json" || fail "azu doctor --json lacks the $id check"
   done
   expect_doctor crystal ok
   expect_doctor dependencies ok
+  # azu new wrote AGENTS.md
+  expect_doctor agents ok
+  grep -q 'AGENTS.md is present' "$WORK/doctor.json" || fail "azu doctor does not see the AGENTS.md azu new wrote"
   expect_doctor port "$2"
   if [ "$DB" = sqlite ]; then
     expect_doctor database ok

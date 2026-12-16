@@ -73,6 +73,7 @@ module AzuCLI
           port           PORT (default 4000) is free
           docker         docker is installed (a warning only when the project has a Dockerfile)
           gitignore      .env is git-ignored and not tracked
+          agents         AGENTS.md (optional), and the server .mcp.json starts is installed
 
         In production (CRYSTAL_ENV=production) the env and secrets problems are failures, not warnings.
 
