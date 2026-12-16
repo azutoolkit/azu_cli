@@ -495,6 +495,11 @@ authentication, CSRF and cookie checks). `E2E_DB=postgresql` only boots (no data
 `/health` and `/`, the production guards (no `CSRF_SECRET` / `SESSION_SECRET` means exit with an error), the non-root
 user, the HEALTHCHECK and the `/data` volume. It needs a docker daemon, so CI does not run it.
 
+`scripts/e2e_browser_app.sh` drives a generated web app in real Chromium (scaffold CRUD, authentication, CSRF, a
+channel with two clients, a 390px viewport, no JavaScript, migrations, a restart). It needs Node, Redis and Python
+Playwright (`CHROMIUM_PATH` names a Chromium of your own). CI runs it as the `browser-app` job, which is not among
+the release's `needs` yet: add it there once it has been green on CI.
+
 Running them locally with Docker (no Crystal on the host):
 
 ```bash

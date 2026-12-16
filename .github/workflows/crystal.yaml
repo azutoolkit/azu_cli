@@ -216,6 +216,54 @@ jobs:
             /tmp/azu-spark-e2e-*/evidence/report.json
           retention-days: 3
 
+  # The generated web app in a real browser: scaffold CRUD, authentication, CSRF, a channel with two clients,
+  # a phone-sized viewport, no JavaScript, migrations and a restart. Not among the release's needs until it has
+  # been green on CI for a while: it reports, it does not gate.
+  browser-app:
+    name: generated web app (Chromium, SQLite)
+    needs: cli
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    container:
+      image: crystallang/crystal:1.22.1
+    env:
+      PLAYWRIGHT_BROWSERS_PATH: /tmp/ms-playwright
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/cache@v4
+        with:
+          path: /tmp/ms-playwright
+          key: playwright-1.62.0-chromium-crystal-1.22.1
+      - name: Install browser validation dependencies
+        run: |
+          apt-get update
+          apt-get install -y python3 python3-venv redis-server libreadline-dev libevent-dev libssl-dev libxml2-dev libyaml-dev libgmp-dev libsqlite3-dev
+          python3 -m venv /tmp/browser-app-tools
+          /tmp/browser-app-tools/bin/pip install playwright==1.62.0
+          /tmp/browser-app-tools/bin/python -m playwright install --with-deps chromium
+      - uses: actions/download-artifact@v4
+        with:
+          name: azu-cli-1.22.1
+          path: bin
+      - run: chmod +x bin/azu
+      - name: Generate, build and click through the app
+        run: |
+          export PATH="/tmp/browser-app-tools/bin:$PATH"
+          scripts/e2e_browser_app.sh
+      - name: Upload browser evidence
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-app-evidence
+          path: |
+            /tmp/azu-browser-e2e-*/evidence/*.png
+            /tmp/azu-browser-e2e-*/evidence/*.log
+            /tmp/azu-browser-e2e-*/evidence/report.json
+          retention-days: 3
+
   # The four JoobQ versions only differ in which one the adapter is compiled against, so one job runs them in turn
   # against the one Redis service.
   joobq-adapter:
