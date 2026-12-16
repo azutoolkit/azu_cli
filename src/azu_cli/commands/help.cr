@@ -142,8 +142,6 @@ module AzuCLI
         end
 
         case command_name
-        when "new"
-          show_new_help
         when "generate", "g"
           show_generate_help
         when "db"
@@ -156,32 +154,6 @@ module AzuCLI
           return false
         end
         true
-      end
-
-      private def show_new_help
-        stdout.puts "Usage: azu new <project-name> [options]"
-        stdout.puts
-        stdout.puts "Create a new Azu project with the specified name."
-        stdout.puts
-        stdout.puts "Options:"
-        stdout.puts "  --type TYPE            Project type (web, api, cli) [default: web]"
-        stdout.puts "  --api                  Shorthand for --type api"
-        stdout.puts "  --db DATABASE          Database adapter (postgresql, mysql, sqlite) [default: postgresql]"
-        stdout.puts "  --test TEST            Test framework (spec, minitest) [default: spec]"
-        stdout.puts "  --ci CI                CI setup (\"GitHub Actions\" or \"None\") [default: GitHub Actions]"
-        stdout.puts "  --no-ci                Skip the CI workflow"
-        stdout.puts "  --docker               Generate a Dockerfile and .dockerignore (web and api)"
-        stdout.puts "  --no-agents            Skip AGENTS.md and CLAUDE.md (the guide for AI coding agents)"
-        stdout.puts "  --no-git               Skip git initialization"
-        stdout.puts "  --no-example           Skip the example code"
-        stdout.puts "  --no-joobq             Skip JoobQ integration"
-        stdout.puts "  --name, --module, --author, --email, --license"
-        stdout.puts "  --yes                  Non-interactive mode"
-        stdout.puts
-        stdout.puts "Examples:"
-        stdout.puts "  azu new my-web-app"
-        stdout.puts "  azu new my-api --type api --db sqlite --docker"
-        stdout.puts "  azu new my-cli --type cli --yes"
       end
 
       private def show_generate_help

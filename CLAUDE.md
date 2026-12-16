@@ -363,8 +363,8 @@ Generators extend `Teeplate::FileTree`:
 
 - A command declares its options once: `declares_options?` true and `options(parser)` (`Commands::Base`). The base adds
   `--help` (generated from the declaration plus `help_notes` and `examples`; never runs the command), `--ui` and `--json`.
-  An unknown option or a refused value is exit code 2 (`preflight`). `new` and `generate` still
-  parse by hand: `spec/azu_cli/commands/contract_spec.cr` holds that list, and it may only shrink
+  An unknown option or a refused value is exit code 2 (`preflight`). Only `generate` still
+  parses by hand: `spec/azu_cli/commands/contract_spec.cr` holds that list, and it may only shrink
 - stdout is the command's data, written to `stdout` (the property), never with a bare `puts`; log lines go to stderr on a
   pipe and with `--json`. `--json` prints exactly one document: the command's own when `native_json?`, else the CLI's
   envelope `{ok, command, exit_code, message, output, error}` (`CLI#json_document`). A command that streams or needs a

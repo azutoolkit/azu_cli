@@ -35,24 +35,40 @@ module AzuCLI
         super("new", "Create a new Azu project")
       end
 
-      # Override parse_args to also trigger custom parsing
-      def parse_args(args : Array(String))
-        super(args)
-        parse_arguments
+      def declares_options? : Bool
+        true
+      end
+
+      protected def usage_arguments : String
+        "<project-name> [options]"
+      end
+
+      protected def help_notes : String
+        "On a terminal a wizard asks for what the options leave open; --yes (and --json) take the defaults instead.\n" \
+        "Nothing is written when the name is refused or the directory exists."
+      end
+
+      def examples : Array(String)
+        ["azu new blog", "azu new shop_api --type api --db postgresql --yes", "azu new tool --type cli --no-git --yes --json"]
       end
 
       def execute : Result
-        parse_arguments
+        if early = preflight
+          return early
+        end
+        @ui_mode ||= value_option("ui").presence
         if (mode = @ui_mode) && !UI::Reporter::MODES.includes?(mode)
           return usage_error("--ui must be one of: #{UI::Reporter::MODES.join(", ")}")
         end
+        # One JSON document cannot wait for answers.
+        @non_interactive = true if json?
 
         # Set project name from argument if not set by flag
         if @project_name.empty?
-          if name = get_arg(0)
+          if name = positional.first?
             @project_name = name
           else
-            return error("Project name is required. Usage: azu new <project-name> [options]")
+            return usage_error("Project name is required. Usage: azu new <project-name> [options]")
           end
         end
 
@@ -65,7 +81,7 @@ module AzuCLI
           error_msg += "  • Not be a Crystal reserved word (e.g., class, module, def)\n"
           error_msg += "  • Be convertible to a valid Crystal module name\n"
           error_msg += "\n  Example: my_app, blog, web_service"
-          return error(error_msg)
+          return usage_error(error_msg)
         end
 
         # Check if directory already exists
@@ -74,7 +90,7 @@ module AzuCLI
         end
 
         # Show welcome message (the wizard has its own title bar; JSON output carries events only)
-        Logger.announce("Creating new Azu project: #{@project_name}") if plain_output? && !wizard?
+        Logger.announce("Creating new Azu project: #{@project_name}") if plain_output? && !wizard? && !json?
 
         # Gather configuration (interactive or from flags)
         unless gather_configuration
@@ -99,37 +115,28 @@ module AzuCLI
         success("Project '#{@project_name}' created successfully")
       end
 
-      private def parse_arguments
-        OptionParser.parse(get_args) do |parser|
-          parser.banner = "Usage: azu new <project-name> [options]"
-
-          parser.on("--name NAME", "Project name") { |name| @project_name = name }
-          parser.on("--module MODULE", "Module name (PascalCase)") { |mod| @module_name = mod }
-          parser.on("--author AUTHOR", "Author name") { |author| @author = author }
-          parser.on("--email EMAIL", "Author email") { |email| @email = email }
-          parser.on("--license LICENSE", "License (MIT, Apache-2.0, GPL-3.0, etc.)") { |license| @license = license }
-          parser.on("--type TYPE", "Project type (web, api, cli)") { |type| @project_type = type }
-          parser.on("--api", "Create API project (shorthand for --type api)") { @project_type = "api" }
-          parser.on("--db DATABASE", "Database adapter (postgresql, mysql, sqlite)") { |db| @database = db }
-          parser.on("--test TEST", "Test framework (spec, minitest)") { |test| @test_framework = test }
-          parser.on("--ci CI", "CI setup (\"GitHub Actions\" or \"None\")") { |ci| @ci_setup = ci }
-          parser.on("--no-ci", "Skip the CI workflow") { @ci_setup = "None" }
-          parser.on("--docker", "Include Docker support") { @docker_support = true }
-          parser.on("--no-docker", "Skip Docker support") { @docker_support = false }
-          parser.on("--git", "Initialize Git repository") { @git_init = true }
-          parser.on("--no-git", "Skip Git initialization") { @git_init = false }
-          parser.on("--example", "Include example code") { @include_example = true }
-          parser.on("--no-example", "Skip example code") { @include_example = false }
-          parser.on("--joobq", "Include JoobQ for background jobs") { @include_joobq = true }
-          parser.on("--no-joobq", "Skip JoobQ integration") { @include_joobq = false }
-          parser.on("--no-agents", "Skip AGENTS.md and CLAUDE.md (the guide for AI coding agents)") { @agent_files = false }
-          parser.on("--yes", "Non-interactive mode (use defaults)") { @non_interactive = true }
-          parser.on("--ui MODE", "Output: rich, plain or json (default: rich on a terminal)") { |mode| @ui_mode = mode }
-          parser.on("--help", "Show help") {
-            puts parser
-            exit(0)
-          }
-        end
+      protected def options(parser : OptionParser) : Nil
+        parser.on("--name NAME", "Project name") { |name| @project_name = name }
+        parser.on("--module MODULE", "Module name (PascalCase)") { |mod| @module_name = mod }
+        parser.on("--author AUTHOR", "Author name") { |author| @author = author }
+        parser.on("--email EMAIL", "Author email") { |email| @email = email }
+        parser.on("--license LICENSE", "License (MIT, Apache-2.0, GPL-3.0, etc.)") { |license| @license = license }
+        parser.on("--type TYPE", "Project type (web, api, cli) [default: web]") { |type| @project_type = type }
+        parser.on("--api", "Create API project (shorthand for --type api)") { @project_type = "api" }
+        parser.on("--db DATABASE", "Database adapter (postgresql, mysql, sqlite) [default: sqlite]") { |db| @database = db }
+        parser.on("--test TEST", "Test framework (spec, minitest) [default: spec]") { |test| @test_framework = test }
+        parser.on("--ci CI", "CI setup (\"GitHub Actions\" or \"None\") [default: GitHub Actions]") { |ci| @ci_setup = ci }
+        parser.on("--no-ci", "Skip the CI workflow") { @ci_setup = "None" }
+        parser.on("--docker", "Generate a Dockerfile and .dockerignore (web and api projects)") { @docker_support = true }
+        parser.on("--no-docker", "Skip Docker support") { @docker_support = false }
+        parser.on("--git", "Initialize Git repository [default]") { @git_init = true }
+        parser.on("--no-git", "Skip Git initialization") { @git_init = false }
+        parser.on("--example", "Include example code [default]") { @include_example = true }
+        parser.on("--no-example", "Skip example code") { @include_example = false }
+        parser.on("--joobq", "Include JoobQ for background jobs [default]") { @include_joobq = true }
+        parser.on("--no-joobq", "Skip JoobQ integration") { @include_joobq = false }
+        parser.on("--no-agents", "Skip AGENTS.md and CLAUDE.md (the guide for AI coding agents)") { @agent_files = false }
+        parser.on("--yes", "Non-interactive mode (use defaults)") { @non_interactive = true }
       end
 
       # False when the wizard was cancelled.
@@ -594,46 +601,6 @@ module AzuCLI
         end
         lines << [UI::Seg["Docs https://azutoolkit.org · Support https://github.com/azutoolkit/azu", UI::Token::Muted]]
         ui.panel("#{@project_name} is ready", lines, badge: "✔", tone: UI::Token::Green)
-      end
-
-      def show_help
-        puts "Usage: azu new <project-name> [options]"
-        puts
-        puts "Create a new Azu project with the specified name."
-        puts
-        puts "Options:"
-        puts "  --name NAME               Project name"
-        puts "  --module MODULE           Module name (PascalCase)"
-        puts "  --author AUTHOR           Author name"
-        puts "  --email EMAIL             Author email"
-        puts "  --license LICENSE         License (MIT, Apache-2.0, GPL-3.0, etc.)"
-        puts "  --type TYPE               Project type (web, api, cli) [default: web]"
-        puts "  --api                     Create API project (shorthand for --type api)"
-        puts "  --db DATABASE             Database adapter (postgresql, mysql, sqlite) [default: sqlite]"
-        puts "  --test TEST               Test framework (spec, minitest) [default: spec]"
-        puts "  --ci CI                   CI setup (\"GitHub Actions\" or \"None\") [default: GitHub Actions]"
-        puts "  --no-ci                   Skip the CI workflow"
-        puts "  --docker                  Generate a Dockerfile and .dockerignore (web and api projects)"
-        puts "  --no-docker               Skip Docker support"
-        puts "  --no-agents               Skip AGENTS.md and CLAUDE.md (the guide for AI coding agents)"
-        puts "  --git                     Initialize Git repository [default]"
-        puts "  --no-git                  Skip Git initialization"
-        puts "  --example                 Include example code [default]"
-        puts "  --no-example              Skip example code"
-        puts "  --joobq                   Include JoobQ for background jobs [default]"
-        puts "  --no-joobq                Skip JoobQ integration"
-        puts "  --yes                     Non-interactive mode (use defaults)"
-        puts "  --ui MODE                 Output: rich (live cards, the default on a terminal), plain or json"
-        puts "  --help                    Show this help message"
-        puts
-        puts "Interactive Examples:"
-        puts "  azu new my_app            # The wizard (prompts when the terminal cannot run it)"
-        puts "  azu new my_blog --type web"
-        puts
-        puts "Non-interactive Examples:"
-        puts "  azu new my_api --type api --db postgresql --yes"
-        puts "  azu new my_tool --type cli --no-docker --no-git --yes"
-        puts "  azu new my_service --author \"John Doe\" --email john@example.com --license MIT --yes"
       end
     end
   end
