@@ -27,8 +27,7 @@ describe AzuCLI::Plugins::GeneratorPlugin do
       plugin = AzuCLI::Plugins::GeneratorPlugin.new
       command = GeneratorPluginTestCommand.new("db")
 
-      # Should not raise for non-generate commands
-      plugin.before_command(command, ["migrate"])
+      plugin.before_command(command, ["migrate"]).should be_nil
     end
 
     it "raises on invalid generator type" do

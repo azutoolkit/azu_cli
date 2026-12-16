@@ -72,8 +72,8 @@ describe AzuCLI::Plugins::Base do
       plugin = TestPlugin.new("test_plugin")
       command = PluginTestCommand.new
 
-      # Should not raise - default implementation is empty
-      plugin.before_command(command, ["arg1", "arg2"])
+      # The default implementation does nothing
+      plugin.before_command(command, ["arg1", "arg2"]).should be_nil
     end
   end
 

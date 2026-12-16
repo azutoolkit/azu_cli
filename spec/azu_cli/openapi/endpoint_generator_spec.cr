@@ -186,29 +186,4 @@ describe AzuCLI::OpenAPI::EndpointGenerator do
       FileUtils.rm_rf(temp_dir)
     end
   end
-
-  describe "#extract_action_from_operation" do
-    it "extracts correct action names" do
-      # Create minimal spec file for parser
-      spec_content = <<-YAML
-      openapi: 3.1.0
-      info:
-        title: Test API
-        version: 1.0.0
-      paths: {}
-      YAML
-      File.write("spec/fixtures/test_spec.yaml", spec_content)
-
-      parser = AzuCLI::OpenAPI::Parser.new("spec/fixtures/test_spec.yaml")
-      operations = [] of AzuCLI::OpenAPI::Parser::OperationInfo
-
-      generator = AzuCLI::OpenAPI::EndpointGenerator.new("users", operations, parser)
-
-      # Test different operation patterns by creating actual operations and checking generated files
-      # This tests the behavior indirectly through the generate method
-
-      # Cleanup
-      File.delete("spec/fixtures/test_spec.yaml")
-    end
-  end
 end

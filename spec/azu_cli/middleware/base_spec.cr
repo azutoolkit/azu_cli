@@ -21,8 +21,8 @@ describe AzuCLI::Middleware::Base do
       middleware = TestMiddleware.new
       command = MiddlewareTestCommand.new
 
-      # Should not raise - default implementation is empty
-      middleware.before(command, ["arg1", "arg2"])
+      # The default implementation does nothing
+      middleware.before(command, ["arg1", "arg2"]).should be_nil
     end
   end
 end
