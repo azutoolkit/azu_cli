@@ -325,15 +325,6 @@ module AzuCLI
         Result.error(message, AzuCLI::Config::EXIT_INVALID_USAGE)
       end
 
-      # The first option the command does not know, as it was given (`--bogus`), or nil. `--help` is always known.
-      def unknown_option(known : Array(String)) : String?
-        @options.each_key do |key|
-          next if key == "help" || key == "h" || known.includes?(key)
-          return key.size == 1 ? "-#{key}" : "--#{key}"
-        end
-        nil
-      end
-
       # The value of `--long value`, `--long=value` or `-s value` as given: "" when the option has no value
       # (it ends the arguments or another option follows), nil when it is absent.
       def value_option(long : String, short : String? = nil) : String?
@@ -397,54 +388,10 @@ module AzuCLI
         Result.error(message).tap(&.reported = true)
       end
 
-      # Handle fatal error (always exits)
-      def fatal_error(message : String, category : String = Config::ErrorCategory::UNKNOWN) : NoReturn
-        handle_error(
-          message,
-          category: category,
-          severity: Config::ErrorSeverity::FATAL,
-          exit_code: Config::EXIT_FAILURE,
-          should_exit: true
-        )
-        exit(Config::EXIT_FAILURE) # Explicit exit for NoReturn
-      end
-
       # Handle warning (logs but doesn't fail)
       def warning(message : String, category : String = Config::ErrorCategory::UNKNOWN)
         formatted_message = category == Config::ErrorCategory::UNKNOWN ? message : "[#{category}] #{message}"
         Logger.warn(formatted_message)
-      end
-
-      # Handle validation error with proper context
-      def validation_error(message : String) : Result
-        handle_error(
-          message,
-          category: Config::ErrorCategory::INVALID_INPUT,
-          severity: Config::ErrorSeverity::ERROR
-        )
-      end
-
-      # Handle file system error
-      def filesystem_error(message : String, category : String = Config::ErrorCategory::IO_ERROR) : Result
-        handle_error(
-          message,
-          category: category,
-          severity: Config::ErrorSeverity::ERROR
-        )
-      end
-
-      # Wrap exception handling with consistent error reporting
-      def with_error_handling(category : String = Config::ErrorCategory::RUNTIME_ERROR, &block)
-        begin
-          yield
-        rescue ex : Exception
-          error_message = AzuCLI::Config.instance.debug_mode ? "#{ex.message}\n#{ex.backtrace?.try(&.join("\n"))}" : ex.message.to_s
-          handle_error(
-            error_message,
-            category: category,
-            severity: Config::ErrorSeverity::ERROR
-          )
-        end
       end
 
       # Validate required arguments

@@ -27,6 +27,10 @@
 - Fixed: a field type the generators do not know (`size:bogus`) was written as a text column and a `String`
   property by `generate model`, `migration` and the other resource generators; it is now a usage error that
   lists the supported types, as `generate scaffold` already did.
+- Removed: code nothing called (34 `Utils` helpers, five `Commands::Base` error helpers,
+  `Middleware::MigrationErrorHandler`), the `topia` and `spec2` dependencies of the CLI (neither was used), and
+  leftover files in the repository root. `cql`, `readline` and `cadmium_inflector` are pinned instead of following
+  a branch, so building the CLI gives the same binary on any day.
 - Fixed: a name, type or option the generator refuses during a preview (`--dry-run`, `--json`, `--yes`) ends with
   exit code 2 and one line, as it does without a preview; `azu generate` no longer prints its result twice.
 

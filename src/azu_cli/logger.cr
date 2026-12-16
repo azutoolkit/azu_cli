@@ -168,10 +168,6 @@ module AzuCLI
       end
     end
 
-    def command_start(command : String)
-      styled?(STDOUT) ? emit(STDOUT, lines(STDOUT).message(UI::Lines::Kind::Command, command)) : STDOUT.puts("    → #{command}")
-    end
-
     def file_created(path : String)
       styled?(STDOUT) ? emit(STDOUT, lines(STDOUT).message(UI::Lines::Kind::Created, path)) : STDOUT.puts("      Created: #{path}")
     end

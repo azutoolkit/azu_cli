@@ -36,17 +36,9 @@ shards:
     git: https://github.com/stefanwille/crystal-redis.git
     version: 2.9.1
 
-  spec2:
-    git: https://github.com/waterlink/spec2.cr.git
-    version: 0.11.0+git.commit.f3d8aca8165d8a6ec7681b4355b5ee8b1d597a68
-
   teeplate:
     git: https://github.com/amberframework/teeplate.git
     version: 0.11.2
-
-  topia:
-    git: https://github.com/azutoolkit/topia.git
-    version: 0.1.0+git.commit.40f621ded59f00a5d8e3bed0345170df32730ccc
 
   ulid:
     git: https://github.com/superpaintman/ulid.git
