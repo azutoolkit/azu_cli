@@ -13,8 +13,45 @@ module AzuCLI::Commands
       true
     end
 
+    ACTIONS = %w[setup serve check approve approve-remote bridge]
+
+    def declares_options? : Bool
+      true
+    end
+
+    # The server speaks its own protocol on stdout.
+    def supports_json? : Bool
+      false
+    end
+
+    protected def usage_arguments : String
+      "[setup [CONFIG] | serve | check | approve PLAN | approve-remote | bridge] [azu-mcp options]"
+    end
+
+    protected def help_notes : String
+      "Install the native azu-mcp binary separately (AZU_MCP_BINARY names another path). Everything after the\n" \
+      "action goes to it unchanged, for example `azu mcp serve --config CONFIG`. `setup` prints the editor\n" \
+      "configuration; it does not overwrite editor settings."
+    end
+
+    def examples : Array(String)
+      ["azu mcp setup", "azu mcp serve --config ~/.config/azu-mcp/config.yml", "azu mcp check --config CONFIG"]
+    end
+
+    # Only what comes before the action is the CLI's: the rest belongs to azu-mcp.
+    def parse_args(args : Array(String))
+      first = args.index { |arg| !arg.starts_with?("-") } || args.size
+      super(args[0...first])
+      @forwarded = args[first..]
+    end
+
+    @forwarded = [] of String
+
     def execute : Result
-      arguments = all_args.dup
+      if early = preflight
+        return early
+      end
+      arguments = @forwarded.dup
       action = arguments.shift? || "serve"
       case action
       when "bridge"
@@ -29,11 +66,11 @@ module AzuCLI::Commands
         binary = ENV["AZU_MCP_BINARY"]? || "azu-mcp"
         status = Process.run(binary, [action] + arguments, input: STDIN, output: stdout, error: STDERR)
         status.success? ? success : Result.error("azu-mcp exited with #{status.exit_code}", status.exit_code)
-      when "--help", "help"
-        stdout.puts "azu mcp setup [CONFIG] | serve --config CONFIG | check --config CONFIG | approve PLAN --config CONFIG\nInstall the native azu-mcp binary separately. Setup prints configuration; it does not overwrite editor settings."
+      when "help"
+        stdout.puts help_text
         success
       else
-        usage_error("Unknown MCP command; use azu mcp --help")
+        usage_error("Unknown MCP action '#{action}'; use one of: #{ACTIONS.join(", ")}")
       end
     rescue ex
       Result.error(ex.message || "MCP failed")

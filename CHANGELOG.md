@@ -2,6 +2,12 @@
 
 ## Unreleased - one command contract: declared options, exit code 2, a clean stdout
 
+- Changed: `jobs:*`, `mcp` and `help` follow the command contract. They share the generated `--help`, an unknown
+  option is exit code 2 with the usage hint, and `--json` on a `jobs:*` usage error prints the CLI's one document.
+  `azu help <name>` for a name that is not a command is exit code 2 instead of "No detailed help" with exit 0,
+  and help is written to stdout as data (no log lines mixed in). `azu mcp <action> ...` still hands everything
+  after the action to `azu-mcp` unchanged; `azu mcp --help` lists the actions. Only `new` and `generate` still
+  read their arguments by hand.
 - Changed: `azu generate middleware` writes handlers that compile and fail closed. `authentication` compares a
   bearer token from `<NAME>_TOKEN` (`Azu::Env.secret`) in constant time instead of accepting any token longer than
   10 characters and calling `context.set` and `User.first?`, which did not compile; `authorization` denies until

@@ -11,7 +11,7 @@ private def run_captured(args : Array(String)) : {Int32, String, String}
 end
 
 # Commands that still read their arguments by hand; the list may only shrink.
-private LEGACY = %w[new help generate g mcp jobs:worker jobs:status jobs:clear jobs:retry jobs:ui jobs:pause jobs:resume jobs:dlq]
+private LEGACY = %w[new generate g]
 
 describe "the command contract" do
   it "is declared by every command but the known few" do
