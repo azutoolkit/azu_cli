@@ -143,6 +143,8 @@ module AzuCLI
           generate_scaffold
         when "mailer"
           generate_mailer
+        when "feature"
+          generate_feature
         when "channel"
           generate_channel
         when "auth", "authentication"
@@ -170,6 +172,7 @@ module AzuCLI
           parser.on("--queue NAME", "JoobQ queue name") { |v| @options["queue"] = v }
           parser.on("--workers N", "JoobQ workers per queue") { |v| @options["workers"] = v }
           parser.on("--no-example", "Skip the JoobQ example job and queue") { @options["no-example"] = "true" }
+          parser.on("--percentage N", "Feature flag: on for N% of the scopes asked about") { |v| @options["percentage"] = v }
 
           parser.on("--spark", "Generate a database-backed live CRUD scaffold") { @spark = true }
           parser.on("--page", "Include a runnable demo page for a Spark component") { @demo_page = true }
@@ -607,16 +610,50 @@ module AzuCLI
       private def generate_mailer : Result
         Logger.info("Generating mailer")
 
-        methods = @actions.empty? ? ["welcome"] : @actions
+        if Dir.exists?("lib/azu") && !File.exists?("lib/azu/src/azu/mail/mail.cr")
+          return error("This project's azu has no `azu/mail`: update azu (`shards update azu`) and generate the mailer again")
+        end
 
-        generator = Generators::Mailer.new(
-          name: @generator_name,
-          methods: methods,
-          async: !@skip_components.includes?("job")
-        )
+        generator = Generators::Mailer.new(@generator_name, @actions, async: File.exists?("src/initializers/joobq.cr"))
+        written = generator.render(Generators::Mailer::OUTPUT_DIR, force: @force)
+        written.each { |path| Logger.info("  #{path}") }
+        list_mail_settings
+        success("Generated mailer #{generator.camel_case_name} successfully")
+      rescue ex : ArgumentError
+        error(ex.message.to_s)
+      end
 
-        render_generator(generator, Generators::Mailer::OUTPUT_DIR)
-        success("Generated mailer #{@generator_name} successfully")
+      private def generate_feature : Result
+        Logger.info("Generating feature flag")
+
+        if Dir.exists?("lib/azu") && !File.exists?("lib/azu/src/azu/features/features.cr")
+          return error("This project's azu has no `azu/features`: update azu (`shards update azu`) and generate the flag again")
+        end
+
+        percentage = @options["percentage"]?.try { |value| value.to_i? || return error("--percentage takes a number from 0 to 100, not #{value}") }
+        generator = Generators::Feature.new(@generator_name, percentage)
+        path = generator.render(".")
+        Logger.info("  #{path}: #{generator.definition}")
+        Logger.info("  Turn it on with Azu::Features.enable(:#{generator.name}), or #{generator.variable}=true in the environment")
+        success("Generated feature flag #{generator.name} successfully")
+      rescue ex : ArgumentError
+        error(ex.message.to_s)
+      end
+
+      MAIL_SETTINGS = <<-ENV
+
+        # Mail (azu/mail). Unset: mail is logged in development; a production boot is refused.
+        # MAIL_URL=smtp://user:password@smtp.example.com:587
+        # MAIL_FROM="App <noreply@example.com>"
+
+        ENV
+
+      # `.env.example` is the list of settings the app reads: the mail ones join it once.
+      private def list_mail_settings : Nil
+        path = ".env.example"
+        return unless File.exists?(path)
+        return if File.read(path).includes?("MAIL_URL")
+        File.write(path, File.read(path).rstrip + "\n" + MAIL_SETTINGS)
       end
 
       private def generate_channel : Result
@@ -738,7 +775,7 @@ module AzuCLI
       # Every generator type `execute` routes (the generator plugin validates against this list)
       GENERATOR_TYPES = %w(
         model endpoint service request contract page job joobq middleware migration data:migration data_migration
-        seed component spark spark:component spark:scaffold validator response template scaffold mailer channel auth authentication api_resource
+        seed component spark spark:component spark:scaffold validator response template scaffold mailer feature channel auth authentication api_resource
         api-resource validate
       )
       # The generators that take no name
@@ -927,9 +964,13 @@ module AzuCLI
         puts "    Generate a complete CRUD scaffold with all components"
         puts "    Example: azu generate scaffold Post title:string content:text published:bool"
         puts
-        puts "  mailer <name> [methods]"
-        puts "    Generate a mailer class for sending emails"
-        puts "    Example: azu generate mailer UserMailer welcome password_reset"
+        puts "  mailer <name> [emails]"
+        puts "    Generate an Azu::Mailer with a method and Jinja templates per email"
+        puts "    Example: azu generate mailer User welcome password_reset"
+        puts
+        puts "  feature <name> [--percentage N]"
+        puts "    Define a feature flag in src/initializers/features.cr"
+        puts "    Example: azu generate feature new_checkout --percentage 10"
         puts
         puts "  channel <name>"
         puts "    Generate a WebSocket channel served at /<name>; every message reaches all its clients"

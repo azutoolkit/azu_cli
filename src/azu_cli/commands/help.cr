@@ -81,7 +81,7 @@ module AzuCLI
         puts
         puts "Generator Types:"
         puts "  model, endpoint, service, request, response, page, migration, data:migration, seed"
-        puts "  scaffold, component, spark, spark:scaffold, middleware, validator, job, mailer, channel, auth, template, api_resource"
+        puts "  scaffold, component, spark, spark:scaffold, middleware, validator, job, mailer, feature, channel, auth, template, api_resource"
         puts
         puts "Examples:"
         puts "  azu new my-app"

@@ -98,12 +98,13 @@ make clean
      - Scaffolds (complete CRUD)
      - Authentication (session cookie, web projects)
      - Jobs (JoobQ background jobs)
+     - Mailers (`Generate::Mailer`, a plain class, not Teeplate: `Azu::Mailer` + Jinja templates per email + `src/initializers/mail.cr`) and feature flags (`Generate::Feature`, a line in `src/initializers/features.cr`). Both need an azu with `azu/mail` / `azu/features`: `Commands::Generate` refuses when `lib/azu` lacks the module (`scripts/check_generators.sh` checks both sides; `CHECK_AZU_BRANCH=<ref>` pins the project's azu)
      - Channels (WebSocket)
      - Migrations
 
 4. **Templates (src/azu_cli/templates/)**
 
-   - `project/` - New project scaffolding
+   - `project/` - New project scaffolding (`AGENTS.md.ecr`: the guide for coding agents, pointing at `lib/<shard>/docs`; also in `CLI_FILES`)
    - `scaffold/` - CRUD component generation
    - `auth/` - Authentication system
    - `joobq/` - Background job infrastructure

@@ -193,7 +193,7 @@ Without a keyboard and screen (`--ui plain`, a pipe, `AZU_UI=plain`) the command
 blog/
 ├── shard.yml, README.md, LICENSE, .gitignore, .editorconfig, .tool-versions
 ├── .env (0600, git-ignored), .env.development, .env.test, .env.example
-├── config/           jobs.yml (JoobQ), mailer.yml, openapi.yml, api.yml
+├── config/           jobs.yml (JoobQ), openapi.yml, api.yml
 ├── public/           assets/, templates/ (layout.jinja, helpers/_nav.jinja, <app>/welcome/index_page.jinja)
 ├── spec/             spec_helper.cr, blog_spec.cr
 └── src/
@@ -201,7 +201,7 @@ blog/
     ├── server.cr     starts the server (the build target of a web app)
     ├── api.cr        starts the server (the build target of an api app)
     ├── db/           schema.cr, seed.cr, seeds/
-    ├── initializers/ cql_config.cr, logger.cr, mailer.cr, joobq.cr (JoobQ)
+    ├── initializers/ cql_config.cr, logger.cr, joobq.cr (JoobQ)
     ├── endpoints/ pages/ requests/ responses/   the welcome and health examples
     ├── models/ services/ validators/ components/ middleware/ channels/ jobs/ tasks/
     ├── tasks.cr      the tasks target (with --example)

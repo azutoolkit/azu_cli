@@ -252,7 +252,7 @@ module AzuCLI
       end
 
       # A cli project: the program, its specs and the project files; no server, database, jobs or assets.
-      CLI_FILES = %w(.editorconfig .gitignore .tool-versions LICENSE README.md shard.yml spec/spec_helper.cr .github/workflows/ci.yml)
+      CLI_FILES = %w(.editorconfig .gitignore .tool-versions AGENTS.md LICENSE README.md shard.yml spec/spec_helper.cr .github/workflows/ci.yml)
 
       private def cli_files : Array(String)
         CLI_FILES + ["src/#{@project}.cr", "spec/#{@project}_spec.cr"]

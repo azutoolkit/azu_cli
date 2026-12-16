@@ -111,7 +111,8 @@ azu generate <type> <name> [attribute:type...] [options]     # alias: azu g
 | `component`      | Component                                      | `azu generate component Counter`          |
 | `middleware`     | HTTP middleware                                | `azu generate middleware Auth`            |
 | `validator`      | Custom validator                               | `azu generate validator Email`            |
-| `mailer`         | Mailer                                         | `azu generate mailer Welcome`             |
+| `mailer`         | `Azu::Mailer` with templates per email         | `azu generate mailer User welcome`        |
+| `feature`        | Feature flag (`--percentage N`)                | `azu generate feature new_checkout`       |
 | `channel`        | WebSocket channel (`Azu::Channel`)             | `azu generate channel Chat`               |
 | `auth`           | Session authentication (web projects)          | `azu generate auth`                       |
 | `job`, `joobq`   | JoobQ job; JoobQ setup                         | `azu generate job SendEmail`              |
