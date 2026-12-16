@@ -25,10 +25,6 @@ module AzuCLI
           super("session:clear", "Clear all application sessions")
         end
 
-        def declares_options? : Bool
-          true
-        end
-
         protected def options(parser : OptionParser) : Nil
           parser.on("-b TYPE", "--backend TYPE", "cookie, redis or memory (default: read from the session initializer)") { |value| @backend = value }
           parser.on("-f", "--force", "Do not ask first") { @force = true }

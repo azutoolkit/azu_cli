@@ -40,9 +40,6 @@ module AzuCLI
 
       # Every database command declares its options: an unknown one is a usage error, `--help` never touches
       # the database.
-      def declares_options? : Bool
-        true
-      end
 
       protected def options(parser : OptionParser) : Nil
         parser.on("-e NAME", "--env NAME", "Environment (default: CRYSTAL_ENV, else development)") { |value| select_environment(value) }

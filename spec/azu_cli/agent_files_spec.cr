@@ -23,7 +23,6 @@ describe AzuCLI::AgentFiles do
       calls.each do |call|
         command_class = registry[call.first]? || fail "AGENTS.md (#{kind}) names 'azu #{call.first}', which is not registered"
         command = command_class.new
-        next unless command.declares_options?
 
         known = command.declared_options.flat_map(&.names)
         call.select(&.starts_with?("--")).each do |flag|

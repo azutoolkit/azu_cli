@@ -9,7 +9,13 @@
   after the action to `azu-mcp` unchanged; `azu mcp --help` lists the actions.
 - Changed: `azu new` follows the command contract too. `--json` takes the defaults like `--yes` and prints one
   document; a missing or refused project name is exit code 2 (it was 1); `azu new --help` and `azu help new` are
-  the same generated text. Only `generate` still reads its arguments by hand.
+  the same generated text.
+- Changed: `azu generate` follows the command contract, so every command now does and the hand parser is gone.
+  `azu generate --help` and `azu help generate` are one generated text that lists every generator with an
+  example, from one list (`GeneratorCatalog`); `azu commands --json` adds `generator_specs` (name, aliases,
+  arguments, summary, example) beside `generators`, and lists the options of every command. An option
+  `generate` does not know is exit code 2 instead of being read as an attribute or dropped; options may come
+  before the type (`azu generate --force model User`); an unknown type and a missing name are exit code 2.
 - Changed: `azu generate middleware` writes handlers that compile and fail closed. `authentication` compares a
   bearer token from `<NAME>_TOKEN` (`Azu::Env.secret`) in constant time instead of accepting any token longer than
   10 characters and calling `context.set` and `User.first?`, which did not compile; `authorization` denies until

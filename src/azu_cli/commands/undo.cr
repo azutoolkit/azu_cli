@@ -10,10 +10,6 @@ module AzuCLI
       @dry_run = false
       @list = false
 
-      def declares_options? : Bool
-        true
-      end
-
       protected def options(parser : OptionParser) : Nil
         parser.on("--dry-run", "Show what it would do") { @dry_run = true }
         parser.on("--list", "List the records, newest first") { @list = true }

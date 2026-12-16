@@ -35,10 +35,6 @@ module AzuCLI
         super("new", "Create a new Azu project")
       end
 
-      def declares_options? : Bool
-        true
-      end
-
       protected def usage_arguments : String
         "<project-name> [options]"
       end

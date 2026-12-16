@@ -22,10 +22,6 @@ module AzuCLI
         true
       end
 
-      def declares_options? : Bool
-        true
-      end
-
       def native_json? : Bool
         true
       end

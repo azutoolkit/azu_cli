@@ -16,10 +16,6 @@ module AzuCLI
         super("commands", "List every command with its options (--json: for scripts and agents)")
       end
 
-      def declares_options? : Bool
-        true
-      end
-
       def native_json? : Bool
         true
       end
@@ -34,7 +30,8 @@ module AzuCLI
         entries = Catalog.entries
         if json?
           stdout.puts({v: VERSION, cli: "azu", version: AzuCLI::VERSION, exit_codes: EXIT_CODES, commands: entries,
-                       generators: Generate::GENERATOR_TYPES, field_types: Generate::SCAFFOLD_TYPES}.to_json)
+                       generators: Generate::GENERATOR_TYPES, generator_specs: GeneratorCatalog::SPECS,
+                       field_types: Generate::SCAFFOLD_TYPES}.to_json)
         else
           width = entries.max_of(&.name.size)
           entries.each { |entry| stdout.puts "#{entry.name.ljust(width)}  #{entry.description}" }

@@ -28,10 +28,6 @@ module AzuCLI
           super("openapi:export", "Export the OpenAPI document of the application")
         end
 
-        def declares_options? : Bool
-          true
-        end
-
         protected def options(parser : OptionParser) : Nil
           parser.on("--output PATH", "Output file (default: openapi.yaml)") { |path| @output_path = path }
           parser.on("--format FORMAT", "yaml or json (default: from the file extension, else yaml)") do |format|

@@ -14,10 +14,6 @@ module AzuCLI
         super("agents:init", "Write AGENTS.md and CLAUDE.md so AI agents know how to work in this project")
       end
 
-      def declares_options? : Bool
-        true
-      end
-
       protected def options(parser : OptionParser) : Nil
         parser.on("--mcp", "Also write .mcp.json, which registers the Azu MCP server (azu-mcp)") { @mcp = true }
         parser.on("--dry-run", "Show which files it would write; write nothing") { @dry_run = true }

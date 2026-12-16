@@ -22,10 +22,6 @@ module AzuCLI
         super("completion", "Print a shell completion script (bash, zsh, fish)")
       end
 
-      def declares_options? : Bool
-        true
-      end
-
       def supports_json? : Bool
         false
       end

@@ -1,5 +1,6 @@
 require "../shard_file"
 require "./base"
+require "./generator_catalog"
 require "option_parser"
 require "../logger"
 require "../generators/**"
@@ -29,24 +30,37 @@ module AzuCLI
         super("generate", "Generate code from templates")
       end
 
-      def parse_args(args : Array(String))
-        super
-        @json = args.includes?("--json")
-      end
-
       # With --json the plan is the document: {"dry_run", "written", "files": [{path, change, lines}], "undo"}.
       def native_json? : Bool
         true
       end
 
-      def json_option? : Bool
-        true
+      protected def usage_arguments : String
+        "<type> <name> [attributes] [options]"
+      end
+
+      protected def help_notes : String
+        <<-TEXT
+        #{GeneratorCatalog.help}
+        Attributes are name:type. Types: #{SCAFFOLD_TYPES.join(", ")}.
+
+        On a terminal the files are previewed before they are written. For a script or an agent:
+        --dry-run --json shows the plan, --yes --json writes it, and azu undo reverts the last one.
+        A refused name, type or option is exit code 2 and writes nothing.
+        TEXT
+      end
+
+      def examples : Array(String)
+        ["azu generate scaffold Post title:string content:text", "azu generate model User email:string --dry-run --json",
+         "azu generate scaffold Post title:string --skip template,page", "azu generate middleware ApiGuard --type authentication --yes"]
       end
 
       def execute : Result
+        if early = preflight
+          return early
+        end
         @all_args = without_ui_flags(@all_args)
         preview_args = @all_args.dup
-        parse_arguments
         if result = preview_flow(preview_args)
           return result
         end
@@ -61,12 +75,15 @@ module AzuCLI
         # Some generators don't require a name (like auth, validate, joobq)
         generators_without_name = NAMELESS_GENERATORS
 
-        @generator_type = get_arg(0) || ""
+        @generator_type = positional.first? || ""
 
         # Show help if no generator type provided
         if @generator_type.empty?
-          show_help
+          stdout.puts help_text
           return success
+        end
+        unless GeneratorCatalog.find(@generator_type.downcase)
+          return usage_error("Unknown generator type: #{@generator_type}. Types: #{GeneratorCatalog::SPECS.map(&.name).join(", ")}")
         end
 
         if generators_without_name.includes?(@generator_type.downcase)
@@ -80,13 +97,10 @@ module AzuCLI
           end
         else
           # Validate required arguments for other generators
-          unless validate_required_args(2)
-            return error("Usage: azu generate <type> <name> [attributes] [options]")
-          end
-          if name = get_arg(1)
+          if name = positional[1]?
             @generator_name = name
           else
-            return error("Generator name is required")
+            return usage_error("A name is required: azu generate #{@generator_type} <name>")
           end
         end
 
@@ -170,7 +184,7 @@ module AzuCLI
         when "validate"
           validate_templates
         else
-          error("Unknown generator type: #{@generator_type}")
+          usage_error("Unknown generator type: #{@generator_type}")
         end
       end
 
@@ -179,48 +193,39 @@ module AzuCLI
         ProjectDetector.new.api_project?
       end
 
-      private def parse_arguments
-        OptionParser.parse(get_args) do |parser|
-          parser.banner = "Usage: azu generate <type> <name> [attributes] [options]"
+      protected def options(parser : OptionParser) : Nil
+        parser.on("--force", "Overwrite existing files") { @force = true }
+        parser.on("--redis URL", "JoobQ Redis URL without credentials") { |v| @options["redis"] = v }
+        parser.on("--queue NAME", "JoobQ queue name") { |v| @options["queue"] = v }
+        parser.on("--workers N", "JoobQ workers per queue") { |v| @options["workers"] = v }
+        parser.on("--no-example", "Skip the JoobQ example job and queue") { @options["no-example"] = "true" }
 
-          parser.on("--force", "Overwrite existing files") { @force = true }
-          parser.on("--redis URL", "JoobQ Redis URL without credentials") { |v| @options["redis"] = v }
-          parser.on("--queue NAME", "JoobQ queue name") { |v| @options["queue"] = v }
-          parser.on("--workers N", "JoobQ workers per queue") { |v| @options["workers"] = v }
-          parser.on("--no-example", "Skip the JoobQ example job and queue") { @options["no-example"] = "true" }
-
-          parser.on("--spark", "Generate a database-backed live CRUD scaffold") { @spark = true }
-          parser.on("--page", "Include a runnable demo page for a Spark component") { @demo_page = true }
-          parser.on("--api-only", "Generate API-only components") { @api_only = true }
-          parser.on("--web-only", "Generate web-only components") { @web_only = true }
-          parser.on("--skip-tests", "Do not generate the migration (generate model)") { @skip_tests = true }
-          parser.on("--skip COMPONENTS", "Skip specific components (comma-separated): model,endpoint,request,response,template,migration,page,service") do |components|
-            @skip_components = components.split(",").map(&.strip.downcase)
-          end
-          parser.on("--strategy STRATEGY", "Authentication strategy (session)") do |strategy|
-            @options["strategy"] = strategy
-          end
-          parser.on("--type TYPE", "Generator-specific type") do |type|
-            @options["type"] = type
-          end
-          parser.on("--env ENV", "Seed environment (development)") { |env| @options["env"] = env }
-          parser.on("--record RECORD", "Record type for validators") do |record|
-            @options["record"] = record
-          end
-          parser.on("--dry-run", "Show the files it would write, write nothing") { @dry_run = true }
-          parser.on("--yes", "Write without asking (after the preview on a terminal)") { @yes = true }
-          parser.on("--check", "Type-check the project with the generated files before writing") { @check = true }
-          parser.on("--json", "Print the files as one JSON document (writes them, unless --dry-run)") { @json = true }
-          parser.on("--help", "Show help") {
-            show_help
-            exit(0)
-          }
+        parser.on("--spark", "Generate a database-backed live CRUD scaffold") { @spark = true }
+        parser.on("--page", "Include a runnable demo page for a Spark component") { @demo_page = true }
+        parser.on("--api-only", "Generate API-only components") { @api_only = true }
+        parser.on("--web-only", "Generate web-only components") { @web_only = true }
+        parser.on("--skip-tests", "Do not generate the migration (generate model)") { @skip_tests = true }
+        parser.on("--skip COMPONENTS", "Skip specific components (comma-separated): model,endpoint,request,response,template,migration,page,service") do |components|
+          @skip_components = components.split(",").map(&.strip.downcase)
         end
+        parser.on("--strategy STRATEGY", "Authentication strategy (session)") do |strategy|
+          @options["strategy"] = strategy
+        end
+        parser.on("--type TYPE", "Generator-specific type") do |type|
+          @options["type"] = type
+        end
+        parser.on("--env ENV", "Seed environment (development)") { |env| @options["env"] = env }
+        parser.on("--record RECORD", "Record type for validators") do |record|
+          @options["record"] = record
+        end
+        parser.on("--dry-run", "Show the files it would write, write nothing") { @dry_run = true }
+        parser.on("--yes", "Write without asking (after the preview on a terminal)") { @yes = true }
+        parser.on("--check", "Type-check the project with the generated files before writing") { @check = true }
       end
 
       private def parse_attributes
         # Skip the first two arguments (type and name)
-        attribute_args = get_args[2..-1]? || [] of String
+        attribute_args = positional[2..]? || [] of String
 
         attribute_args.each do |arg|
           # Skip option flags
@@ -801,13 +806,9 @@ module AzuCLI
       end
 
       # Every generator type `execute` routes (the generator plugin validates against this list)
-      GENERATOR_TYPES = %w(
-        model endpoint service request contract page job joobq middleware migration data:migration data_migration
-        seed component spark spark:component spark:scaffold validator response template scaffold mailer channel auth authentication api_resource
-        api-resource validate
-      )
+      GENERATOR_TYPES = GeneratorCatalog.names
       # The generators that take no name
-      NAMELESS_GENERATORS = %w(auth authentication validate joobq)
+      NAMELESS_GENERATORS = GeneratorCatalog.nameless
 
       # The generators whose `name:type` arguments become columns, getters and form fields.
       RESOURCE_GENERATORS = %w(model migration scaffold spark spark:component spark:scaffold api_resource api-resource request page response template service endpoint)
@@ -914,166 +915,6 @@ module AzuCLI
           Logger.info("All templates are valid")
           success("Template validation passed")
         end
-      end
-
-      def show_help
-        puts "Usage: azu generate <type> <name> [attributes] [options]"
-        puts
-        puts "Generate code for your Azu project using built-in generators."
-        puts
-        puts "Generator Types:"
-        puts
-        puts "  model <name> [attr:type]"
-        puts "    Generate a CQL model with attributes and optional migration"
-        puts "    Example: azu generate model User name:string email:string age:int32"
-        puts
-        puts "  endpoint <name> [actions]"
-        puts "    Generate RESTful endpoints with specified actions"
-        puts "    Example: azu generate endpoint Users index show create update destroy"
-        puts
-        puts "  service <name> [method:return_type]"
-        puts "    Generate a service class for business logic"
-        puts "    Example: azu generate service UserService create:User update:User"
-        puts
-        puts "  request <name> [attr:type]"
-        puts "    Generate a request class for request validation (aligns with Azu::Request)"
-        puts "    Example: azu generate request UserRequest name:string email:string"
-        puts
-        puts
-        puts "  page <name> [attr:type]"
-        puts "    Generate a page response class (Web) or JSON response class (API)"
-        puts "    Example: azu generate page UserProfile name:string email:string"
-        puts
-        puts "  job <name> [param:type]"
-        puts "    Generate a background job class with parameters"
-        puts "    Example: azu generate job EmailNotification user_id:int32 template:string"
-        puts
-        puts "  middleware <name> [--type authentication|authorization|logging|cors|rate_limiting|custom]"
-        puts "    Generate middleware for request/response processing"
-        puts "    Example: azu generate middleware Authentication --type authentication"
-        puts
-        puts "  migration <name> [attr:type]"
-        puts "    Generate a database migration file"
-        puts "    Example: azu generate migration AddAgeToUsers age:int32"
-        puts
-        puts "  data:migration <name>"
-        puts "    Generate a data migration file for data transformations"
-        puts "    Example: azu generate data:migration AddDefaultRolesToUsers"
-        puts
-        puts "  seed <name> [--env environment]"
-        puts "    Generate a seed file for database seeding"
-        puts "    Example: azu generate seed Users --env development"
-        puts
-        puts "  component <name> [attr:type]"
-        puts "    Generate a reusable component class"
-        puts "    Example: azu generate component UserCard name:string email:string"
-        puts ""
-        puts "  spark <name> [attr:type] [--page]"
-        puts "    Generate a typed Spark live component; --page adds a runnable demo and navigation"
-        puts "    Example: azu generate spark Counter count:int32 --page"
-        puts ""
-        puts "  spark:scaffold <name> [attr:type]"
-        puts "    Generate live database CRUD (also: scaffold <name> [attr:type] --spark)"
-        puts
-        puts "  validator <name> [type]"
-        puts "    Generate a custom validator class"
-        puts "    Example: azu generate validator EmailValidator --record User"
-        puts
-
-        puts "  response <name> [attr:type]"
-        puts "    Generate a response class for API endpoints"
-        puts "    Example: azu generate response UserResponse name:string email:string"
-        puts
-        puts "  template <name> [attr:type]"
-        puts "    Generate a Jinja2 template file"
-        puts "    Example: azu generate template UserProfile name:string email:string"
-        puts
-        puts "  scaffold <name> [attr:type]"
-        puts "    Generate a complete CRUD scaffold with all components"
-        puts "    Example: azu generate scaffold Post title:string content:text published:bool"
-        puts
-        puts "  mailer <name> [methods]"
-        puts "    Generate a mailer class for sending emails"
-        puts "    Example: azu generate mailer UserMailer welcome password_reset"
-        puts
-        puts "  channel <name>"
-        puts "    Generate a WebSocket channel served at /<name>; every message reaches all its clients"
-        puts "    Example: azu generate channel Chat"
-        puts
-        puts "  auth"
-        puts "    Generate sign up, sign in, sign out and a protected page (web projects, session cookie)"
-        puts "    Example: azu generate auth"
-        puts
-        puts "  api_resource <name> [attr:type]"
-        puts "    Generate complete REST API resource (API-only)"
-        puts "    Example: azu generate api_resource Post title:string content:text"
-        puts
-        puts "  validate"
-        puts "    Validate Jinja template syntax in the project"
-        puts "    Example: azu generate validate"
-        puts
-        puts "Options:"
-        puts "  --force                    Overwrite existing files without prompting"
-        puts "  --dry-run                  Show the files it would write (and the diff of files it changes), write nothing"
-        puts "  --yes                      Write without asking (on a terminal the preview still shows)"
-        puts "  --check                    Type-check the project with the generated files first"
-        puts "  --json                     Print the files as one JSON document; writes them unless --dry-run"
-        puts "  --ui MODE                  rich (the preview, the default on a terminal) or plain"
-        puts "  --skip-tests               Do not generate the migration (generate model)"
-        puts "  --api-only                 Generate API-only components (JSON responses)"
-        puts "  --spark                    Generate live CRUD for a web scaffold"
-        puts "  --page                     Include a demo page for a Spark component"
-        puts "  --web-only                 Generate web-only components (HTML pages)"
-        puts "  --skip COMPONENTS          Skip specific components (comma-separated)"
-        puts "                             Available components: model,endpoint,request,response,template,migration,page,service"
-        puts "  --help                     Show this help message"
-        puts
-        puts "Attribute Format:"
-        puts "  Attributes follow the pattern: name:type"
-        puts "  Supported types: string, int32, int64, float32, float64, bool, text, time"
-        puts "  Example: name:string email:string age:int32 published:bool"
-        puts
-        puts "Scaffold Generator:"
-        puts "  The scaffold generator creates a complete CRUD setup with all components:"
-        puts "  - Model with attributes"
-        puts "  - Database migration file"
-        puts "  - RESTful endpoints (index, show, new, create, edit, update, destroy)"
-        puts "  - Service classes for business logic with CRUD operations"
-        puts "  - Request classes for input validation (Azu::Request)"
-        puts "  - Response/Page classes for output formatting"
-        puts "  - Template files for web views (Web mode)"
-        puts "  - Use --skip to exclude specific components"
-        puts "  - Use --api-only for REST APIs without web interface"
-        puts "  - Use --web-only for web applications without API"
-        puts
-        puts "Generator Output Directories:"
-        puts "  models/         - CQL model files"
-        puts "  endpoints/      - HTTP endpoint files"
-        puts "  services/       - Business logic service files"
-        puts "  requests/       - Request validation files (Azu::Request)"
-        puts "  pages/          - Page response files (Web/API)"
-        puts "  jobs/           - Background job files"
-        puts "  middleware/     - Middleware files"
-        puts "  migrations/     - Database migration files"
-        puts "  components/     - Reusable component files"
-        puts "  validators/     - Custom validator files"
-        puts "  templates/      - Jinja2 template files"
-        puts
-        puts "Skip Components Examples:"
-        puts "  azu generate scaffold Post title:string content:text --skip template,page"
-        puts "    Generates everything except templates and pages"
-        puts "  azu generate scaffold User name:string email:string --skip migration"
-        puts "    Generates everything except database migration"
-        puts "  azu generate scaffold Article title:string --skip response --web-only"
-        puts "    Generates web components only, skipping response/page classes"
-        puts
-        puts "Tips:"
-        puts "  - Use --force to overwrite existing files"
-        puts "  - Use --api-only for REST APIs without web interface"
-        puts "  - Use --web-only for web applications without API"
-        puts "  - Use --skip to exclude specific components from generation"
-        puts "  - Scaffold generates both API and web components by default"
-        puts "  - Generated files follow Azu framework conventions"
       end
     end
   end

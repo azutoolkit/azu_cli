@@ -21,10 +21,6 @@ module AzuCLI::Commands::Jobs
       true
     end
 
-    def declares_options? : Bool
-      true
-    end
-
     # A worker and the web interface run until stopped: they have no document to print.
     def supports_json? : Bool
       !{"jobs:worker", "jobs:ui"}.includes?(name)

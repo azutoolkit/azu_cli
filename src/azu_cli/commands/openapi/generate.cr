@@ -16,10 +16,6 @@ module AzuCLI
           super("openapi:generate", "Generate code from OpenAPI specification")
         end
 
-        def declares_options? : Bool
-          true
-        end
-
         protected def usage_arguments : String
           "<spec_path> [options]"
         end

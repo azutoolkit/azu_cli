@@ -8,10 +8,6 @@ module AzuCLI
         super("help", "Show help information for Azu CLI")
       end
 
-      def declares_options? : Bool
-        true
-      end
-
       # Help is text for a person; `azu commands --json` is the same information as data.
       def supports_json? : Bool
         false
@@ -135,15 +131,11 @@ module AzuCLI
       private def show_command_help(command_name : String) : Bool
         # A command that declares its options writes its own help: the same text as `azu <command> --help`.
         if command = CLI.new.registry[command_name]?.try(&.new)
-          if command.declares_options?
-            stdout.puts(command.help_text)
-            return true
-          end
+          stdout.puts(command.help_text)
+          return true
         end
 
         case command_name
-        when "generate", "g"
-          show_generate_help
         when "db"
           show_db_help
         when "jobs"
@@ -154,48 +146,6 @@ module AzuCLI
           return false
         end
         true
-      end
-
-      private def show_generate_help
-        stdout.puts "Usage: azu generate <type> <name> [options] [attributes]"
-        stdout.puts
-        stdout.puts "Generate code for your Azu project."
-        stdout.puts
-        stdout.puts "Generator Types:"
-        stdout.puts "  model <name> [attr:type]       Model, with its migration"
-        stdout.puts "  endpoint <name> [actions]      Endpoints with request and page"
-        stdout.puts "  service <name> [methods]       Service"
-        stdout.puts "  request <name> [attr:type]     Request contract"
-        stdout.puts "  response <name> [attr:type]    Response object"
-        stdout.puts "  page <name> [attr:type]        Page with its template"
-        stdout.puts "  migration <name> [attr:type]   Database migration"
-        stdout.puts "  data:migration <name>          Data migration"
-        stdout.puts "  seed <name>                    Seed file"
-        stdout.puts "  scaffold <name> [attr:type]    CRUD: model, endpoints, requests, pages, templates, migration"
-        stdout.puts "  component <name> [attr:type]   Component"
-        stdout.puts "  spark <name> [attr:type]       Live component (--page adds a demo route)"
-        stdout.puts "  scaffold <name> --spark        Live database CRUD with shared updates"
-        stdout.puts "  middleware <name>              Middleware (--type authentication, ...)"
-        stdout.puts "  validator <name>               Custom validator (--record RECORD)"
-        stdout.puts "  mailer <name>                  Mailer"
-        stdout.puts "  channel <name>                 WebSocket channel"
-        stdout.puts "  auth                           Session authentication (web projects)"
-        stdout.puts "  job <name>, joobq              JoobQ jobs and setup"
-        stdout.puts "  template, api_resource         Templates; API resource"
-        stdout.puts
-        stdout.puts "Options:"
-        stdout.puts "  --force                    Overwrite existing files"
-        stdout.puts "  --skip-tests               Do not generate the migration (generate model)"
-        stdout.puts "  --skip COMPONENTS          Skip components (comma-separated)"
-        stdout.puts "  --api-only, --web-only     Generate only API or only web components"
-        stdout.puts "  --strategy STRATEGY        Authentication strategy (session)"
-        stdout.puts "  --type TYPE, --record RECORD   Generator-specific options"
-        stdout.puts
-        stdout.puts "Examples:"
-        stdout.puts "  azu generate model User name:string email:string age:int32"
-        stdout.puts "  azu generate scaffold Post title:string content:text published:bool"
-        stdout.puts "  azu generate channel Chat"
-        stdout.puts "  azu generate auth"
       end
 
       private def show_db_help

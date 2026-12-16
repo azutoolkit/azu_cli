@@ -286,13 +286,9 @@ end
 
 ### Command Argument Parsing
 
-`Commands::Base#parse_args` handles:
-
-- Long flags: `--option value` or `--option=value`
-- Short flags: `-o value`
-- Boolean flags: `--flag` (no value)
-- Positional arguments stored in `@args`
-- All arguments (including flags) in `@all_args`
+`Commands::Base#parse_args` reads the arguments against the options the command declares in `options(parser)`
+(an `OptionParser`): what is not an option is in `positional`, the arguments as given in `get_args`, and what was
+wrong with them is answered by `preflight`
 
 ### Template Rendering with Teeplate
 
@@ -334,7 +330,7 @@ Generators extend `Teeplate::FileTree`:
 2. Inherit from `Commands::Base`
 3. Implement `execute : Result` method
 4. Register in `CLI#setup_commands`
-5. Add help text and examples via `show_help`/`show_examples`
+5. Declare the options in `options(parser)`; add `usage_arguments`, `help_notes` and `examples` for the generated help
 
 ### Adding a New Generator
 
@@ -343,7 +339,7 @@ Generators extend `Teeplate::FileTree`:
 3. Set `directory` pointing to templates
 4. Define instance variables for template interpolation
 5. Create ECR templates in `src/azu_cli/templates/`
-6. Register in `Commands::Generate#execute`
+6. Add a `GeneratorSpec` to `GeneratorCatalog::SPECS` and a branch in `Commands::Generate#execute`
 
 ### Modifying Templates
 
@@ -363,8 +359,10 @@ Generators extend `Teeplate::FileTree`:
 
 - A command declares its options once: `declares_options?` true and `options(parser)` (`Commands::Base`). The base adds
   `--help` (generated from the declaration plus `help_notes` and `examples`; never runs the command), `--ui` and `--json`.
-  An unknown option or a refused value is exit code 2 (`preflight`). Only `generate` still
-  parses by hand: `spec/azu_cli/commands/contract_spec.cr` holds that list, and it may only shrink
+  An unknown option or a refused value is exit code 2 (`preflight`). Every command does this: there is no hand
+  parser left, and `spec/azu_cli/commands/contract_spec.cr` runs the same three checks on each registered command.
+  A generator is described once in `GeneratorCatalog::SPECS` (`commands/generator_catalog.cr`): the help,
+  `azu commands`, completion and the plugin's check read it; `Generate#execute` still routes by a `case`
 - stdout is the command's data, written to `stdout` (the property), never with a bare `puts`; log lines go to stderr on a
   pipe and with `--json`. `--json` prints exactly one document: the command's own when `native_json?`, else the CLI's
   envelope `{ok, command, exit_code, message, output, error}` (`CLI#json_document`). A command that streams or needs a

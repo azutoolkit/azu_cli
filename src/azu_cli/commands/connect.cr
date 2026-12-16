@@ -11,10 +11,6 @@ module AzuCLI::Commands
     @ssh = ""
     @snapshot = ""
 
-    def declares_options? : Bool
-      true
-    end
-
     def supports_json? : Bool
       false
     end

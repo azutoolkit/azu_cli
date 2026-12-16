@@ -46,10 +46,6 @@ module AzuCLI
       # The options as given, by long name.
       @given = {} of String => String
 
-      def declares_options? : Bool
-        true
-      end
-
       def supports_json? : Bool
         false
       end

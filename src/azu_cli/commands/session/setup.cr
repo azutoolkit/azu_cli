@@ -13,10 +13,6 @@ module AzuCLI
           super("session:setup", "Setup session management for the application")
         end
 
-        def declares_options? : Bool
-          true
-        end
-
         protected def options(parser : OptionParser) : Nil
           parser.on("-b TYPE", "--backend TYPE", "cookie (default), redis or memory") { |value| @backend = value }
           parser.on("-f", "--force", "Replace an existing src/initializers/session.cr") { @force = true }

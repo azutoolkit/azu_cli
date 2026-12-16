@@ -148,11 +148,21 @@ Don't pipe `yes` into a destructive command. A confirmation is never read from a
       "examples": []
     }
   ],
-  "generators": ["model", "endpoint", "scaffold"],
+  "generators": ["scaffold", "model", "endpoint"],
+  "generator_specs": [
+    {
+      "name": "scaffold",
+      "aliases": [],
+      "takes_name": true,
+      "arguments": "[attr:type] [--spark]",
+      "summary": "CRUD: model, migration, endpoints, services, requests, pages, templates",
+      "example": "azu generate scaffold Post title:string content:text published:bool"
+    }
+  ],
   "field_types": ["string", "text", "int32"]
 }
 ```
 
-`options` is empty for the few commands that still read their arguments by hand (`new`, `generate`, `help`, `mcp`); their pages list the options.
+Every command lists its `options`, `new` and `generate` included. `generators` holds every name `azu generate` answers to; `generator_specs` describes each generator once, with its aliases.
 
 </details>

@@ -24,10 +24,6 @@ module AzuCLI
       @method : String?
       @path : String?
 
-      def declares_options? : Bool
-        true
-      end
-
       def native_json? : Bool
         true
       end

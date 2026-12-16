@@ -26,11 +26,20 @@ describe AzuCLI::Commands::Generate do
     end
   end
 
-  describe "#show_help" do
-    it "only suggests middleware types the generator knows" do
-      known = %w(authentication authorization logging cors rate_limiting)
+  describe "#help_text" do
+    it "names every generator with an example that the registry knows" do
+      text = AzuCLI::Commands::Generate.new.help_text
+      AzuCLI::Commands::GeneratorCatalog::SPECS.each do |spec|
+        text.should contain(spec.signature)
+        text.should contain(spec.example)
+        spec.example.should start_with("azu generate #{spec.name}")
+      end
+    end
 
-      output = TestHelpers::TestSetup.with_captured_output { AzuCLI::Commands::Generate.new.show_help }.stdout
+    it "only suggests middleware types the generator knows" do
+      known = AzuCLI::Generate::Middleware::TYPES
+
+      output = AzuCLI::Commands::Generate.new.help_text
 
       types = output.scan(/azu generate middleware \w+ --type (\w+)/).map(&.[1])
       types.should_not be_empty
@@ -85,7 +94,8 @@ describe AzuCLI::Commands::Generate do
       TestHelpers::TestSetup.with_captured_output do |_|
         result = command.execute
         result.success?.should be_false
-        result.error.should contain("Usage: azu generate <type> <name>")
+        result.error.should contain("A name is required: azu generate model <name>")
+        result.exit_code.should eq(2)
       end
     end
 
@@ -579,7 +589,8 @@ describe AzuCLI::Commands::Generate do
       TestHelpers::TestSetup.with_captured_output do |_|
         result = command.execute
         result.success?.should be_false
-        result.error.should contain("Usage: azu generate <type> <name>")
+        result.error.should contain("A name is required: azu generate model <name>")
+        result.exit_code.should eq(2)
       end
     end
 

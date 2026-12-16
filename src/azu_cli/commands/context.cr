@@ -9,10 +9,6 @@ module AzuCLI
         super("context", "Describe the project: versions, database, models, routes, jobs, environment names")
       end
 
-      def declares_options? : Bool
-        true
-      end
-
       def native_json? : Bool
         true
       end

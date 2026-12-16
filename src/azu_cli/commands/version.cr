@@ -8,10 +8,6 @@ module AzuCLI
         super("version", "Show Azu CLI version information")
       end
 
-      def declares_options? : Bool
-        true
-      end
-
       def native_json? : Bool
         true
       end

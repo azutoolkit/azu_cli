@@ -8,10 +8,6 @@ module AzuCLI
         super("init", "Initialize Azu in existing project")
       end
 
-      def declares_options? : Bool
-        true
-      end
-
       protected def usage_arguments : String
         ""
       end

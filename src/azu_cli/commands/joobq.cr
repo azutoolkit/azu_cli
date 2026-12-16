@@ -9,10 +9,6 @@ module AzuCLI::Commands
 
     @boot = "src/initializers/joobq.cr"
 
-    def declares_options? : Bool
-      true
-    end
-
     def supports_json? : Bool
       false
     end

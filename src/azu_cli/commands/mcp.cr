@@ -15,10 +15,6 @@ module AzuCLI::Commands
 
     ACTIONS = %w[setup serve check approve approve-remote bridge]
 
-    def declares_options? : Bool
-      true
-    end
-
     # The server speaks its own protocol on stdout.
     def supports_json? : Bool
       false

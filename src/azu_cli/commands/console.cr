@@ -38,10 +38,6 @@ module AzuCLI
         super("console", "Open Crystal's interpreter with the application loaded")
       end
 
-      def declares_options? : Bool
-        true
-      end
-
       def supports_json? : Bool
         false
       end

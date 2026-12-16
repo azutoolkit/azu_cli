@@ -10,18 +10,8 @@ private def run_captured(args : Array(String)) : {Int32, String, String}
   {code, capture.stdout, capture.stderr}
 end
 
-# Commands that still read their arguments by hand; the list may only shrink.
-private LEGACY = %w[generate g]
-
 describe "the command contract" do
-  it "is declared by every command but the known few" do
-    undeclared = registry.reject { |_, command_class| command_class.new.declares_options? }.keys
-    undeclared.sort.should eq(LEGACY.sort)
-  end
-
   registry.each do |name, command_class|
-    next unless command_class.new.declares_options?
-
     it "azu #{name} --help prints its usage and options, and exits 0" do
       code, text, _ = run_captured([name, "--help"])
       code.should eq(0)
@@ -96,6 +86,12 @@ describe AzuCLI::Commands::Catalog do
     document["commands"].as_a.map(&.["name"].as_s).should contain("context")
     document["generators"].as_a.map(&.as_s).should contain("scaffold")
     document["field_types"].as_a.map(&.as_s).should contain("references")
+    scaffold = document["generator_specs"].as_a.find!(&.["name"].as_s.==("scaffold"))
+    scaffold["takes_name"].as_bool.should be_true
+    scaffold["example"].as_s.should start_with("azu generate scaffold")
+    document["generator_specs"].as_a.flat_map { |spec| [spec["name"].as_s] + spec["aliases"].as_a.map(&.as_s) }
+      .sort.should eq(document["generators"].as_a.map(&.as_s).sort)
+    document["commands"].as_a.each { |command| command["options"].as_a.should_not be_empty }
   end
 
   it "prints a line per command without --json" do
