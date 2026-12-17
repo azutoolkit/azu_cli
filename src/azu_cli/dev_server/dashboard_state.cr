@@ -27,7 +27,7 @@ module AzuCLI::DevServer
       reset if @identity != identity
       @identity, @stamp, @data = identity, stamp, incoming
       @cards = nil
-      %w(memory latency traffic).each do |name|
+      %w[memory latency traffic].each do |name|
         @histories[name] = Data.rows(Data.field(data, "series"), name, 120).compact_map do |v|
           n = v.as_f? || v.as_i64?.try(&.to_f)
           n if n && n.finite? && n >= 0
@@ -50,7 +50,7 @@ module AzuCLI::DevServer
 
     def value(section : String, key : String, suffix = "") : String
       found = Data.field(self.section(section), key)
-      return "n/a" unless found && !found.raw.nil?
+      return "n/a" if found.nil? || found.raw.nil?
       return "#{found.as_i64}#{suffix}" if found.as_i64?
       number = found.as_f?
       "#{number ? number.round(2) : Data.text(self.section(section), key)}#{suffix}"
@@ -72,7 +72,7 @@ module AzuCLI::DevServer
         Card.new("Latency", ["#{value("requests", "p50_ms", " ms")} p50", "#{value("requests", "p99_ms", " ms")} p99"], "Tracing", histories["latency"]? || [] of Float64),
         Card.new("Active routes", [value("routes", "total"), routes.try(&.map { |k, v| "#{v} #{k}" }.join(" / ")) || "Routes unavailable"], "Routes"),
         Card.new("Traffic", ["Requests #{value("requests", "total")}", "Throughput #{value("requests", "rps", " req/s")}"], "Tracing", histories["traffic"]? || [] of Float64),
-        Card.new("Errors", ["Error rate #{value("requests", "error_rate", "%")}", "Failed requests #{value("requests", "failed")}"] + Data.rows(section("requests"), "recent_errors", 1).map { |r| "#{Data.text(r, "status")} #{Data.text(r, "method")} #{Data.text(r, "path")}" }, "Errors"),
+        Card.new("Errors", ["Error rate #{value("requests", "error_rate", "%")}", "Failed requests #{value("requests", "failed")}"] + Data.rows(section("requests"), "recent_errors", 1).map { |row| "#{Data.text(row, "status")} #{Data.text(row, "method")} #{Data.text(row, "path")}" }, "Errors"),
       ]
       result << Card.new("Cache", ["Hit rate #{value("cache", "hit_rate", "%")}", "Operations #{value("cache", "total")}", "Errors #{value("cache", "error_rate", "%")}", "Average #{value("cache", "avg_ms", " ms")}", section("cache").nil? ? "Cache telemetry unavailable" : (value("cache", "hit_rate") == "n/a" ? "No cache reads recorded" : "")], "Cache") if enabled?("cache")
       result << Card.new("Database", ["Queries #{value("database", "queries")}", "Slow queries #{value("database", "slow")}", "N+1 patterns #{value("database", "n_plus_one")}", "Average #{value("database", "avg_ms", " ms")}"], "Database") if enabled?("database")

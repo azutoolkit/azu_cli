@@ -25,7 +25,7 @@ module AzuCLI::DevServer
         top, body = area.split_top(10)
         boxes = top.columns(2, 1)
         histogram = DiagnosticData.rows(@dashboard.section("tracing"), "histogram", 6)
-        maximum = Math.max(1.0, histogram.max_of? { |r| DiagnosticData.number(r, "count") } || 0.0)
+        maximum = Math.max(1.0, histogram.max_of? { |row| DiagnosticData.number(row, "count") } || 0.0)
         inner = frame.card(boxes[0], "Latency distribution", border: Token::Border)
         histogram.first(inner.h).each_with_index do |bucket, i|
           label = "#{text(bucket, "label")} #{text(bucket, "count")}"
@@ -35,8 +35,8 @@ module AzuCLI::DevServer
           frame.text(inner.x + 20, inner.y + i, bar, Token::Green, max: width)
         end
         inner = frame.card(boxes[1], "Slowest requests", border: Token::Border)
-        DiagnosticData.rows(@dashboard.section("tracing"), "slowest", inner.h).each_with_index do |r, i|
-          frame.text(inner.x, inner.y + i, "#{text(r, "method")} #{text(r, "path")} #{text(r, "ms")} ms", Token::Text, max: inner.w)
+        DiagnosticData.rows(@dashboard.section("tracing"), "slowest", inner.h).each_with_index do |row, i|
+          frame.text(inner.x, inner.y + i, "#{text(row, "method")} #{text(row, "path")} #{text(row, "ms")} ms", Token::Text, max: inner.w)
         end
         return body
       elsif tab.profiler?

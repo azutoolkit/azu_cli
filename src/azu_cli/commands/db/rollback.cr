@@ -95,7 +95,6 @@ module AzuCLI
 
         # Create a temporary migration runner script
         private def create_migration_runner_script(action : String, version : Int64? = nil, steps : Int32? = nil) : String
-          project_root = Dir.current
           scratch_prefix = ".azu_rollback_"
 
           script_content = String.build do |io|
@@ -137,8 +136,8 @@ module AzuCLI
           Logger.info("=" * 50)
 
           # Determine which migrations will be rolled back
-          migrations_to_rollback = if @version
-                                     applied_versions.select { |v| v >= @version.not_nil! }
+          migrations_to_rollback = if target = @version
+                                     applied_versions.select { |v| v >= target }
                                    else
                                      applied_versions.last(@steps)
                                    end
@@ -161,7 +160,7 @@ module AzuCLI
 
         # Lists what would be rolled back and asks (not with --force). nil to go on.
         private def confirm_rollback(applied_versions : Array(Int64)) : Result?
-          return nil if @force
+          return if @force
 
           migrations_to_rollback = if target = @version
                                      applied_versions.select { |v| v >= target }

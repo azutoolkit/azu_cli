@@ -229,16 +229,16 @@ module AzuCLI
       # Query database and return results
       protected def query_database(sql : String, db_name : String? = nil, &)
         ::DB.open(database_connection_url(db_name)) do |db|
-          db.query(sql) do |rs|
-            yield rs
+          db.query(sql) do |rows|
+            yield rows
           end
         end
       end
 
       # Check database connection health
       protected def check_connection_health : Bool
-        return @connection_healthy if @last_connection_check &&
-                                      (Time.utc - @last_connection_check.not_nil!).total_seconds < 30
+        checked = @last_connection_check
+        return @connection_healthy if checked && (Time.utc - checked).total_seconds < 30
 
         begin
           query_database("SELECT 1") { }

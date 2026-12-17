@@ -42,13 +42,13 @@ module AzuCLI
 
       protected def help_notes : String
         <<-TEXT
-        #{GeneratorCatalog.help}
-        Attributes are name:type. Types: #{SCAFFOLD_TYPES.join(", ")}.
+          #{GeneratorCatalog.help}
+          Attributes are name:type. Types: #{SCAFFOLD_TYPES.join(", ")}.
 
-        On a terminal the files are previewed before they are written. For a script or an agent:
-        --dry-run --json shows the plan, --yes --json writes it, and azu undo reverts the last one.
-        A refused name, type or option is exit code 2 and writes nothing.
-        TEXT
+          On a terminal the files are previewed before they are written. For a script or an agent:
+          --dry-run --json shows the plan, --yes --json writes it, and azu undo reverts the last one.
+          A refused name, type or option is exit code 2 and writes nothing.
+          TEXT
       end
 
       def examples : Array(String)
@@ -128,7 +128,7 @@ module AzuCLI
         if @demo_page && !{"spark", "spark:component"}.includes?(@generator_type)
           return error("--page is supported by generate spark")
         end
-        if RESOURCE_GENERATORS.includes?(@generator_type) && (provided = Generators::Field.provided(@attributes)).any?
+        if RESOURCE_GENERATORS.includes?(@generator_type) && (provided = Generators::Field.provided(@attributes)).present?
           Logger.warn("#{provided.join(", ")} #{provided.size == 1 ? "is" : "are"} provided by the model and left out of the attributes")
         end
 
@@ -371,7 +371,6 @@ module AzuCLI
         results = AzuCLI::Validators::JinjaValidator.validate_files(template_files)
 
         # Count results
-        valid_files = results.count { |_, result| result.valid }
         error_count = results.sum { |_, result| result.errors.size }
         warning_count = results.sum { |_, result| result.warnings.size }
 
@@ -381,9 +380,7 @@ module AzuCLI
 
         # Show detailed results for files with issues
         results.each do |file_path, result|
-          unless result.valid || !result.warnings.empty?
-            next
-          end
+          next if !result.valid && result.warnings.empty?
 
           puts "File: #{file_path}"
           puts result.to_s

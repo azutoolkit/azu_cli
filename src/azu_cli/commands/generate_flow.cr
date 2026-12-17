@@ -55,7 +55,7 @@ module AzuCLI
       # The result when the preview handled the command; nil to generate directly (a pipe, CI, --ui plain without
       # --dry-run or --check, `validate`, or the shadow run itself).
       private def preview_flow(original_args : Array(String)) : Result?
-        return nil if ENV[GeneratePlan::SHADOW_ENV]?
+        return if ENV[GeneratePlan::SHADOW_ENV]?
         if (mode = @ui_mode) && !{"rich", "plain"}.includes?(mode)
           return usage_error("--ui must be rich or plain")
         end
@@ -67,15 +67,15 @@ module AzuCLI
         type = args.find { |arg| !arg.starts_with?("-") } || ""
         if type.empty?
           return usage_error("A generator type is required with --json: azu generate <type> <name> --json") if json?
-          return nil unless interactive
+          return unless interactive
           chosen = run_menu(ui)
           return Result.error("Cancelled: nothing was written") unless chosen
           args = chosen + args
           type = chosen.first
         end
-        return nil if type == "validate"
+        return if type == "validate"
         # --yes on a pipe goes through the plan too, so what a script or an agent generated can be undone.
-        return nil unless @dry_run || @check || @yes || json? || interactive
+        return unless @dry_run || @check || @yes || json? || interactive
 
         run_plan(args, ui, interactive)
       end
@@ -213,7 +213,7 @@ module AzuCLI
         renderer = UI::InlineRenderer.new(terminal.output, terminal.theme.color?)
         UI::Program.new(wizard, terminal, renderer).run
         renderer.clear
-        return nil unless wizard.outcome.confirmed?
+        return unless wizard.outcome.confirmed?
 
         [type_step.value] + (nameless.call ? [] of String : text_step.value.split)
       end

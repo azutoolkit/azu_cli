@@ -276,7 +276,7 @@ module AzuCLI
     def self.records(project : String) : Array(String)
       directory = project_directory(project)
       return [] of String unless Dir.exists?(directory)
-      Dir.children(directory).sort.reverse.map { |name| File.join(directory, name) }.select { |path| File.exists?(File.join(path, "manifest.json")) }
+      Dir.children(directory).sort.reverse!.map { |name| File.join(directory, name) }.select { |path| File.exists?(File.join(path, "manifest.json")) }
     end
 
     def self.digest(content : String) : String

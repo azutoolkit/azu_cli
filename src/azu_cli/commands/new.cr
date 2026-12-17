@@ -123,7 +123,7 @@ module AzuCLI
         parser.on("--api", "Create API project (shorthand for --type api)") { @project_type = "api" }
         parser.on("--db DATABASE", "Database adapter (postgresql, mysql, sqlite) [default: sqlite]") { |db| @database = db }
         parser.on("--test TEST", "Test framework (spec, minitest) [default: spec]") { |test| @test_framework = test }
-        parser.on("--ci CI", "CI setup (\"GitHub Actions\" or \"None\") [default: GitHub Actions]") { |ci| @ci_setup = ci }
+        parser.on("--ci CI", "CI setup (\"GitHub Actions\" or \"None\") [default: GitHub Actions]") { |value| @ci_setup = value }
         parser.on("--no-ci", "Skip the CI workflow") { @ci_setup = "None" }
         parser.on("--frontend FRONTEND", "Frontend (#{AzuCLI::Generate::Frontend::KINDS.join(", ")}; web projects) [default: tailwind]") { |frontend| @frontend = frontend }
         parser.on("--docker", "Generate a Dockerfile and .dockerignore (web and api projects)") { @docker_support = true }
@@ -205,7 +205,7 @@ module AzuCLI
         # Validate key to prevent shell injection - only allow safe git config keys
         unless key.matches?(/^[a-z][a-z0-9.\-]*$/i)
           Logger.debug("Invalid git config key format: #{key}")
-          return nil
+          return
         end
 
         # Use Process.run for safer execution

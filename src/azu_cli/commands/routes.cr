@@ -83,8 +83,8 @@ module AzuCLI
 
       # The first namespace every endpoint is under ("DemoApp::"), "" when they do not share one.
       def self.shared_namespace(names : Array(String)) : String
-        first = names.first?.try { |name| name.split("::").first } || return ""
-        names.all? { |name| name.starts_with?("#{first}::") } ? "#{first}::" : ""
+        first = names.first?.try(&.split("::").first) || return ""
+        names.all?(&.starts_with?("#{first}::")) ? "#{first}::" : ""
       end
 
       private def app_file_path : String
@@ -93,14 +93,14 @@ module AzuCLI
 
       protected def help_notes : String
         <<-HELP
-        Lists the routes of the application: method, path, endpoint class, request and response types
-        and the template helpers Azu registers for the endpoint. The application's code is compiled
-        and loaded (the server is not started), so the first run takes as long as a build. That runs the
-        top-level code of src/<project>.cr (initializers, .env loading, database connections); do not point
-        it at a production environment.
+          Lists the routes of the application: method, path, endpoint class, request and response types
+          and the template helpers Azu registers for the endpoint. The application's code is compiled
+          and loaded (the server is not started), so the first run takes as long as a build. That runs the
+          top-level code of src/<project>.cr (initializers, .env loading, database connections); do not point
+          it at a production environment.
 
-        Exit codes: 0 success, 1 the application could not be loaded, 2 invalid usage.
-        HELP
+          Exit codes: 0 success, 1 the application could not be loaded, 2 invalid usage.
+          HELP
       end
 
       def examples : Array(String)

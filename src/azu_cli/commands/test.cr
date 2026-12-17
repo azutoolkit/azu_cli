@@ -97,7 +97,7 @@ module AzuCLI
         stdout.puts run.to_json
         return success("Tests passed") if code.zero?
         Result.error(run.compiled? ? "Tests failed" : "The specs did not compile", code)
-      rescue ex : File::NotFoundError
+      rescue File::NotFoundError
         Result.error("The crystal compiler is not on PATH")
       end
 
@@ -125,7 +125,7 @@ module AzuCLI
         else
           Result.error("Tests failed", status.exit_code.zero? ? 1 : status.exit_code)
         end
-      rescue ex : File::NotFoundError
+      rescue File::NotFoundError
         Result.error("The crystal compiler is not on PATH")
       end
 

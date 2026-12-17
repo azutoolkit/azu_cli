@@ -81,7 +81,6 @@ module AzuCLI
 
         # Create a temporary data migration runner script
         private def create_data_migration_runner_script(action : String, version : Int64? = nil, steps : Int32? = nil) : String
-          project_root = Dir.current
           scratch_prefix = ".azu_data_migrate_"
 
           script_content = String.build do |io|

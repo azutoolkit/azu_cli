@@ -11,7 +11,7 @@ module AzuCLI::Remote
       unless host.matches?(/\A(?:[A-Za-z0-9_][A-Za-z0-9_.-]*@)?[A-Za-z0-9][A-Za-z0-9_.-]*\z/)
         raise ArgumentError.new("--ssh must be a host alias or user@hostname; configure ports/jump hosts in ~/.ssh/config")
       end
-      unless snapshot.matches?(/\A\/[A-Za-z0-9_\/.:-]+\z/) && !snapshot.split('/').includes?("..")
+      if !snapshot.matches?(/\A\/[A-Za-z0-9_\/.:-]+\z/) || snapshot.split('/').includes?("..")
         raise ArgumentError.new("--snapshot must be an absolute path without spaces, traversal or shell characters")
       end
     end
@@ -47,14 +47,12 @@ module AzuCLI::Remote
       process.signal(Signal::KILL) if @stopped
       done = Channel(Process::Status | Exception).new(1)
       spawn do
-        begin
-          IO.copy(process.output, output)
-          done.send(process.wait)
-        rescue ex
-          process.signal(Signal::KILL) rescue nil
-          process.wait rescue nil
-          done.send(ex)
-        end
+        IO.copy(process.output, output)
+        done.send(process.wait)
+      rescue ex
+        process.signal(Signal::KILL) rescue nil
+        process.wait rescue nil
+        done.send(ex)
       end
       result = select
       when status = done.receive

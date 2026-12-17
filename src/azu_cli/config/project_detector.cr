@@ -10,7 +10,9 @@ module AzuCLI
 
     # Detect project type (web, api, cli)
     def detect_type : String
-      return @cached_type.not_nil! if @cached_type
+      if cached = @cached_type
+        return cached
+      end
 
       # A generated project names its type in the main target of shard.yml: web and api projects have the
       # same files (src/server.cr and src/api.cr are in both), so the files cannot tell them apart.
@@ -48,9 +50,9 @@ module AzuCLI
     # The type from the main target of shard.yml: src/api.cr is an API, src/server.cr a web app.
     private def type_from_shard : String?
       path = File.join(@project_path, "shard.yml")
-      return nil unless File.exists?(path)
+      return unless File.exists?(path)
 
-      targets = YAML.parse(File.read(path))["targets"]?.try(&.as_h?) || return nil
+      targets = YAML.parse(File.read(path))["targets"]?.try(&.as_h?) || return
       mains = targets.values.compact_map { |target| target.as_h?.try(&.[YAML::Any.new("main")]?).try(&.as_s?) }
       return "api" if mains.includes?("src/api.cr")
       return "web" if mains.includes?("src/server.cr")

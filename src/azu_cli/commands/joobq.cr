@@ -50,10 +50,10 @@ module AzuCLI::Commands
 
     protected def help_notes : String
       <<-HELP
-      The boot file configures JoobQ and optional workflow/history adapters without starting workers.
-      1-3 tabs; Tab switches pane; arrows/PgUp/PgDn scroll; r then y replays a selected dead letter.
-      Needs an interactive terminal; `azu jobs:status --json` is the same data for a script.
-      HELP
+        The boot file configures JoobQ and optional workflow/history adapters without starting workers.
+        1-3 tabs; Tab switches pane; arrows/PgUp/PgDn scroll; r then y replays a selected dead letter.
+        Needs an interactive terminal; `azu jobs:status --json` is the same data for a script.
+        HELP
     end
   end
 end

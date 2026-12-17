@@ -10,7 +10,7 @@ module AzuCLI
       directory "#{__DIR__}/../templates/middleware/tree"
 
       OUTPUT_DIR = "./src/middleware"
-      TYPES      = %w(authentication authorization logging cors rate_limiting custom)
+      TYPES      = %w[authentication authorization logging cors rate_limiting custom]
       NAME       = /\A[A-Z][A-Za-z0-9]*\z/
       # A path prefix as it is written into a string literal of the generated file.
       PATH = /\A\/[A-Za-z0-9_\-\.\/]*\z/

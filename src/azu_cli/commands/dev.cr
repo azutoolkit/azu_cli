@@ -114,28 +114,26 @@ module AzuCLI
         return if @jobs_opening || @jobs_controller
         @jobs_opening = true
         spawn do
-          begin
-            boot = "src/initializers/joobq.cr"
-            raise "No JoobQ initializer; run azu generate joobq" unless File.file?(boot)
-            emit(AzuCLI::JoobQDashboard::Notice.new("Compiling application JoobQ adapter"))
-            File.open(File::NULL, "w") do |output|
-              AzuCLI::JoobQDashboard::ProcessSource.open(boot, output: output) do |source|
-                unless @stopping
-                  controller = AzuCLI::JoobQDashboard::Controller.new(source, ->(event : UI::Message) { emit(event) })
-                  @jobs_controller = controller
-                  controller.start
-                  until @stopping
-                    sleep 250.milliseconds
-                  end
-                  controller.stop
+          boot = "src/initializers/joobq.cr"
+          raise "No JoobQ initializer; run azu generate joobq" unless File.file?(boot)
+          emit(AzuCLI::JoobQDashboard::Notice.new("Compiling application JoobQ adapter"))
+          File.open(File::NULL, "w") do |output|
+            AzuCLI::JoobQDashboard::ProcessSource.open(boot, output: output) do |source|
+              unless @stopping
+                controller = AzuCLI::JoobQDashboard::Controller.new(source, ->(event : UI::Message) { emit(event) })
+                @jobs_controller = controller
+                controller.start
+                until @stopping
+                  sleep 250.milliseconds
                 end
+                controller.stop
               end
             end
-          rescue ex
-            emit(AzuCLI::JoobQDashboard::Notice.new("Unavailable: #{ex.message}; use azu joobq for compiler diagnostics")) unless @stopping
-          ensure
-            @jobs_opening = false
           end
+        rescue ex
+          emit(AzuCLI::JoobQDashboard::Notice.new("Unavailable: #{ex.message}; use azu joobq for compiler diagnostics")) unless @stopping
+        ensure
+          @jobs_opening = false
         end
       end
 
@@ -426,28 +424,28 @@ module AzuCLI
 
       protected def help_notes : String
         <<-HELP
-        Builds the app (shards build, not a release build), runs it and watches for changes:
+          Builds the app (shards build, not a release build), runs it and watches for changes:
 
-          src/**, config/**, shard.yml, shard.lock   build, then restart. A failed build keeps the previous app
-                                                       running and prints the compiler's errors.
-          public/templates/**                         no build, no restart: templates are read from disk and the
-                                                       running app reloads them when template hot reload is on
-                                                       (default in development).
-          .env, .env.local, .env.<env>                restart without a build.
+            src/**, config/**, shard.yml, shard.lock   build, then restart. A failed build keeps the previous app
+                                                         running and prints the compiler's errors.
+            public/templates/**                         no build, no restart: templates are read from disk and the
+                                                         running app reloads them when template hot reload is on
+                                                         (default in development).
+            .env, .env.local, .env.<env>                restart without a build.
 
-        Changes are collected until the files have been quiet for the debounce time. Files are polled
-        (modification time and size); there is no file system event watcher. Ctrl-C or SIGTERM stops the
-        app (and a build in progress) before the command exits. The app's output goes to the terminal as the app
-        writes it. If the command itself is killed with SIGKILL nothing can stop the app: it keeps the port until you
-        end it (its pid is printed when it starts).
+          Changes are collected until the files have been quiet for the debounce time. Files are polled
+          (modification time and size); there is no file system event watcher. Ctrl-C or SIGTERM stops the
+          app (and a build in progress) before the command exits. The app's output goes to the terminal as the app
+          writes it. If the command itself is killed with SIGKILL nothing can stop the app: it keeps the port until you
+          end it (its pid is printed when it starts).
 
-        --ui is rich (the workspace HUD, the default on a terminal), mission (an alias for rich) or plain (lines).
+          --ui is rich (the workspace HUD, the default on a terminal), mission (an alias for rich) or plain (lines).
 
-        Exit codes: 0 stopped by Ctrl-C or SIGTERM, 1 not an Azu project, 2 invalid usage.
-        'azu serve' is the older command that builds with --production and also watches templates.
-        Mission HUD: g generates code, : composes a local command, Enter reviews, y executes.
-        Use 'azu connect --help' for a read-only production HUD over verified SSH.
-        HELP
+          Exit codes: 0 stopped by Ctrl-C or SIGTERM, 1 not an Azu project, 2 invalid usage.
+          'azu serve' is the older command that builds with --production and also watches templates.
+          Mission HUD: g generates code, : composes a local command, Enter reviews, y executes.
+          Use 'azu connect --help' for a read-only production HUD over verified SSH.
+          HELP
       end
 
       def examples : Array(String)

@@ -88,7 +88,7 @@ module AzuCLI
         when "plain" then Plain.new(output)
         when "rich"  then Rich.new(terminal || Terminal.detect(output.as?(IO::FileDescriptor) || STDOUT, env))
         else
-          terminal ||= output.as?(IO::FileDescriptor).try { |fd| Terminal.detect(fd, env) }
+          terminal ||= output.as?(IO::FileDescriptor).try { |descriptor| Terminal.detect(descriptor, env) }
           terminal && rich?(terminal, env) ? Rich.new(terminal) : Plain.new(output)
         end
       end
@@ -268,7 +268,7 @@ module AzuCLI
       end
 
       def note(message : String) : Nil
-        above { |output| output.puts colored(message, Token::Muted) }
+        above(&.puts(colored(message, Token::Muted)))
       end
 
       def warn(message : String) : Nil

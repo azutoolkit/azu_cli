@@ -58,25 +58,25 @@ module AzuCLI
 
       protected def help_notes : String
         <<-HELP
-        Checks, without changing anything:
-          crystal        Crystal is installed and not older than the `crystal:` of shard.yml
-          shards         shards is installed
-          dependencies   installed shards match shard.yml and shard.lock (shards check)
-          database       DATABASE_URL: a SQLite file is writable, a PostgreSQL/MySQL server accepts
-                         connections (3s timeout; credentials are not tried and never printed)
-          env            the variables .env.example leaves blank are set (names only, never values)
-          secrets        CSRF_SECRET / SESSION_SECRET are not placeholders or short; no secret in src/
-          port           PORT (default 4000) is free
-          docker         docker is installed (a warning only when the project has a Dockerfile)
-          gitignore      .env is git-ignored and not tracked
-          agents         AGENTS.md (optional), and the server .mcp.json starts is installed
+          Checks, without changing anything:
+            crystal        Crystal is installed and not older than the `crystal:` of shard.yml
+            shards         shards is installed
+            dependencies   installed shards match shard.yml and shard.lock (shards check)
+            database       DATABASE_URL: a SQLite file is writable, a PostgreSQL/MySQL server accepts
+                           connections (3s timeout; credentials are not tried and never printed)
+            env            the variables .env.example leaves blank are set (names only, never values)
+            secrets        CSRF_SECRET / SESSION_SECRET are not placeholders or short; no secret in src/
+            port           PORT (default 4000) is free
+            docker         docker is installed (a warning only when the project has a Dockerfile)
+            gitignore      .env is git-ignored and not tracked
+            agents         AGENTS.md (optional), and the server .mcp.json starts is installed
 
-        In production (CRYSTAL_ENV=production) the env and secrets problems are failures, not warnings.
+          In production (CRYSTAL_ENV=production) the env and secrets problems are failures, not warnings.
 
-        --json prints {"checks": [{id, status, message, hint}], "summary": {...}}.
+          --json prints {"checks": [{id, status, message, hint}], "summary": {...}}.
 
-        Exit codes: 0 no check failed (warnings allowed), 1 a check failed, 2 invalid usage.
-        HELP
+          Exit codes: 0 no check failed (warnings allowed), 1 a check failed, 2 invalid usage.
+          HELP
       end
 
       def examples : Array(String)

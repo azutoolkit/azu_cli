@@ -52,15 +52,15 @@ module AzuCLI
 
         protected def help_notes : String
           <<-HELP
-          Generates Crystal code from an OpenAPI 3.1 specification (YAML or JSON; 3.0 with limitations):
-            models in src/models/ from the component schemas
-            endpoints in src/endpoints/, requests in src/requests/ and responses in src/pages/ from the paths
+            Generates Crystal code from an OpenAPI 3.1 specification (YAML or JSON; 3.0 with limitations):
+              models in src/models/ from the component schemas
+              endpoints in src/endpoints/, requests in src/requests/ and responses in src/pages/ from the paths
 
-          An existing file is kept unless --force. A schema, property or path whose name is not a Crystal
-          name is refused.
+            An existing file is kept unless --force. A schema, property or path whose name is not a Crystal
+            name is refused.
 
-          Exit codes: 0 generated, 1 the specification could not be read or used, 2 invalid usage.
-          HELP
+            Exit codes: 0 generated, 1 the specification could not be read or used, 2 invalid usage.
+            HELP
         end
 
         def examples : Array(String)

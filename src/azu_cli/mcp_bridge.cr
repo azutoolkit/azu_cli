@@ -43,7 +43,7 @@ module AzuCLI
 
     def self.generate_plan(args : Array(String), project = Dir.current, executable = Process.executable_path || "azu") : JSON::Any
       raise "Generator type required" unless Commands::Generate::GENERATOR_TYPES.includes?(args.first?)
-      raise "Preview control flags are managed by MCP" if args.any? { |arg| %w(--yes --check --dry-run --help --ui).includes?(arg) || arg.starts_with?("--ui=") }
+      raise "Preview control flags are managed by MCP" if args.any? { |arg| %w[--yes --check --dry-run --help --ui].includes?(arg) || arg.starts_with?("--ui=") }
       args.each do |argument|
         value = argument.starts_with?("--") ? argument.split('=', 2).last : argument
         raise "Generator paths must stay inside the project" if Path[value].absolute? || value.split('/').includes?("..")
@@ -89,7 +89,7 @@ module AzuCLI
       raise "Unsupported plan" unless plan["version"].as_i == 1 && plan["project"].as_s == File.realpath(project)
       files = plan["files"].as_a
       raise "Too many files" if files.size > 500
-      raise "Duplicate paths" unless files.map(&.["path"].as_s).uniq.size == files.size
+      raise "Duplicate paths" unless files.map(&.["path"].as_s).uniq!.size == files.size
       files.each do |file|
         path = safe_path(project, file["path"].as_s)
         current = File.file?(path) ? Digest::SHA256.hexdigest(File.read(path)) : nil

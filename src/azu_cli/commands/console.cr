@@ -65,7 +65,7 @@ module AzuCLI
 
           puts #{"Azu console: #{Utils.project_module_name} is loaded. Type Crystal code; `exit` leaves.".inspect}
           debugger
-        CRYSTAL
+          CRYSTAL
       end
 
       private def run_console(app_file : String) : Result
@@ -85,21 +85,21 @@ module AzuCLI
 
       protected def help_notes : String
         <<-HELP
-        Loads the application (its server is not started) in Crystal's interpreter, `crystal i`, and stops
-        at a prompt where you can run Crystal code against it. `exit` leaves. Loading the application runs the
-        top-level code of src/<project>.cr (initializers, .env loading, database connections), and what you
-        type runs against whatever the environment points at: do not use it against production by accident.
+          Loads the application (its server is not started) in Crystal's interpreter, `crystal i`, and stops
+          at a prompt where you can run Crystal code against it. `exit` leaves. Loading the application runs the
+          top-level code of src/<project>.cr (initializers, .env loading, database connections), and what you
+          type runs against whatever the environment points at: do not use it against production by accident.
 
-        This is the interpreter, not a Rails-style console. Its limits:
-          * It needs a Crystal built with the interpreter (`crystal i --help` must work). The official
-            Docker images are built without it; this command then exits with 2 and says so.
-          * Code that links native libraries (SQLite, OpenSSL) runs only if the shared libraries are installed.
-          * The interpreter is slower than compiled code and does not support every Crystal feature.
-          * Nothing is reloaded: restart the console after changing code.
+          This is the interpreter, not a Rails-style console. Its limits:
+            * It needs a Crystal built with the interpreter (`crystal i --help` must work). The official
+              Docker images are built without it; this command then exits with 2 and says so.
+            * Code that links native libraries (SQLite, OpenSSL) runs only if the shared libraries are installed.
+            * The interpreter is slower than compiled code and does not support every Crystal feature.
+            * Nothing is reloaded: restart the console after changing code.
 
-        Exit codes: 0 the session ended, 1 the interpreter failed (its own status is in the message), 2 the interpreter is
-        not available or invalid usage.
-        HELP
+          Exit codes: 0 the session ended, 1 the interpreter failed (its own status is in the message), 2 the interpreter is
+          not available or invalid usage.
+          HELP
       end
 
       def examples : Array(String)

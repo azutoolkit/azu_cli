@@ -43,15 +43,13 @@ module AzuCLI::JoobQDashboard
     def initialize(binary : String)
       @process = ScratchFile.watch(Process.new(binary, input: Process::Redirect::Pipe, output: Process::Redirect::Pipe, error: Process::Redirect::Close))
       spawn do
-        begin
-          while line = @process.output.gets('\n', MAX_REPLY + 1)
-            raise IO::Error.new("JoobQ snapshot exceeds 1 MiB") if line.bytesize > MAX_REPLY
-            @replies.send(line.lchop("AZU_JOOBQ:")) if line.starts_with?("AZU_JOOBQ:")
-          end
-          @replies.send(IO::Error.new("JoobQ adapter exited"))
-        rescue ex
-          @replies.send(ex) unless @closed
+        while line = @process.output.gets('\n', MAX_REPLY + 1)
+          raise IO::Error.new("JoobQ snapshot exceeds 1 MiB") if line.bytesize > MAX_REPLY
+          @replies.send(line.lchop("AZU_JOOBQ:")) if line.starts_with?("AZU_JOOBQ:")
         end
+        @replies.send(IO::Error.new("JoobQ adapter exited"))
+      rescue ex
+        @replies.send(ex) unless @closed
       end
     end
 

@@ -7,7 +7,7 @@ module AzuCLI
     class Service < Resource
       directory "#{__DIR__}/../templates/scaffold/src/services"
       OUTPUT_DIR = "./src/services"
-      ACTIONS    = %w(create update destroy)
+      ACTIONS    = %w[create update destroy]
 
       getter? broadcast : Bool
 

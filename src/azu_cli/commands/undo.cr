@@ -68,13 +68,13 @@ module AzuCLI
 
       protected def help_notes : String
         <<-HELP
-        Reverts the last `azu generate` that wrote its files through the preview (on a terminal, or with --yes):
-        deletes the files it created and puts back the files it changed. A file you edited since it was generated
-        is left as it is and listed. The records live outside the project, in $XDG_STATE_HOME/azu (default
-        ~/.local/state/azu).
+          Reverts the last `azu generate` that wrote its files through the preview (on a terminal, or with --yes):
+          deletes the files it created and puts back the files it changed. A file you edited since it was generated
+          is left as it is and listed. The records live outside the project, in $XDG_STATE_HOME/azu (default
+          ~/.local/state/azu).
 
-        Exit codes: 0 done, 1 nothing to undo, 2 invalid usage.
-        HELP
+          Exit codes: 0 done, 1 nothing to undo, 2 invalid usage.
+          HELP
       end
 
       def examples : Array(String)

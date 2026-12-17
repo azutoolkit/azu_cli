@@ -52,7 +52,7 @@ The gates generate a real project with the built `bin/azu`, install its shards, 
 ```bash
 scripts/e2e_generated_app.sh web      # or: api
 E2E_DB=postgresql scripts/e2e_generated_app.sh web   # boots only, no database server
-scripts/e2e_docker.sh web             # needs a docker daemon, so CI does not run it
+scripts/e2e_docker.sh web             # needs a docker daemon; CI runs it as the docker-app job
 ```
 
 | Variable          | Effect                                                                                  |

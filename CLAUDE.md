@@ -471,7 +471,7 @@ Generators extend `Teeplate::FileTree`:
   mounted is `Azu::CONFIG.performance_monitor` (non-nil with `PERFORMANCE_MONITORING=true`, which `.env.development`
   sets and `.env.example` lists), never a `PerformanceMonitor.new`: the dashboard reads that one, so a monitor of its
   own records requests the dashboard never shows. The e2e checks `/dev-dashboard` lists requests
-- The generated app's `handlers` is `Array(HTTP::Handler)` (literal `of HTTP::Handler`): an array of a union of handler classes passed as `Array(HTTP::Handler)` is corrupted in optimized builds (IndexError / SIGSEGV at boot). `scripts/e2e_generated_app.sh` builds unoptimized, so only `scripts/e2e_docker.sh` (a `--release` build) catches this class of bug
+- The generated app's `handlers` is `Array(HTTP::Handler)` (literal `of HTTP::Handler`): an array of a union of handler classes passed as `Array(HTTP::Handler)` is corrupted in optimized builds (IndexError / SIGSEGV at boot). `scripts/e2e_generated_app.sh` builds unoptimized, so only `scripts/e2e_docker.sh` (a `--release` build, CI's `docker-app` job) catches this class of bug
 - Generated web apps mount `Azu::Handler::SecurityHeaders` (HSTS only with `Azu::CONFIG.tls?`) and, last, `Azu::Handler::Static.new(except: ["/templates"])` (web only) so `public/templates/*.jinja` is never served (whole-segment, case-insensitive, decoded and dot-segment-resolved match; a refused path falls through to the router's negotiated 404; the `except:` entries are validated by azu and raise `ArgumentError` when degenerate). Routes of your own under `/templates` still work (only the static file is hidden; the old DenyTemplates blocked every method; generated resource names avoid `Templates` through `Resource::RESERVED_NAMES`). Projects generated before this have their own `src/middleware/deny_templates.cr`: delete it and use `except:`. The e2e probes the spellings
 - The app requires `./db/schema` only: `src/db/seed.cr` would run on every boot (`azu db:migrate` requires the migrations itself)
 - The `Dockerfile` template starts with `FROM`, without a `# syntax=` line: that line makes BuildKit pull its frontend from the network
@@ -517,7 +517,8 @@ authentication, CSRF and cookie checks). `E2E_DB=postgresql` only boots (no data
 
 `scripts/e2e_docker.sh [web|api]` builds the generated `Dockerfile` with the host docker, runs the container, checks
 `/health` and `/`, the production guards (no `CSRF_SECRET` / `SESSION_SECRET` means exit with an error), the non-root
-user, the HEALTHCHECK and the `/data` volume. It needs a docker daemon, so CI does not run it.
+user, the HEALTHCHECK and the `/data` volume. It needs a docker daemon: CI runs it as the `docker-app` job (web and
+api), on the runner itself with a CLI built there, and it is among the release's `needs`.
 
 `scripts/e2e_browser_app.sh` drives a generated web app in real Chromium (scaffold CRUD, authentication, CSRF, a
 channel with two clients, a 390px viewport, no JavaScript, migrations, a restart). It needs Node, Redis and Python

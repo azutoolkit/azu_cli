@@ -150,7 +150,7 @@ module AzuCLI
       end
 
       def fill(rect : Rect, char : Char = ' ', style : UInt16 = 0_u16) : Nil
-        rect.h.times { |dy| rect.w.times { |dx| put(rect.x + dx, rect.y + dy, char, style) } }
+        rect.h.times { |row| rect.w.times { |column| put(rect.x + column, rect.y + row, char, style) } }
       end
 
       def hline(x : Int32, y : Int32, length : Int32, style : UInt16) : Nil

@@ -76,7 +76,7 @@ azu new my_app --no-ci                # skip the GitHub Actions workflow
 azu new my_app --frontend inertia-react   # Vite + Inertia 3 (needs Node 22+)
 ```
 
-`scripts/e2e_generated_app.sh` (CI) and `scripts/e2e_docker.sh` (needs a docker daemon) build and boot generated projects.
+`scripts/e2e_generated_app.sh` and `scripts/e2e_docker.sh` (needs a docker daemon) build and boot generated projects; CI runs both.
 
 For real browser acceptance, install Python Playwright (`python3 -m pip install playwright`), Chromium, Redis and Node.js 20+, then run `sh scripts/e2e_browser_app.sh` after building `bin/azu`. Set `CHROMIUM_PATH` if Chromium is not on `PATH`. It generates a disposable SQLite web app, rebuilds CSS before generating its pages, and clicks through navigation, product CRUD, mobile forms, registration, login and logout; checks chat broadcasts with browser WebSockets; and verifies incremental migration rollback/reapply, idempotence and session/data persistence across a server rebuild/restart. The retained temporary directory contains the app, screenshots, logs and a report. The private Playwright trace contains synthetic session/CSRF cookies; do not publish it. This is a local acceptance runner, separate from hosted CI and deployment validation.
 

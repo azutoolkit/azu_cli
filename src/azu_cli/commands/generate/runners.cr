@@ -471,7 +471,7 @@ module AzuCLI
       end
 
       # The generator for `--social`, nil without the option, or the reason it cannot run.
-      private def social_auth_generator : Generators::SocialAuth | Result | Nil
+      private def social_auth_generator : Generators::SocialAuth | Result?
         value = @options["social"]? || return
         if Dir.exists?("lib/authly") && !File.exists?("lib/authly/src/authly/social/jwks_cache.cr")
           return error("This project's authly does not verify social ID tokens: update it (`shards update authly`, #{Generators::SocialAuth::AUTHLY_VERSION}) and run again")

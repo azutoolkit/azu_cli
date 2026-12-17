@@ -76,14 +76,14 @@ module AzuCLI
 
         protected def help_notes : String
           <<-HELP
-          Writes the OpenAPI 3.1 document of the application: every route of an Azu::Endpoint (scopes and mounted
-          apps included), its parameters, request bodies with their validation rules, and response schemas. The
-          document is built by Azu::OpenAPI from the endpoint contracts, so the application's code is compiled
-          and loaded (the server is not started); the first run takes as long as a build. That runs the top-level
-          code of src/<project>.cr; do not point it at a production environment.
+            Writes the OpenAPI 3.1 document of the application: every route of an Azu::Endpoint (scopes and mounted
+            apps included), its parameters, request bodies with their validation rules, and response schemas. The
+            document is built by Azu::OpenAPI from the endpoint contracts, so the application's code is compiled
+            and loaded (the server is not started); the first run takes as long as a build. That runs the top-level
+            code of src/<project>.cr; do not point it at a production environment.
 
-          Exit codes: 0 success, 1 the application could not be loaded, 2 invalid usage.
-          HELP
+            Exit codes: 0 success, 1 the application could not be loaded, 2 invalid usage.
+            HELP
         end
 
         def examples : Array(String)

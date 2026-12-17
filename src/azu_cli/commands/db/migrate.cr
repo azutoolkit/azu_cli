@@ -120,7 +120,6 @@ module AzuCLI
 
         # Create a temporary migration runner script
         private def create_migration_runner_script(action : String, version : Int64? = nil, steps : Int32? = nil) : String
-          project_root = Dir.current
           scratch_prefix = ".azu_migrate_"
 
           script_content = String.build do |io|
@@ -228,7 +227,6 @@ module AzuCLI
 
         # Create test rollback script
         private def create_test_rollback_script(version : Int64) : String
-          project_root = Dir.current
           scratch_prefix = ".azu_test_rollback_"
 
           script_content = String.build do |io|

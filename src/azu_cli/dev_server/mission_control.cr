@@ -109,7 +109,7 @@ module AzuCLI::DevServer
     end
 
     def handoff : Proc(Nil)?
-      return nil if @read_only
+      return if @read_only
       @workspace.handoff
     end
 
@@ -346,7 +346,7 @@ module AzuCLI::DevServer
     end
 
     private def tabs : Array(Tab)
-      @read_only ? Tab.values.reject { |t| t.build? || t.commands? || t.console? || t.config? || t.errors? || t.generators? || t.serve? || t.doctor? } : Tab.values
+      @read_only ? Tab.values.reject { |item| item.build? || item.commands? || item.console? || item.config? || item.errors? || item.generators? || item.serve? || item.doctor? } : Tab.values
     end
 
     private def shortcut(section : Tab) : Char

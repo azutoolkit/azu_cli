@@ -39,7 +39,7 @@ module AzuCLI
             {method: route["method"], path: route["path"], endpoint: route["handler"], request: request, response: response}
           end
           puts "#{MARKER}\#{routes.to_json}"
-        CRYSTAL
+          CRYSTAL
       end
 
       # Entries from the output of the script; the app may log around the marker line.

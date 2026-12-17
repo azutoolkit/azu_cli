@@ -40,13 +40,13 @@ module AzuCLI
 
       protected def help_notes : String
         <<-HELP
-        AGENTS.md says how to discover the project (azu context --json), how to run the CLI without a terminal,
-        the everyday commands, where things are and the rules the generated code follows. CLAUDE.md imports it,
-        so Claude Code and the tools that read AGENTS.md share one file. Edit AGENTS.md freely afterwards: it is
-        yours. A file that exists is kept unless --force.
+          AGENTS.md says how to discover the project (azu context --json), how to run the CLI without a terminal,
+          the everyday commands, where things are and the rules the generated code follows. CLAUDE.md imports it,
+          so Claude Code and the tools that read AGENTS.md share one file. Edit AGENTS.md freely afterwards: it is
+          yours. A file that exists is kept unless --force.
 
-        Exit codes: 0 written, 1 not a project or nothing written, 2 invalid usage.
-        HELP
+          Exit codes: 0 written, 1 not a project or nothing written, 2 invalid usage.
+          HELP
       end
 
       def examples : Array(String)

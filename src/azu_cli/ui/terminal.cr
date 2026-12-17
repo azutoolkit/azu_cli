@@ -107,14 +107,12 @@ module AzuCLI
       # Raw mode on `input` for the block, and the screen put back whatever happens (an exception, Ctrl-C).
       def session(input : IO::FileDescriptor, full_screen : Bool, &)
         input.raw do
-          begin
-            output << "\e[?1049h" if full_screen # the alternate screen
-            output << "\e[?25l\e[?2004h"         # hide the cursor, bracketed paste
-            output.flush
-            yield
-          ensure
-            restore(full_screen)
-          end
+          output << "\e[?1049h" if full_screen # the alternate screen
+          output << "\e[?25l\e[?2004h"         # hide the cursor, bracketed paste
+          output.flush
+          yield
+        ensure
+          restore(full_screen)
         end
       end
 

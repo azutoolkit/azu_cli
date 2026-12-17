@@ -1,7 +1,7 @@
 #!/bin/sh
 # End-to-end gate for `azu new --docker --ci`: generate a project, build its Dockerfile with the host
-# docker, run the image and check it from the host. It needs a docker daemon, so it is a local script;
-# the CI job (which runs inside a crystal container) does not run it.
+# docker, run the image and check it from the host. It needs a docker daemon and an azu binary that runs on
+# the host: CI's `docker-app` job builds the CLI on the runner for it.
 #
 # What it checks: the Dockerfile and the workflow are generated; the image builds; the container runs
 # as a non-root user; /health and / answer; the development handlers are not mounted in production; a

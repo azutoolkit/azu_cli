@@ -72,7 +72,7 @@ module AzuCLI
           add.call("assets", "path", config.assets.path)
 
           puts "#{MARKER}\#{settings.to_json}"
-        CRYSTAL
+          CRYSTAL
       end
 
       # Settings from the output of the script; the app may log around the marker line.

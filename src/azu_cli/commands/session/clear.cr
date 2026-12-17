@@ -128,17 +128,17 @@ module AzuCLI
 
         protected def help_notes : String
           <<-HELP
-          Deletes the sessions kept in Redis: every #{REDIS_KEY_PATTERN} key in REDIS_URL's database, SCAN by SCAN,
-          including the sessions of other apps that share that database. It prints the target as
-          scheme://host:port/database (never the user or password) and asks first unless --force.
-          Without --backend, the backend is inferred only when src/initializers/session.cr is, as written, a
-          file `azu session:setup` or `azu generate auth` writes for this project (line ends and trailing blank
-          lines aside); SESSION_BACKEND is used only when that file does not exist. An edited initializer makes
-          it refuse: pass --backend. Cookie and memory sessions cannot be cleared from here: the command says
-          what to do instead, without asking.
+            Deletes the sessions kept in Redis: every #{REDIS_KEY_PATTERN} key in REDIS_URL's database, SCAN by SCAN,
+            including the sessions of other apps that share that database. It prints the target as
+            scheme://host:port/database (never the user or password) and asks first unless --force.
+            Without --backend, the backend is inferred only when src/initializers/session.cr is, as written, a
+            file `azu session:setup` or `azu generate auth` writes for this project (line ends and trailing blank
+            lines aside); SESSION_BACKEND is used only when that file does not exist. An edited initializer makes
+            it refuse: pass --backend. Cookie and memory sessions cannot be cleared from here: the command says
+            what to do instead, without asking.
 
-          Exit codes: 0 cleared, 1 not cleared, 2 invalid usage (also: no terminal to ask on, and no --force).
-          HELP
+            Exit codes: 0 cleared, 1 not cleared, 2 invalid usage (also: no terminal to ask on, and no --force).
+            HELP
         end
       end
     end

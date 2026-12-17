@@ -12,10 +12,10 @@ module AzuCLI
         def initialize(@line : Int32, @column : Int32, @message : String, @suggestion : String? = nil)
         end
 
-        def to_s : String
-          result = "Line #{@line}, Column #{@column}: #{@message}"
-          result += "\n  Suggestion: #{@suggestion}" if @suggestion
-          result
+        # The IO form, so interpolating an error prints its text and not the object.
+        def to_s(io : IO) : Nil
+          io << "Line " << @line << ", Column " << @column << ": " << @message
+          @suggestion.try { |suggestion| io << "\n  Suggestion: " << suggestion }
         end
       end
 
@@ -43,12 +43,12 @@ module AzuCLI
 
           unless @errors.empty?
             result << "Errors:"
-            @errors.each { |error| result << "  #{error.to_s}" }
+            @errors.each { |error| result << "  #{error}" }
           end
 
           unless @warnings.empty?
             result << "Warnings:"
-            @warnings.each { |warning| result << "  #{warning.to_s}" }
+            @warnings.each { |warning| result << "  #{warning}" }
           end
 
           result.join("\n")
@@ -149,8 +149,6 @@ module AzuCLI
 
         # Pattern: {{ function() with parameters }}
         if match = line.match(/\{\{\s*(\w+)\([^)]+\)\s*\}\}/)
-          function_name = match[1]
-
           suggestion = "Function calls are not supported in Jinja expressions. Use variables instead."
           result.add_error(ValidationError.new(
             line_number,

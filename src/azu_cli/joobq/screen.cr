@@ -58,8 +58,8 @@ module AzuCLI::JoobQDashboard
           end
         elsif event.char?('[') || event.char?(']')
           @tab = Tab.from_value((tab.value + (event.char?(']') ? 1 : -1)) % Tab.values.size)
-        elsif event.char?('1') || event.char?('2') || event.char?('3')
-          @tab = Tab.from_value(event.char.not_nil!.to_i - 1)
+        elsif (digit = event.char) && ('1'..'3').includes?(digit)
+          @tab = Tab.from_value(digit.to_i - 1)
         elsif tab.dlq? && event.char?('r') && !busy?
           item = dlq.selected_item
           if @replay_supported && item && !item.id.starts_with?("retry:")
@@ -148,7 +148,7 @@ module AzuCLI::JoobQDashboard
         end
       end
       inspector.draw(frame, body, tab.to_s, tab.workflows? ? "No active workflows · check runtime/history adapter" : "No entries")
-      stale = @last_snapshot.try { |at| Time.instant - at > 5.seconds } != false
+      stale = @last_snapshot.try { |taken| Time.instant - taken > 5.seconds } != false
       note = confirming.try { |id| "Replay #{id}? y confirms; any other key cancels" } || @notice
       frame.text(footer.x, footer.y, "#{stale ? "STALE · " : ""}#{note}", UI::Token::Muted, max: footer.w)
       frame.text(footer.x, footer.y + 1, "#{embedded ? "[ ]" : "1/2/3"} views · Tab details · ↑/↓ select · r replay DLQ#{embedded ? " · Ctrl-P navigate" : " · q quit"}", UI::Token::Blue, max: footer.w) if footer.h > 1

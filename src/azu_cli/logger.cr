@@ -22,8 +22,8 @@ module AzuCLI
       backend = create_backend(config)
 
       # Configure Crystal's logging system
-      ::Log.setup do |c|
-        c.bind "*", config.log_level, backend
+      ::Log.setup do |builder|
+        builder.bind "*", config.log_level, backend
       end
 
       @@log = ::Log.for("azu_cli")
@@ -77,7 +77,7 @@ module AzuCLI
     # Ensure logger is initialized
     private def log
       setup unless @@setup_done
-      @@log.not_nil!
+      @@log || raise "the logger is not set up"
     end
 
     # Standard log levels

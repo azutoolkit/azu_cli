@@ -111,7 +111,8 @@ module AzuCLI
 
       # 0.0 to 1.0 over the whole build.
       def fraction : Float64
-        within = (done && total && total.not_nil! > 0) ? done.not_nil! / total.not_nil! : 0.0
+        finished, expected = done, total
+        within = (finished && expected && expected > 0) ? finished / expected : 0.0
         ((step - 1) + within) / steps
       end
 
@@ -129,7 +130,7 @@ module AzuCLI
 
       def self.parse(output : String) : CompilerError
         lines = output.gsub('\r', '\n').lines.map(&.rstrip).reject { |line| line.empty? || CompilerProgress.parse(line) }
-        start = lines.rindex { |line| line.matches?(LOCATION) }
+        start = lines.rindex(&.matches?(LOCATION))
         match = start.try { |index| LOCATION.match(lines[index]) }
         excerpt = start ? lines[start..] : lines.last(12)
         new(match.try(&.[1]), match.try(&.[2].to_i), match.try(&.[3].to_i), excerpt.first(16))
@@ -184,7 +185,7 @@ module AzuCLI
           File.read(statm).split[1]?.try(&.to_i64?).try { |pages| pages * PAGE_SIZE }
         else
           output = `ps -o rss= -p #{pid.to_i} 2>/dev/null`.strip
-          output.to_i64?.try { |kb| kb * 1024 }
+          output.to_i64?.try { |kilobytes| kilobytes * 1024 }
         end
       rescue File::Error | IO::Error
         nil
@@ -230,7 +231,7 @@ module AzuCLI
 ', MAX_SNAPSHOT + 1)
           break if line.bytesize > MAX_SNAPSHOT
           snapshot = JSON.parse(line) rescue nil
-          on_snapshot.call(snapshot.not_nil!) if snapshot && self.class.valid_snapshot?(snapshot)
+          on_snapshot.call(snapshot) if snapshot && self.class.valid_snapshot?(snapshot)
         end
       rescue IO::Error
       ensure
@@ -245,12 +246,12 @@ module AzuCLI
         if stream = root["stream"]?
           return false unless stream.as_s? == "auth" && root["auth"]?.try(&.as_h?)
         end
-        %w(requests sql runtime auth dashboard database).each do |key|
+        %w[requests sql runtime auth dashboard database].each do |key|
           value = root[key]?
           next if value.nil? || value.raw.nil?
           fields = value.as_h?
           return false unless fields
-          %w(recent slowest n_plus_one).each do |list|
+          %w[recent slowest n_plus_one].each do |list|
             next unless rows = fields[list]?
             entries = rows.as_a?
             return false unless entries && entries.all?(&.as_h?)
@@ -345,7 +346,7 @@ module AzuCLI
             number(counts[at + 4]) + number(counts[at + 5]), number(counts[at + 6]) + number(counts[at + 7]))
         end.to_a
         Events::JobsSample.new(queues)
-      rescue ex
+      rescue
         # Do not expose connection credentials or raw exception payloads in the UI.
         Events::JobsSample.new([] of Events::Queue, "JoobQ metrics unavailable; check Redis connection and key types")
       ensure
