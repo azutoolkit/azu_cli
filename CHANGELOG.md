@@ -88,6 +88,9 @@
 - Fixed: `db:drop`, `db:reset`, `db:rollback` and `session:clear` no longer read an answer from stdin when it is
   not a terminal: without `--force` they end with exit code 2 and say which flag to pass, so a script or an
   agent never hangs or has a prompt answered by piped input.
+- Fixed: `db:drop` asks for confirmation before it asks the server whether the database exists, as `db:reset`
+  does: without a terminal and without `--force` it ends with exit code 2 also when the server does not answer
+  (it ended with 1 and a connection error).
 - Fixed: `--env` now decides the database name inferred from the project, also when `AZU_ENV` is exported
   (`AZU_ENV=production azu db:drop --env test` named the production database).
 - Added: `azu context [--json]` describes the project from its files, without compiling or running anything:

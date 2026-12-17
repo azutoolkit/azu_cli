@@ -67,4 +67,13 @@ describe "database connection URLs and identifiers" do
   it "answers a bad --database with exit code 2" do
     AzuCLI::CLI.new.run(["db:drop", "--database", %(x"; DROP DATABASE y; --), "--force"]).should eq(2)
   end
+
+  # The confirmation comes before the server is asked whether the database exists: a script that forgot --yes is
+  # told so (exit code 2) whether or not the server answers. Nothing listens on port 1.
+  it "asks for confirmation before it contacts the server" do
+    with_database_url("postgres://u:p@127.0.0.1:1/ledger") do
+      AzuCLI::CLI.new.run(["db:drop"]).should eq(2)
+      AzuCLI::CLI.new.run(["db:drop", "--yes"]).should eq(1)
+    end
+  end
 end

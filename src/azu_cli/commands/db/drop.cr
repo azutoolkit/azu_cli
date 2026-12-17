@@ -14,12 +14,14 @@ module AzuCLI
         def execute : Result
           db_name = @database_name || infer_database_name
 
-          unless database_exists?(db_name)
-            return error("Database '#{db_name}' does not exist")
-          end
-
+          # Before the server is asked anything: without a terminal and without --force this is a usage error,
+          # whether or not the database (or its server) is there.
           if refusal = confirmation("Drop database '#{db_name}'?", @force)
             return refusal
+          end
+
+          unless database_exists?(db_name)
+            return error("Database '#{db_name}' does not exist")
           end
 
           Logger.info("Dropping database '#{db_name}'...")
