@@ -9,6 +9,11 @@ import subprocess
 
 VERSION = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\Z")
 MANIFEST = re.compile(r"^version: ([0-9]+\.[0-9]+\.[0-9]+)[ \t]*$", re.MULTILINE)
+CHANGELOG = "CHANGELOG.md"
+UNRELEASED = re.compile(r"^## Unreleased(?P<topic> - .*)?[ \t]*$", re.MULTILINE)
+SECTION = re.compile(r"^## ", re.MULTILINE)
+# What a bump commit may change: the version, and the changelog it stamps.
+BUMP_FILES = (["shard.yml"], [CHANGELOG], [CHANGELOG, "shard.yml"])
 
 
 def run(*args, check=True):
@@ -31,6 +36,24 @@ def manifest(text):
         raise ValueError("shard.yml must declare exactly one unquoted version: major.minor.patch")
     version(matches[0])
     return matches[0]
+
+
+def stamp_changelog(text, value):
+    """Every `## Unreleased` section that has entries becomes `## v<value>`; a fresh one opens above them."""
+    def has_entries(match):
+        following = SECTION.search(text, match.end())
+        return bool(text[match.end():following.start() if following else len(text)].strip())
+
+    released = [match for match in UNRELEASED.finditer(text) if has_entries(match)]
+    if not released:
+        return text
+    spans = {match.span() for match in released}
+    # An empty Unreleased heading is dropped: the fresh one replaces it.
+    stamped = UNRELEASED.sub(
+        lambda match: f"## v{value}{match.group('topic') or ''}" if match.span() in spans else "\0", text)
+    stamped = re.sub(r"^\0\n+", "", stamped, flags=re.MULTILINE)
+    first = SECTION.search(stamped)
+    return stamped[:first.start()] + "## Unreleased\n\n" + stamped[first.start():]
 
 
 def next_version(declared, previous, messages):
@@ -83,7 +106,7 @@ def prepare(source, dry_run=False):
         parents = git("show", "-s", "--format=%P", commit).split()
         version_child = (parents == [source]
                          and git("show", "-s", "--format=%s", commit) == bump_message(tag[1:])
-                         and git("diff", "--name-only", source, commit).splitlines() == ["shard.yml"])
+                         and git("diff", "--name-only", source, commit).splitlines() in BUMP_FILES)
         if commit == source or version_child:
             if manifest(git("show", f"{commit}:shard.yml")) != tag[1:]:
                 raise ValueError("Existing release tag disagrees with its shard.yml")
@@ -107,11 +130,15 @@ def prepare(source, dry_run=False):
 
     text = Path("shard.yml").read_text()
     Path("shard.yml").write_text(MANIFEST.sub(f"version: {value}", text))
+    changelog = Path(CHANGELOG)
+    if changelog.is_file():
+        changelog.write_text(stamp_changelog(changelog.read_text(), value))
     git("config", "user.name", "github-actions[bot]")
     git("config", "user.email", "41898282+github-actions[bot]@users.noreply.github.com")
-    if git("diff", "--name-only", "--", "shard.yml"):
-        git("add", "shard.yml")
-        git("commit", "-m", bump_message(value), "--", "shard.yml")
+    changed = git("diff", "--name-only", "--", "shard.yml", CHANGELOG).splitlines()
+    if changed:
+        git("add", *changed)
+        git("commit", "-m", bump_message(value), "--", *changed)
     git("tag", tag)
     # A non-fast-forward or protection rejection cannot leave an orphan tag.
     pushed = run("git", "push", "--atomic", "origin", "HEAD:refs/heads/master", f"refs/tags/{tag}", check=False)
