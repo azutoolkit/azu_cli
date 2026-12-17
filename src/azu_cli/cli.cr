@@ -1,7 +1,5 @@
-require "topia"
-
 module AzuCLI
-  # Main CLI class using Topia framework
+  # Main CLI class
   class CLI
     @commands : Hash(String, Commands::Base.class) = {} of String => Commands::Base.class
     @plugins : Array(Plugins::Base) = [] of Plugins::Base
