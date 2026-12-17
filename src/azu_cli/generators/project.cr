@@ -153,24 +153,24 @@ module AzuCLI
         case database_adapter
         when "pg"
           <<-DEPS
-          pg:
-            github: will/crystal-pg
-        DEPS
+            pg:
+              github: will/crystal-pg
+            DEPS
         when "mysql"
           <<-DEPS
-          mysql:
-            github: crystal-lang/crystal-mysql
-        DEPS
+            mysql:
+              github: crystal-lang/crystal-mysql
+            DEPS
         when "sqlite3"
           <<-DEPS
-          sqlite3:
-            github: crystal-lang/crystal-sqlite3
-        DEPS
+            sqlite3:
+              github: crystal-lang/crystal-sqlite3
+            DEPS
         else
           <<-DEPS
-          pg:
-            github: will/crystal-pg
-        DEPS
+            pg:
+              github: will/crystal-pg
+            DEPS
         end
       end
 
@@ -181,9 +181,9 @@ module AzuCLI
           "" # Built into Crystal
         when "minitest"
           <<-DEPS
-          minitest:
-            github: ysbaddaden/minitest.cr
-        DEPS
+            minitest:
+              github: ysbaddaden/minitest.cr
+            DEPS
         else
           ""
         end
@@ -200,14 +200,14 @@ module AzuCLI
 
       # Packages the build needs: what the e2e CI job installs, plus the SQLite headers on SQLite.
       def build_packages : String
-        packages = %w(libreadline-dev libevent-dev libssl-dev libxml2-dev libyaml-dev libgmp-dev)
+        packages = %w[libreadline-dev libevent-dev libssl-dev libxml2-dev libyaml-dev libgmp-dev]
         packages << "libsqlite3-dev" if database_adapter == "sqlite3" && !cli_project?
         packages.join(" ")
       end
 
       # The shared libraries the release binary links against, and curl for the health check.
       def runtime_packages : String
-        packages = %w(ca-certificates curl tzdata libssl3t64 libyaml-0-2 libevent-2.1-7t64 libpcre2-8-0 libgc1 libxml2-16 libgmp10 zlib1g)
+        packages = %w[ca-certificates curl tzdata libssl3t64 libyaml-0-2 libevent-2.1-7t64 libpcre2-8-0 libgc1 libxml2-16 libgmp10 zlib1g]
         packages << "libsqlite3-0" if database_adapter == "sqlite3"
         packages.join(" ")
       end
@@ -295,7 +295,7 @@ module AzuCLI
       end
 
       # A cli project: the program, its specs and the project files; no server, database, jobs or assets.
-      CLI_FILES = %w(.editorconfig .gitignore .tool-versions LICENSE README.md shard.yml spec/spec_helper.cr .github/workflows/ci.yml)
+      CLI_FILES = %w[.editorconfig .gitignore .tool-versions LICENSE README.md shard.yml spec/spec_helper.cr .github/workflows/ci.yml]
 
       private def cli_files : Array(String)
         CLI_FILES + ["src/#{@project}.cr", "spec/#{@project}_spec.cr"]

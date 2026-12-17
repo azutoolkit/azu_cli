@@ -8,7 +8,7 @@ module AzuCLI
     class Page < Resource
       directory "#{__DIR__}/../templates/scaffold/src/pages"
       OUTPUT_DIR = "./src/pages"
-      ACTIONS    = %w(index show new edit)
+      ACTIONS    = %w[index show new edit]
 
       def page_struct_name : String
         "#{action_class}Page"
@@ -19,7 +19,7 @@ module AzuCLI
     class Response < Resource
       directory "#{__DIR__}/../templates/scaffold/src/responses"
       OUTPUT_DIR = "./src/responses"
-      ACTIONS    = %w(index show)
+      ACTIONS    = %w[index show]
 
       def response_struct_name : String
         "#{action_class}Response"

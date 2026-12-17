@@ -9,7 +9,7 @@ module AzuCLI::DevServer
     @overview_sql = Viewport.new
 
     private def overview_feed : Tab?
-      return nil unless @overview_feeds
+      return unless @overview_feeds
       case @overview_focus - @visible_cards.size
       when 0 then Tab::Logs
       when 1 then Tab::SQL

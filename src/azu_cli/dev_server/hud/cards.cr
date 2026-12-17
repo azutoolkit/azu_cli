@@ -209,7 +209,7 @@ module AzuCLI
       end
 
       private def draw_error(frame : Frame, body : Rect) : Nil
-        error = @error.not_nil!
+        error = @error || return
         g = frame.glyphs
         serving = @pid ? "the app keeps running the previous build (pid #{@pid})" : "the app is not running"
         badge = @last_build_seconds.try { |seconds| Widgets.duration(seconds) }

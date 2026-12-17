@@ -105,7 +105,7 @@ module AzuCLI
     # Why a name may not be set from a file, or nil when it may.
     private def self.refusal(name : String, listed : Set(String)) : String?
       return "it changes how processes start (set it in your shell)" if unsafe_name?(name)
-      return nil if app_name?(name) || listed.includes?(name)
+      return if app_name?(name) || listed.includes?(name)
 
       "it is not a known application setting (add it to .env.example to allow it)"
     end

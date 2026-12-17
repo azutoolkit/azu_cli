@@ -135,9 +135,9 @@ module AzuCLI
 
         private def get_applied_migrations : Array(String)
           migrations = [] of String
-          query_database("SELECT version FROM cql_schema_migrations ORDER BY version") do |rs|
-            rs.each do
-              migrations << rs.read(Int64).to_s
+          query_database("SELECT version FROM cql_schema_migrations ORDER BY version") do |rows|
+            rows.each do
+              migrations << rows.read(Int64).to_s
             end
           end
           migrations
@@ -147,9 +147,9 @@ module AzuCLI
 
         # Get when a migration was applied ("-" when CQL did not record a time)
         private def get_migration_applied_at(version : Int64) : String
-          query_database("SELECT created_at FROM cql_schema_migrations WHERE version = #{version}") do |rs|
-            rs.each do
-              return rs.read(String?).try { |time| time.empty? ? nil : time[0, 19] } || "-"
+          query_database("SELECT created_at FROM cql_schema_migrations WHERE version = #{version}") do |rows|
+            rows.each do
+              return rows.read(String?).try { |time| time.empty? ? nil : time[0, 19] } || "-"
             end
           end
           "-"

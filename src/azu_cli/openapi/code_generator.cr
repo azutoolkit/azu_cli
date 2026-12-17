@@ -70,7 +70,7 @@ module AzuCLI
         parts = path.split("/").reject(&.empty?)
 
         # Skip common prefixes like "api", "v1", "v2", etc.
-        resource = parts.find { |p| !p.match(/^(api|v\d+)$/) && !p.starts_with?("{") }
+        resource = parts.find { |part| !part.match(/^(api|v\d+)$/) && !part.starts_with?("{") }
 
         # `/user-profiles` is the resource `user_profiles`
         (resource || "default").tr("-", "_")

@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Changed: the 28 sections that the 0.1.67 release stamped with its own version carry the releases that shipped
+  them (read from the tags: the first release whose changelog has the section, and the last one that changed it
+  where entries were added later).
+- Added: CI builds the generated `Dockerfile` and runs the container (`scripts/e2e_docker.sh`, the `docker-app`
+  job, web and api). It is the only gate that compiles a generated app with `--release`, and it gates the release.
+- Changed: the lint baseline (`.ameba.yml`) went from 221 excluded files to 83. What is left is method complexity,
+  Bool accessors without `?`, and a few names that cannot change. No behaviour changed; generated config files
+  and the data migration template lost trailing blank lines and trailing spaces.
+
 ## v0.1.67
 
 - Changed: a release stamps this file. The bump commit renames every `## Unreleased` section that has entries
@@ -155,7 +164,7 @@ that were documented but never registered are gone, and new projects pin JoobQ `
   within a second and stayed behind after Ctrl-C.
 - Fixed: loading the specs no longer runs the CLI once (`AzuCLI.run` at the end of `src/azu_cli.cr`).
 
-## v0.1.67 - generated projects depend on azu 0.10 and session 1.1
+## v0.1.45 to v0.1.65 - generated projects depend on azu 0.10 and session 1.1
 
 - Changed: every new project requires azu `~> 1.6` (web and api projects required `~> 1.0.4`, which installed azu
   1.0.7). azu 1.6.0 is the first release with `azu/mail` and `azu/features`, so `azu generate mailer` and
@@ -238,7 +247,7 @@ that were documented but never registered are gone, and new projects pin JoobQ `
   to move, after reading azu's `docs/reference/breaking-changes.md`. `cql` (exactly 0.0.604) and `joobq` (`~> 0.4.2`)
   are unchanged
 
-## v0.1.67 - Terminal UI: the azu new wizard, the azu dev dashboard, previews for azu generate
+## v0.1.44 to v0.1.50 - Terminal UI: the azu new wizard, the azu dev dashboard, previews for azu generate
 
 - Added: `src/azu_cli/ui`, a terminal UI engine built on the standard library only: terminal detection (color depth from
   `COLORTERM`/`TERM`, `NO_COLOR`, `FORCE_COLOR`, UTF-8 and CJK locales), design tokens with a 16/256/true-color mapping
@@ -281,7 +290,7 @@ that were documented but never registered are gone, and new projects pin JoobQ `
   completed" are debug lines now (`--debug`), and the success summary is not repeated after a card
 - Changed: the CLI's log output is synchronous, so a log line is never written in the middle of a live card
 
-## v0.1.67 - `azu new` defaults to SQLite
+## v0.1.43 - `azu new` defaults to SQLite
 
 - Changed (visible default): `azu new` uses SQLite instead of PostgreSQL when `--db` is not given (also the default
   of the interactive prompt and of `Generate::Project`). A new project depends on `sqlite3 ~> 0.24.0` instead of
@@ -300,12 +309,12 @@ that were documented but never registered are gone, and new projects pin JoobQ `
 - Changed: `scripts/e2e_generated_app.sh` passes no `--db` when `E2E_DB` is unset, so it tests the default (and
   checks it is SQLite); `E2E_DB=sqlite|postgresql|mysql` still passes `--db`
 
-## v0.1.67 - CI runs the JoobQ round trip
+## v0.1.42 - CI runs the JoobQ round trip
 
 - Changed: the `generated-app` CI job has a `redis:7` service and sets `E2E_REDIS_URL`, so
   `scripts/e2e_generated_app.sh` runs a generated job through a worker in CI; before, CI only type-checked it
 
-## v0.1.67 - `azu new --type cli` generates a cli project
+## v0.1.41 - `azu new --type cli` generates a cli project
 
 - Fixed: `azu new --type cli` generated the whole web project (`src/server.cr`, endpoints, pages, `src/worker.cr`,
   the database initializer and schema, `.env` with a CSRF secret, `public/`, `config/`) next to the program, and a
@@ -317,14 +326,14 @@ that were documented but never registered are gone, and new projects pin JoobQ `
 - Changed: `scripts/e2e_generated_app.sh cli` generates a cli project, checks it has none of the web files, runs its
   specs, `shards build`s it and runs `--help`, `--version` and `--hello`
 
-## v0.1.67 - Generated pages render in the browser
+## v0.1.40 - Generated pages render in the browser
 
 - Fixed: every page of a generated app (`/`, the scaffold pages, `/login`, `/register`, `/account`) showed in the browser as HTML source. The pages included a plain `Azu::Response`, whose `write_to` writes the body and no Content-Type, and the generated app mounts `Azu::Handler::SecurityHeaders`, whose `X-Content-Type-Options: nosniff` stops the browser from guessing. The generated pages now include `Azu::Response::Negotiable` and define `render_html`, the JSON answers (`/health`, the API scaffold's responses, the `azu openapi:generate` responses) define `render_json`: Negotiable sets `text/html; charset=utf-8` or `application/json` and `Vary: Accept`
 - Changed (behaviour): a request that accepts none of a response's formats answers 406 before `call` runs, e.g. `Accept: application/json` (or `?format=json`) for an HTML page. Browsers, `curl` and a missing `Accept` get the page as before
 - Changed: `scripts/e2e_generated_app.sh` checks the Content-Type of `/`, `/health`, the scaffold pages (web: HTML, api: JSON), `/login` and `/register`
 - Migration for apps generated before: in `src/pages` and `src/responses`, replace `include Azu::Response` by `include Azu::Response::Negotiable`, and `def render` by `def render_html : String` (a page) or `def render_json : String` (a JSON answer). From the project directory, on macOS or Linux: `files=$(grep -rlx '    include Azu::Response' src/pages src/responses 2>/dev/null); [ -n "$files" ] && perl -0pi -e 'my $fmt = /to_json/ ? "json" : "html"; s/^    include Azu::Response\n/    include Azu::Response::Negotiable\n/m; s/^    def render( : String)?\n/    def render_$fmt : String\n/m' $files`, then rebuild
 
-## v0.1.67 - `session:setup` refuses what would break the app; `session:clear` honours `--backend`
+## v0.1.39 - `session:setup` refuses what would break the app; `session:clear` honours `--backend`
 
 - Fixed: `azu session:setup` run again replaced nothing but reported success; with `--force` after `azu generate auth`
   it replaced auth's initializer, dropping `user_id` and `authenticated?`, and the app no longer compiled. It now
@@ -362,12 +371,12 @@ that were documented but never registered are gone, and new projects pin JoobQ `
 - Docs: `docs/commands/session.md` used `Session.session.authenticate`, which the session shard does not have; it
   shows `Session.session.regenerate_id`, as the generated authentication does
 
-## v0.1.67 - azu new usage errors, e2e_docker CA path
+## v0.1.38 - azu new usage errors, e2e_docker CA path
 
 - Fixed: `azu new` with an unknown `--type`, an unknown `--ci` or `--docker` for a cli project exits with 2 (invalid usage), like the other usage errors; it exited with 1
 - Fixed: `scripts/e2e_docker.sh` resolves a relative `E2E_DOCKER_CA` before it changes directory; a relative path failed with "E2E_DOCKER_CA is not a file"
 
-## v0.1.67 - JoobQ code that compiles and runs against joobq 0.4.2
+## v0.1.37 - JoobQ code that compiles and runs against joobq 0.4.2
 
 - Fixed: the JoobQ code azu writes called API that joobq 0.4.2 does not have, so it did not compile. Jobs (`azu generate job`, the example job of `azu generate joobq`, the mailer job) set `@expires` to a number of seconds (`Int32`), while JoobQ's `expires` is the `Int64` Unix time in milliseconds when the job expires: they now write `<span>.from_now.to_unix_ms`. The worker of `azu generate joobq` called `JoobQ::Worker.start` and the one of `azu new` logged `JoobQ.config.redis_url`; both start the queues with `JoobQ.forge` and stop on INT and TERM
 - Fixed: queues. `JoobQ.forge` starts the queues of `config.queue_configs` (via `QueueFactory`); the `queue` macro of `JoobQ.configure` fills `config.queues`, which `forge` never reads in 0.4.2. The initializers, the job template and `azu generate job`'s next steps now give a job a queue with `JoobQ::QueueFactory.register_job_type(Job)` and `JoobQ.config.queue_configs["default"] = {job_class_name: "Job", workers: 2, throttle: nil}`
@@ -377,21 +386,21 @@ that were documented but never registered are gone, and new projects pin JoobQ `
 - Changed: `scripts/e2e_generated_app.sh` generates a job with a queue and type-checks (`crystal build --no-codegen`) the worker of `azu new`, then the files of `azu generate joobq --force`; with `E2E_REDIS_URL` it also builds a worker that enqueues the job, checks the job ran, and that SIGTERM stops the worker
 - Migration for apps generated before: in jobs, replace `@expires = N.<unit>.total_seconds.to_i` by `@expires = N.<unit>.from_now.to_unix_ms`; in `src/worker.cr` replace `JoobQ::Worker.start` or the `JoobQ.config.redis_url` line by `JoobQ.forge`; remove `config.redis_url = ...` and map your Redis URL to `REDIS_HOST`/`REDIS_PORT`/`REDIS_PASS` before `require "joobq"`; replace `queue "name", n, Job` in `JoobQ.configure` by the two queue lines above
 
-## v0.1.67 - First run: db:migrate and the port
+## v0.1.36 - First run: db:migrate and the port
 
 - Fixed: `azu db:migrate` straight after `azu new` failed. On SQLite it now creates the database file when it is missing (as `azu db:create` does); a server database (PostgreSQL, MySQL) is never created by `db:migrate`, which still stops and says to run `azu db:create` or `azu db:setup`. A project without a migration yet is no longer an error: `db:migrate` (and so `db:setup`) answers "No migrations to run" with exit 0. `--dry-run` creates nothing (it reports the file it would create). `db:verify` and `db:rollback` still stop when there is no migration
 - Fixed: the next steps of `azu new` said `Visit: http://localhost:3000`; the app listens on 4000 (azu's default, the `PORT` of the generated `.env`). They now read cd, `azu db:setup`, `azu serve`, `http://localhost:4000` (a server database adds that it must be running), and the generated README, `config/openapi.yml`, `config/api.yml`, the mailer preview comment and the docs say 4000
 - Changed: the port lives in one place, `AzuCLI::Config::Ports::DEV_SERVER`: the project templates (`.env`, `.env.example`, `Dockerfile`, `config/azu.yml`, README), `azu serve`, `azu dev`, `azu doctor` and the hints read it
 - Changed: `scripts/e2e_generated_app.sh` checks that `azu new` points at the `PORT` of `.env` and, on SQLite, runs `azu db:migrate` right after `azu new`
 
-## v0.1.67 - A module name of your own (`azu new --module`)
+## v0.1.35 - A module name of your own (`azu new --module`)
 
 - Fixed: `azu new` put the welcome template under the project name (`public/templates/<project>/welcome/index_page.jinja`), while Azu looks for `<Module>::Welcome::IndexPage` under the module name underscored (`Azu::Templates::Renderable#page_path`). Whenever the two differ, `GET /` answered 500 with `Crinja::TemplateNotFoundError`: with `--module BlogApp` for `blog`, a hyphenated name (`blog-app` gives `BlogApp`, so `blog_app/`), or `myapp` with `MyApp`. The template now goes to `public/templates/<module_name.underscore>/`, the folder the scaffold and auth generators already use
 - Fixed: the generators run inside a project (scaffold, auth, channel, `azu console`) took the module from the shard name (`blog` gave `Blog`), so in a project made with `--module BlogApp` a scaffold wrote `module Blog` and `BlogDB`, which do not compile. `Utils.project_module_name` now reads the module `src/<project>.cr` declares and falls back to the shard name in PascalCase
 - Verified: `azu new blog --module BlogApp --db sqlite` with `azu generate scaffold Post title:string` compiles and answers 200 on `/` and `/posts`
 - Migration for apps generated before: if `public/templates/<project>/welcome/` is not the module name underscored, move `index_page.jinja` to `public/templates/<module_name.underscore>/welcome/` (for `BlogApp`, `public/templates/blog_app/welcome/`); files an older CLI generated with the shard-name module (`module Blog` in a `BlogApp` app) need `module BlogApp` (and `BlogAppDB`)
 
-## v0.1.67 - `session:setup` writes code that compiles
+## v0.1.34 - `session:setup` writes code that compiles
 
 - Fixed: `azu session:setup` generated an initializer against an API the session shard does not have
   (`Session::Session.new`, `Session::Middleware`, `Session::DatabaseStore`, `Azu.use`) with a random secret written into
@@ -403,13 +412,13 @@ that were documented but never registered are gone, and new projects pin JoobQ `
   sessions it explains that changing `SESSION_SECRET` ends them
 - Docs: `docs/commands/session.md` rewritten to what the commands do
 
-## v0.1.67 - The development dashboard shows requests
+## v0.1.33 - The development dashboard shows requests
 
 - Fixed: the development dashboard of a generated app (`/dev-dashboard`) never showed a request. `dev_handlers` mounted a `PerformanceMonitor.new` of its own, while `DevDashboard` reads `Azu::CONFIG.performance_monitor`, which is nil unless `PERFORMANCE_MONITORING=true`. `dev_handlers` now mounts `Azu::CONFIG.performance_monitor` when it exists, the generated `.env.development` sets `PERFORMANCE_MONITORING=true` and `.env.example` lists it
 - Changed: `scripts/e2e_generated_app.sh` checks that `/dev-dashboard` counts the requests sent before it, and unsets `CRYSTAL_ENV` and `PERFORMANCE_MONITORING` from the caller's shell
 - Migration for apps generated before: in `def self.dev_handlers`, replace `[Azu::Handler::DevDashboard.new, Azu::Handler::PerformanceMonitor.new] of HTTP::Handler` by building `[Azu::Handler::DevDashboard.new] of HTTP::Handler` and appending `Azu::CONFIG.performance_monitor` when it is not nil; add `PERFORMANCE_MONITORING=true` to `.env.development` and `# PERFORMANCE_MONITORING=true` to `.env.example`
 
-## v0.1.67 - One Crystal floor: 1.22.1
+## v0.1.31 to v0.1.32 - One Crystal floor: 1.22.1
 
 - Changed (floor): the CLI (`shard.yml`) and the generated projects (`crystal: '>= 1.22.1'` in the project template) now declare `crystal: '>= 1.22.1'`, replacing `>= 1.19.1`. azu 0.5.124 and newer (azutoolkit/azu#227) need Crystal 1.22.1 and generated apps resolve `azu ~> 0.5.118` to the newest 0.5.x, so the old declared floor no longer matched what is built, and `azu doctor` printed OK on 1.19.1 while the azu dependency does not support it (shards only warns `may be incompatible with Crystal` for a dependency's `crystal:` line, installs anyway, and never enforces the root shard's own `crystal:` line; checked with a path dependency requiring `>= 99.0.0` on 1.22.1). `azu doctor` reads the floor from the project's `shard.yml`, so it now fails below 1.22.1 and asks for an upgrade
 - Changed: the generated `Dockerfile` and CI workflow, the CLI's Makefile and CI, and `scripts/e2e_generated_app.sh` run `shards install` without `--ignore-crystal-version` (the flag is no longer needed because the declared floor matches what is built); the dependency constraints check passes with cql 0.0.604, pg/mysql/sqlite3 and crystal-db 0.15 on 1.22.1
@@ -419,13 +428,13 @@ that were documented but never registered are gone, and new projects pin JoobQ `
 - Docs: removed the pages for the `shard` and `readme` generators (`azu generate shard|readme` and `--crystal-version` are not registered commands) and the stale Crystal 1.15 to 1.19 mentions (Docker examples, compatibility table, contributing, doctor output)
 - Migration for apps generated before: set `crystal: '>= 1.22.1'` in `shard.yml` (azu 0.5.124+ is unsupported on older compilers, although shards only warns) and drop `--ignore-crystal-version` from your Dockerfile and CI
 
-## v0.1.67 - Crystal 1.22.1
+## v0.1.30 to v0.1.44 - Crystal 1.22.1
 
 - Changed: `Generate::Project::CRYSTAL_VERSION` is 1.22.1: generated projects get `.tool-versions` `crystal 1.22.1`, a Dockerfile `FROM crystallang/crystal:1.22.1` and a CI workflow in that container. The generated `shard.yml` declared `crystal: '>= 1.19.1'` at that point; the section above raises it to `'>= 1.22.1'` (azu 0.5.124+ needs it; cql 0.0.604 needs 1.12.2). This repository's `.tool-versions` is 1.22.1 too
 - Changed: the CI matrix ran 1.19.1, 1.22.1 (primary) and latest at that point (the 1.19.1 legs are gone, see above); the generated-app jobs run web on all three and api on 1.22.1
 - Verified on 1.22.1: format check, `shards build`, the full spec suite and `scripts/e2e_generated_app.sh web` and `api`. The build prints five deprecation warnings (`Time.instant`, `Process::Status#exit_signal`), no error
 
-## v0.1.67 - Review of the loopback PR
+## v0.1.27 to v0.1.29 - Review of the loopback PR
 
 - Changed: generated web apps keep `public/templates` unserved with `Azu::Handler::Static.new(except: ["/templates"])` (azu v0.5.116, azutoolkit/azu#212) instead of the generated `DenyTemplates` handler; `src/middleware/deny_templates.cr` is no longer generated and the handler chain keeps its order (RequestId, dev handlers, Logger, Rescuer, SecurityHeaders, Static) and the literal `] of HTTP::Handler`. A refused path falls through to the router, so azu's negotiated 404 answers it; the match is per whole segment, case-insensitive, with backslashes as separators and dot segments resolved
 - Changed (behaviour, compared with the `DenyTemplates` of #25): `/templates` is never served from `public/`, but routes of your own under `/templates` now work, because Static passes the request on to the router; `DenyTemplates` answered 404 for every method. The generators still avoid the name (`Resource::RESERVED_NAMES` includes `Templates`)
@@ -439,13 +448,13 @@ that were documented but never registered are gone, and new projects pin JoobQ `
 - Changed: `azu serve` reads the environment case-insensitively and knows `[::]`/`0:0:0:0:0:0:0:0` as all interfaces and `[::1]` as bracketed; the template comments say HSTS needs `Azu::CONFIG.tls?` (a TLS-terminating proxy adds it) and that `/templates` is reserved
 - Fixed: generated web apps no longer serve the Jinja sources in `public/templates` through Static: a generated `DenyTemplates` handler (before Static) answers azu's 404 for any path under `/templates` (decoded, normalised, case-insensitive); it becomes `Static.new(except: ["/templates"])` once azu releases that option
 
-## v0.1.67 - Loopback default, review round
+## v0.1.26 to v0.1.27 - Loopback default, review round
 
 - Fixed: the generated web app serves `public/` with `Azu::Handler::Static` in its handler chain (after the logger, before the router) instead of a `/*` route: a missing file now gets azu's negotiated 404, not the bare stdlib `text/plain` one
 - Changed: generated apps require azu `~> 0.5.112` (v0.5.111 is the first release with the loopback default and `Azu::App#start`; v0.5.112 adds start-once and the container warning)
 - Changed: the generated `.env` no longer sets `HOST` (azu binds `127.0.0.1` in development and `0.0.0.0` elsewhere); `.env.example` lists it commented; `azu serve` passes `HOST` to the app only when `HOST` is set or `--host` is given
 
-## v0.1.67 - Review fixes, round 2
+## v0.1.24 - Review fixes, round 2
 
 - Fixed: `azu doctor` no longer prints a piece of a password when an `@` follows a `?` or `#` in `DATABASE_URL`; it warns and asks for percent-encoding instead
 - Fixed: `azu doctor` no longer reads `user:password` as `host:port` when a URL has no `@` (`postgres://user:secret`, `postgres://user:12345678`): it warns without printing a host; a port outside 1-65535 fails
@@ -453,14 +462,14 @@ that were documented but never registered are gone, and new projects pin JoobQ `
 - Fixed: Ctrl-C/SIGTERM during `azu routes` also stops the `crystal run` it started (exit 130/143); scratch files are created with `O_EXCL` under a random name (a planted file or symlink is skipped); `azu dev` stopped while a build is only starting no longer orphans the build and logs no failure during shutdown
 - Fixed: formatting differences between Crystal 1.19.1 and latest that failed CI on 1.19.1
 
-## v0.1.67 - Review fixes for the development commands
+## v0.1.24 - Review fixes for the development commands
 
 - Fixed: `azu doctor` printed pieces of a database password (or the user) for URLs it could not parse as intended (`user:pw@host/db`, a password with `/`, `:` or `@`); it now cuts the URL at its last `@` first and prints only known schemes, host, port and a plain database name
 - Fixed: generated sign-in counts the client address before the address+email key, so a blocked address cannot evict per-email counters
 - Changed: the scratch files of `azu routes` and `azu console` are created exclusively with random names, owner-only, and removed on Ctrl-C/SIGTERM too; `azu console` reports a failing interpreter as exit 1
 - Fixed: `azu dev` starts no app after SIGTERM, names a signal exit instead of crashing, and stops the compiler without `pgrep`; `azu doctor` reads a `crystal:` range like `< 2.0, >= 1.19` correctly
 
-## v0.1.67 - Development commands and sign-in throttling
+## v0.1.23 - Development commands and sign-in throttling
 
 - Added: `azu dev` runs the app and rebuilds it (`shards build`, not a release build) and restarts it when `src/`, `config/`, `shard.yml` or `shard.lock` change. Changes are polled (no new dependency) and debounced; a failed build prints the compiler output and keeps the previous app running; `public/templates/**` changes trigger no build (the running app reloads templates when template hot reload is on, the default in development); `.env*` changes restart without a build; SIGINT/SIGTERM stop the app before the command exits
 - Added: `azu routes` lists the routes of the app (method, path, endpoint, request and response types, template helpers) by compiling and running a small script against `Router#route_info`; `--format json`, `--method`, `--path`
@@ -469,7 +478,7 @@ that were documented but never registered are gone, and new projects pin JoobQ `
 - Added: the generated authentication throttles sign-in (5 attempts per window for an address and email, 20 for an address with any email; never a counter per email alone, which would let a stranger lock an account out) and sign-up (5 per address) with a 429 and `Retry-After`; `AUTH_THROTTLE_LOGIN`, `AUTH_THROTTLE_ADDRESS`, `AUTH_THROTTLE_REGISTER`, `AUTH_THROTTLE_WINDOW`, `AUTH_THROTTLE_TRUST_PROXY`. It is a small generated counter (`AuthThrottle`) because `Azu::Handler::Throttle` keys by address only and applies to every path
 - Changed: commands can answer with an exit code (`Result#exit_code`); the CLI no longer prints empty result messages, and the plugin load lines are debug messages, so a command's stdout carries only its data (`azu routes --format json` is JSON)
 
-## v0.1.67 - One config story (`.env`)
+## v0.1.21 to v0.1.22 - One config story (`.env`)
 
 **The generated `shard.yml` now requires `azu ~> 0.5.99`, the first release that contains `Azu::Env` (azutoolkit/azu#163) and, from 0.5.93, the SQLite pragmas of azutoolkit/azu#152.**
 
@@ -478,12 +487,12 @@ that were documented but never registered are gone, and new projects pin JoobQ `
 - Security (best effort, not a sandbox): the CLI loads the `.env*` of the project it runs in, so it always skips the names that change how processes start (`LD_*`, `DYLD_*`, `PATH`, `SHELL`, `HOME`, `TMPDIR`, `CC`, `CXX`, `CPP`, `*FLAGS`, `CPATH`, `LIBRARY_PATH`, `PKG_CONFIG*`, `SHARDS_*`, `GIT_*`, `CRYSTAL_*` except `CRYSTAL_ENV`/`CRYSTAL_LOG_*`, `DOCKER_*`, `COMPOSE_*`, `SSH_*`, proxy and certificate variables, `EDITOR`/`VISUAL`/`PAGER`/`BROWSER`, `PYTHON*`/`PERL5*`/`RUBY*`/`NODE_OPTIONS`, `XDG_*`, `*FLAGS`, `LDLIBS`, TLS/resolver, `GEM_*`/`BUNDLE_*`/`NPM_CONFIG_*`/`CARGO_*`/`HOMEBREW_*`, `LANG`/`LC_*`/`TZ`, `USER`/`LOGNAME`/`PWD`, `AZU_OUTPUT_PATH`/`AZU_TEMPLATES_PATH`, ...) and applies any other name only when it looks like an application setting (`DATABASE_URL`, `PORT`, `*_SECRET`, `*_URL`, ...) or the project's `.env.example` lists it; a skipped name is reported on STDERR (name only). `.env.example` is not a security gate (a hostile repository controls it too); only the denylist protects. This does not make an untrusted checkout safe: `serve`, `test`, `db:*` and `generate` run the project's own code. `azu generate auth` does not write `SESSION_SECRET` into a `.env` that is a symlink (it warns). Files over 1 MB are refused; the generated `.env` is mode 0600 from creation; `--env`/`-e` (not a value starting with `-`, nothing after `--`) and `azu test` pick `.env.<env>` before loading, so `azu serve --env production` and `azu test` no longer hand the app the development `DATABASE_URL`; `azu test` warns when a shell `DATABASE_URL` wins and runs the specs with `CRYSTAL_ENV=test`; `Config#environment` falls back to `CRYSTAL_ENV`
 - Changed: generated `DATABASE_URL` moved from `.env` to the committed `.env.development` and `.env.test` (specs no longer open the development database); `azu new` also writes a committed `.env.example`; `.env.local` is git-ignored. The empty `SSL_*` and `PERFORMANCE_MONITORING` lines are gone from `.env`: once `.env` is loaded, an empty `SSL_MODE` would have replaced the `none` default
 
-## v0.1.67 - CQL 0.0.604
+## v0.1.20 to v0.1.22 - CQL 0.0.604
 
 - Changed: generated projects pin `cql` to exactly 0.0.604 (was 0.0.541) and the drivers to `pg ~> 0.31.0`, `mysql ~> 0.18.0` and `sqlite3 ~> 0.24.0` (each needs crystal-db `~> 0.15.0`, so `db` stays implicit), instead of floating to the latest releases. The stale "unpin once cql supports crystal-db 0.15" TODO is replaced by a note on how to bump. The TODO blamed `CQL::Postgres::Connection#driver_name`, which is absent in cql tag v0.0.562 and present from v0.0.565 (checked in the cql repository); the CLI itself already builds with cql 0.0.578 on crystal-db 0.15, and the e2e gates pass on SQLite (web, api) and PostgreSQL (web) with cql 0.0.604
 - Note: foreign keys on and WAL for generated SQLite apps need an azu release that contains azutoolkit/azu#152 (`Azu::CQL.schema` applies CQL's SQLite defaults). The floor is now `~> 0.5.99`, which contains it
 
-## v0.1.67 - Database command fixes
+## v0.1.19 - Database command fixes
 
 - Fixed: `db:status`, `db:rollback`, `db:migrate --dry-run` and `db:migrations:verify` showed every migration as pending on SQLite and MySQL projects, because the CLI only linked the PostgreSQL driver and swallowed the error. The applied versions now come from one helper: read directly on PostgreSQL and MySQL, through a runner script on SQLite; an unreadable table is reported instead of hidden
 - Fixed: `db:create`, `db:drop` and the existence check failed for MySQL (`no driver was registered for the schema "mysql"`, and `COUNT(*)` read as Int32); the CLI now links `mysql` (shards: `pg ~> 0.31.0`, `mysql ~> 0.18.0`, which need `db` 0.15)
@@ -491,12 +500,12 @@ that were documented but never registered are gone, and new projects pin JoobQ `
 - Fixed: data migrations take a version after the newest schema or data migration, since both share `cql_schema_migrations`; rewrote the stale data migration generator spec
 - Fixed: `CLI#run` now returns the exit code and only the entry point exits, so the spec suite no longer ends silently at the first `help` command
 
-## v0.1.67 - Migration generator fixes
+## v0.1.16 - Migration generator fixes
 
 - Fixed: two migrations generated within the same second shared a version, so `db:migrate` skipped the second; a new migration now gets a version after the newest one in `src/db/migrations`
 - Fixed: add/remove/change-column and index migrations were all named after their table (`add_posts`, class `AddPosts`), so two on one table collided; they now keep the whole name (`add_slug_to_posts`, `AddSlugToPosts`)
 
-## v0.1.67 - One-initializer Azu + CQL setup
+## v0.1.13 - One-initializer Azu + CQL setup
 
 Generated projects use the `azu/cql` bridge, so the Azu dev dashboard's **Database** tab works out of the box and
 CQL's own configuration is the single source of truth for the connection. **Requires an `azu` release that includes
@@ -511,7 +520,7 @@ CQL's own configuration is the single source of truth for the connection. **Requ
 - Registered `db:schema:load` (now creates the tables of `src/db/schema.cr`), `db:data:migrate`, `db:migrations:verify` and `db:validate`
 - The generated `spec_helper.cr` sets `CRYSTAL_ENV` before requiring the app, which is when CQL reads it
 
-## v0.1.67 - Delivery: Docker, CI, production-safe defaults, honest docs
+## v0.1.19 - Delivery: Docker, CI, production-safe defaults, honest docs
 
 - `azu new --docker` now generates a multi-stage `Dockerfile` (crystallang/crystal build stage with the CI packages, `crystal build --release` of `src/server.cr` or `src/api.cr`, a slim `ubuntu:24.04` runtime with only the linked libraries, non-root user, `CRYSTAL_ENV=production`, `TZ=UTC`, `HOST`/`PORT`, `HEALTHCHECK` on `/health`, a `/data` volume and `DATABASE_URL` on SQLite) and a `.dockerignore`; it was a no-op before. `--docker` is refused for cli projects
 - `azu new --ci` now generates `.github/workflows/ci.yml` (shards install, format check, specs, build, in `crystallang/crystal:1.19.1`, the version of `.tool-versions`); it was a no-op before. `--no-ci` skips it; `GitLab CI` was never implemented and is no longer offered
@@ -527,7 +536,7 @@ CQL's own configuration is the single source of truth for the connection. **Requ
 - Docs: README, CLI_REFERENCE, `azu help` and docs/ no longer document commands and flags that do not exist (`azu dev`, `azu deploy`, `azu lint`, `azu format`, `azu analyze`, `azu integration`, `azu migration`, `azu plugin`, `azu db <sub>` and `azu config <sub>` spellings, `--database`, `--template`, `--skip-git`, `--skip-deps`, global options, `serve --workers/--ssl/...`, generator flags such as `--validations`); `docs/integration/third-party.md` is removed
 - CLAUDE.md and the azu-cli-refactor skill describe the code the generators emit
 
-## v0.1.67 - Channels and authentication that compile, boot and work
+## v0.1.17 - Channels and authentication that compile, boot and work
 
 `scripts/e2e_generated_app.sh` now also generates a channel and authentication in a web project and checks them
 (two WebSocket clients; sign up, sign in, protected page, sign out, bcrypt digest).
@@ -541,7 +550,7 @@ CQL's own configuration is the single source of truth for the connection. **Requ
 - The e2e also checks CSRF rejection on `/login` and `/register`, the session cookie flags, a foreign WebSocket Origin and long passwords
 - Generated projects pin `cql` to 0.0.541 (0.0.562 does not compile with crystal-db 0.15) and `session` to `~> 1.0.31`, and load `src/channels/**`
 
-## v0.1.67 - Scaffolds that compile, boot and serve CRUD
+## v0.1.15 - Scaffolds that compile, boot and serve CRUD
 
 `azu generate scaffold Post title:string body:text published:bool` in a new project now produces an app that builds and
 serves working CRUD. `scripts/e2e_generated_app.sh` (the generated-app CI job) proves it for web and API projects.

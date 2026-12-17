@@ -38,7 +38,7 @@ module AzuCLI
     return "test" if {"test", "t"}.includes?(args.first?)
 
     args.each_with_index do |arg, index|
-      return nil if arg == "--" # what follows belongs to the program being run
+      return if arg == "--" # what follows belongs to the program being run
       return args[index + 1]?.try { |value| value.starts_with?("-") ? nil : value } if arg == "--env" || arg == "-e"
       return arg.lchop("--env=") if arg.starts_with?("--env=")
     end

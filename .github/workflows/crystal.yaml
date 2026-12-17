@@ -267,6 +267,36 @@ jobs:
             /tmp/azu-browser-e2e-*/evidence/report.json
           retention-days: 3
 
+  # The generated Dockerfile: built on the runner's docker (a --release build of the app, the only gate that
+  # compiles one optimized), then the container's health, its non-root user, the /data volume and the production
+  # guards. The CLI is built on the runner itself: the artifact of the `cli` job is linked against the container's
+  # libraries and the script needs the host's docker.
+  docker-app:
+    name: generated ${{ matrix.type }} image (docker build --release)
+    needs: cli
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        type: [web, api]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: crystal-lang/install-crystal@v1
+        with:
+          crystal: 1.22.1
+      - name: Install the libraries the CLI links against
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libreadline-dev libevent-dev libssl-dev libxml2-dev libyaml-dev libgmp-dev libsqlite3-dev
+      - name: Build the CLI
+        run: |
+          shards install
+          mkdir -p bin
+          crystal build src/azu_cli.cr -o bin/azu --no-debug
+      - name: Generate a project, build its image and run the container
+        run: scripts/e2e_docker.sh ${{ matrix.type }}
+
   # `azu new --frontend`: the real Vite build, the app booted on it, and for Inertia the scaffold's CRUD driven as
   # the client drives it, on the azu release the generated shard.yml requires.
   frontend-app:
@@ -365,6 +395,7 @@ jobs:
       - jobs-commands
       - spark-browser
       - browser-app
+      - docker-app
       - frontend-app
     if: >-
       github.event_name == 'push' &&

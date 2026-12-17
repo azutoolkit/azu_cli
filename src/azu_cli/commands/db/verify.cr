@@ -39,7 +39,7 @@ module AzuCLI
             return error("Migration validation failed")
           end
 
-          if validator.warnings.any?
+          if validator.warnings.present?
             Logger.warn("Migration validation warnings:")
             validator.warnings.each { |warning| Logger.warn("  - #{warning}") }
           end
@@ -107,7 +107,6 @@ module AzuCLI
 
         # Create rollback test script
         private def create_rollback_test_script(version : Int64) : String
-          project_root = Dir.current
           scratch_prefix = ".azu_verify_rollback_"
 
           script_content = String.build do |io|

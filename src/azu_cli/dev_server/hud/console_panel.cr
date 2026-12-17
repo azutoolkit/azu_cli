@@ -55,8 +55,9 @@ module AzuCLI
           @history_index = nil
           editor.clear
         else
-          @history_index = index.clamp(0, entries.size - 1)
-          editor.text = entries[@history_index.not_nil!]
+          position = index.clamp(0, entries.size - 1)
+          @history_index = position
+          editor.text = entries[position]
         end
       end
 
@@ -116,7 +117,7 @@ module AzuCLI
         waiting = transcript.select(&.status.queued?)
         return if waiting.empty?
 
-        waiting.each { |entry| entry.status = Console::Entry::Status::Running }
+        waiting.each(&.status=(Console::Entry::Status::Running))
         @compiling = true
         @console_progress = nil
         @compile_started = @clock.call

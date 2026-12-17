@@ -13,9 +13,9 @@ module AzuCLI
       NAME        = /\A[A-Za-z][A-Za-z0-9_]*\z/
       ACTION      = /\A[a-z][a-z0-9_]*\z/
       # Methods an `Azu::Mailer` already has, and Crystal keywords a method cannot be named.
-      RESERVED = %w(mail initialize default default_from default_reply_to class def end if unless else elsif case when
+      RESERVED = %w[mail initialize default default_from default_reply_to class def end if unless else elsif case when
         while until do begin rescue ensure return next break yield self super nil true false in of then require
-        include extend module struct enum alias macro fun lib union abstract private protected typeof sizeof select)
+        include extend module struct enum alias macro fun lib union abstract private protected typeof sizeof select]
 
       getter name : String
       getter methods : Array(String)
@@ -92,35 +92,35 @@ module AzuCLI
 
       def html_template(method : String) : String
         <<-JINJA
-        <!doctype html>
-        <html>
-          <body>
-            <h1>#{subject(method)}</h1>
-            <p>This message was sent to {{ email }}.</p>
-          </body>
-        </html>
+          <!doctype html>
+          <html>
+            <body>
+              <h1>#{subject(method)}</h1>
+              <p>This message was sent to {{ email }}.</p>
+            </body>
+          </html>
 
-        JINJA
+          JINJA
       end
 
       def text_template(method : String) : String
         <<-JINJA
-        #{subject(method)}
+          #{subject(method)}
 
-        This message was sent to {{ email }}.
+          This message was sent to {{ email }}.
 
-        JINJA
+          JINJA
       end
 
       def initializer_source : String
         <<-CRYSTAL
-        # Mail: where it goes is MAIL_URL (smtp://user:password@host:587, smtps://..., log: or memory:) and who
-        # it is from is MAIL_FROM. Without MAIL_URL mail is written to the log in development, kept in memory
-        # in tests (Azu::Mail.deliveries), and a production boot is refused.
-        require "azu/mail"
-        #{async? ? %(# Queued delivery (`deliver_later`): uncomment, and add to the JoobQ configuration\n#   queue "mail", 2, Azu::Mail::DeliveryJob\n# require "azu/mail/joobq") : "# Queued delivery (`deliver_later`) needs JoobQ: azu generate joobq"}
+          # Mail: where it goes is MAIL_URL (smtp://user:password@host:587, smtps://..., log: or memory:) and who
+          # it is from is MAIL_FROM. Without MAIL_URL mail is written to the log in development, kept in memory
+          # in tests (Azu::Mail.deliveries), and a production boot is refused.
+          require "azu/mail"
+          #{async? ? %(# Queued delivery (`deliver_later`): uncomment, and add to the JoobQ configuration\n#   queue "mail", 2, Azu::Mail::DeliveryJob\n# require "azu/mail/joobq") : "# Queued delivery (`deliver_later`) needs JoobQ: azu generate joobq"}
 
-        CRYSTAL
+          CRYSTAL
       end
     end
   end

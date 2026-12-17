@@ -43,7 +43,7 @@ module AzuCLI
       end
 
       # `--inertia`: the generator of the Inertia read side, an error when this project cannot take it, nil without the flag.
-      private def inertia_scaffold : Generators::InertiaScaffold | Result | Nil
+      private def inertia_scaffold : Generators::InertiaScaffold | Result?
         return unless @inertia
         return error("--inertia and --spark are two different scaffolds: choose one") if @spark
         return error("Inertia scaffolds need a web project") if @api_only || !ProjectDetector.new.web_project?

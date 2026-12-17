@@ -18,7 +18,7 @@ module AzuJoobQDashboard
     def snapshot : JSON::Any
       store.redis.ping if store.responds_to?(:redis)
       now = Time.instant
-      elapsed = @sampled.try { |at| (now - at).total_seconds }
+      elapsed = @sampled.try { |sampled| (now - sampled).total_seconds }
       queues = (::JoobQ.queues.keys + ::JoobQ.config.queue_configs.keys).uniq.first(100).map do |name|
         if store.responds_to?(:get_queue_metrics)
           metrics = store.get_queue_metrics(name)

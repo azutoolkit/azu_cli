@@ -286,7 +286,7 @@ module AzuCLI
         return interpreter_request if tab.console? && key.char?('i')
 
         if key.code.esc?
-          return UI::Action::Continue unless failed_card? && !tab.console?
+          return UI::Action::Continue if !failed_card? || tab.console?
           @error_dismissed = true
           return UI::Action::Redraw
         end
@@ -398,7 +398,7 @@ module AzuCLI
       end
 
       private def confirm(key : Key) : UI::Action
-        command = @confirming.not_nil!
+        command = @confirming || return UI::Action::Continue
         @confirming = nil
         run(command) if key.char?('y') || key.char?('Y')
         UI::Action::Redraw

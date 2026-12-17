@@ -75,7 +75,6 @@ module AzuCLI
       # Generate endpoint content
       private def generate_endpoint_content(op_info : Parser::OperationInfo, action : String) : String
         resource_class = @resource.camelcase
-        resource_singular = @resource.camelcase.singularize
         endpoint_name = "#{resource_class}::#{resource_class}#{action.camelcase}Endpoint"
         request_class = "#{resource_class}::#{resource_class}#{action.camelcase}Request"
         response_class = "#{resource_class}::#{resource_class}#{action.camelcase}Page"
@@ -85,20 +84,20 @@ module AzuCLI
         summary = Names.comment(op_info.operation.summary || "")
 
         <<-ENDPOINT
-        # #{summary}
-        # Generated from OpenAPI specification
-        struct #{endpoint_name}
-          include Azu::Endpoint(#{request_class}, #{response_class})
+          # #{summary}
+          # Generated from OpenAPI specification
+          struct #{endpoint_name}
+            include Azu::Endpoint(#{request_class}, #{response_class})
 
-          #{method} #{path.inspect}
+            #{method} #{path.inspect}
 
-          def call : #{response_class}
-            # Delegate to an application service and return the typed response.
-            # A specification cannot supply domain behavior or required response values.
-            raise Azu::Response::Error.new("Implement the #{action} application service", HTTP::Status::NOT_IMPLEMENTED, [] of String)
+            def call : #{response_class}
+              # Delegate to an application service and return the typed response.
+              # A specification cannot supply domain behavior or required response values.
+              raise Azu::Response::Error.new("Implement the #{action} application service", HTTP::Status::NOT_IMPLEMENTED, [] of String)
+            end
           end
-        end
-        ENDPOINT
+          ENDPOINT
       end
 
       # Generate request and response classes for an operation
@@ -121,17 +120,17 @@ module AzuCLI
       # Extract request schema from operation requestBody
       private def extract_request_schema(op_info : Parser::OperationInfo) : Schema?
         request_body = op_info.operation.requestBody
-        return nil unless request_body
+        return unless request_body
 
         content = request_body.content
-        return nil unless content
+        return unless content
 
         # Look for application/json content type
         media_type = content["application/json"]?
-        return nil unless media_type
+        return unless media_type
 
         schema = media_type.schema
-        return nil unless schema
+        return unless schema
 
         # If it's a reference, resolve it
         if ref = schema.ref
@@ -144,21 +143,21 @@ module AzuCLI
       # Extract response schema from operation responses
       private def extract_response_schema(op_info : Parser::OperationInfo) : Schema?
         responses = op_info.operation.responses
-        return nil unless responses
+        return unless responses
 
         # Prefer 200, then another documented success response (for example 201).
         response = responses["200"]? || responses.find { |status, _| status.starts_with?("2") }.try(&.[1])
-        return nil unless response
+        return unless response
 
         content = response.content
-        return nil unless content
+        return unless content
 
         # Look for application/json content type
         media_type = content["application/json"]?
-        return nil unless media_type
+        return unless media_type
 
         schema = media_type.schema
-        return nil unless schema
+        return unless schema
 
         # If it's a reference, resolve it
         if ref = schema.ref

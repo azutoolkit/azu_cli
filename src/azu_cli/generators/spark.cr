@@ -29,8 +29,8 @@ module AzuCLI
     class Spark < Resource
       directory "#{__DIR__}/../templates/spark_component"
       OUTPUT_DIR = "."
-      TYPES      = %w(string text email url int32 integer int64 float32 float64 float bool boolean)
-      RESERVED   = %w(id socket render mount unmount assigns handle_event handle_info initialize errors_on reset)
+      TYPES      = %w[string text email url int32 integer int64 float32 float64 float bool boolean]
+      RESERVED   = %w[id socket render mount unmount assigns handle_event handle_info initialize errors_on reset]
 
       getter demo_page : Bool
 
@@ -48,7 +48,7 @@ module AzuCLI
             return error
           end
           field = Field.new(name, type)
-          unless TYPES.includes?(field.kind) && !field.nilable? && field.modifiers.empty?
+          if !TYPES.includes?(field.kind) || field.nilable? || !field.modifiers.empty?
             return "Spark generators support required scalar fields: #{TYPES.join(", ")}. Use a standard scaffold for nullable fields, associations, dates, JSON or column modifiers."
           end
           if component && (RESERVED.includes?(name) || name.starts_with?("__spark_") || name.starts_with?("increment_") || name.starts_with?("change_"))

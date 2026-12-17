@@ -25,7 +25,7 @@ module AzuCLI
 
           info = Azu::OpenAPI::Info.new(ENV["AZU_OPENAPI_TITLE"], ENV["AZU_OPENAPI_VERSION"])
           puts "#{MARKER}\#{Azu::OpenAPI.document(Azu::App.default, info).to_json}"
-        CRYSTAL
+          CRYSTAL
       end
 
       # The document from the output of the script; the app may log around the marker line.

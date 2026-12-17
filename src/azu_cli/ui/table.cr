@@ -24,7 +24,7 @@ module AzuCLI
         end
         room = width - GAP * (widths.size - 1)
         while widths.sum > room
-          widest = widths.index(widths.max).not_nil!
+          widest = widths.index!(widths.max)
           break if widths[widest] <= 3
           widths[widest] -= 1
         end

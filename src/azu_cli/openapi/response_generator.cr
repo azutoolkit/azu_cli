@@ -48,20 +48,20 @@ module AzuCLI
         if schema = @schema
           if schema.type != "object" && schema.properties.nil?
             return <<-RESPONSE
-            require "json"
+              require "json"
 
-            struct #{response_class}
-              include Azu::Response::Negotiable
-              getter data : #{SchemaMapper.to_crystal_type(schema)}
+              struct #{response_class}
+                include Azu::Response::Negotiable
+                getter data : #{SchemaMapper.to_crystal_type(schema)}
 
-              def initialize(@data)
+                def initialize(@data)
+                end
+
+                def render_json : String
+                  data.to_json
+                end
               end
-
-              def render_json : String
-                data.to_json
-              end
-            end
-            RESPONSE
+              RESPONSE
           end
           properties = schema.properties || {} of String => Schema
           required_fields = schema.required || [] of String
@@ -72,43 +72,43 @@ module AzuCLI
           end.join("\n")
 
           <<-RESPONSE
-          require "json"
+            require "json"
 
-          # Response class for #{@action} action
-          # Generated from OpenAPI specification
-          struct #{response_class}
-            include Azu::Response::Negotiable
-            include JSON::Serializable
+            # Response class for #{@action} action
+            # Generated from OpenAPI specification
+            struct #{response_class}
+              include Azu::Response::Negotiable
+              include JSON::Serializable
 
-          #{property_defs}
+            #{property_defs}
 
-            def initialize(#{SchemaMapper.initializer_params(properties, required_fields)})
+              def initialize(#{SchemaMapper.initializer_params(properties, required_fields)})
+              end
+
+              def render_json : String
+                to_json
+              end
             end
-
-            def render_json : String
-              to_json
-            end
-          end
-          RESPONSE
+            RESPONSE
         else
           # No schema, empty response
           <<-RESPONSE
-          require "json"
+            require "json"
 
-          # Response class for #{@action} action
-          # Generated from OpenAPI specification
-          struct #{response_class}
-            include Azu::Response::Negotiable
-            include JSON::Serializable
+            # Response class for #{@action} action
+            # Generated from OpenAPI specification
+            struct #{response_class}
+              include Azu::Response::Negotiable
+              include JSON::Serializable
 
-            def initialize
+              def initialize
+              end
+
+              def render_json : String
+                to_json
+              end
             end
-
-            def render_json : String
-              to_json
-            end
-          end
-          RESPONSE
+            RESPONSE
         end
       end
     end

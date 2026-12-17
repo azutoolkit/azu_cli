@@ -176,7 +176,7 @@ module AzuCLI
 
     # `module Blog` + `struct Posts::CreateEndpoint` is Blog::Posts::CreateEndpoint.
     private def qualified(source : String) : String?
-      type = source[/^\s*(?:class|struct)\s+([A-Z][\w:]*)/m, 1]? || return nil
+      type = source[/^\s*(?:class|struct)\s+([A-Z][\w:]*)/m, 1]? || return
       modules = source.scan(/^\s*module\s+([A-Z][\w:]*)/m).map(&.[1])
       (modules << type).join("::")
     end

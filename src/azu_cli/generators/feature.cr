@@ -43,21 +43,21 @@ module AzuCLI
 
       private def header : String
         <<-CRYSTAL
-        # Feature flags. A flag is off until it is turned on:
-        #
-        #   Azu::Features.enable(:name)              # for everyone
-        #   Azu::Features.enable(:name, for: 42)     # for one account
-        #   Azu::Features.rollout(:name, 10)         # for 10% of the accounts asked about
-        #   FEATURE_NAME=true                        # in the environment, whatever was switched
-        #
-        # Ask with `Azu::Features.active?(:name, for: id)`, `require_feature :name` on an endpoint, or
-        # `{% if feature("name") %}` in a template. With several nodes, keep the switches in Redis:
-        #
-        #   Azu::CONFIG.features.store = Azu::Features::Store::Redis.new
-        require "azu/features"
+          # Feature flags. A flag is off until it is turned on:
+          #
+          #   Azu::Features.enable(:name)              # for everyone
+          #   Azu::Features.enable(:name, for: 42)     # for one account
+          #   Azu::Features.rollout(:name, 10)         # for 10% of the accounts asked about
+          #   FEATURE_NAME=true                        # in the environment, whatever was switched
+          #
+          # Ask with `Azu::Features.active?(:name, for: id)`, `require_feature :name` on an endpoint, or
+          # `{% if feature("name") %}` in a template. With several nodes, keep the switches in Redis:
+          #
+          #   Azu::CONFIG.features.store = Azu::Features::Store::Redis.new
+          require "azu/features"
 
 
-        CRYSTAL
+          CRYSTAL
       end
     end
   end

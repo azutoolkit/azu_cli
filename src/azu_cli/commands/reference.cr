@@ -131,7 +131,7 @@ module AzuCLI
       def self.merge(document : String, block : String = markdown) : String?
         start = document.index(BEGIN_MARK)
         finish = document.index(END_MARK)
-        return nil unless start && finish && finish > start
+        return unless start && finish && finish > start
         document[0...start] + block.chomp + document[(finish + END_MARK.size)..]
       end
     end

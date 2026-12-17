@@ -15,8 +15,8 @@ module AzuCLI
     #   src/endpoints/posts/{index,show,new,edit}_endpoint.cr    Azu::Inertia.render "Posts/<Action>", props
     #   frontend/pages/Posts/{Index,Show,New,Edit,Form}.<ext>    and fields.js, the list they are drawn from
     class InertiaScaffold
-      READS      = %w(index show new edit)
-      WRITES     = %w(create update destroy)
+      READS      = %w[index show new edit]
+      WRITES     = %w[create update destroy]
       PACKAGES   = {"@inertiajs/react" => "react", "@inertiajs/vue3" => "vue", "@inertiajs/svelte" => "svelte"}
       EXTENSIONS = {"react" => "jsx", "vue" => "vue", "svelte" => "svelte"}
 
@@ -46,7 +46,7 @@ module AzuCLI
         if message = Resource.name_error(name, @app_module)
           raise ArgumentError.new(message)
         end
-        attributes.each_key { |field| Field.name_error(field).try { |message| raise ArgumentError.new(message) } }
+        attributes.each_key { |field| Field.name_error(field).try { |problem| raise ArgumentError.new(problem) } }
         @singular = Resource.singular(name)
         @plural = @singular.pluralize
         @namespace = @plural.camelcase

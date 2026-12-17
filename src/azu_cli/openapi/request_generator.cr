@@ -55,22 +55,22 @@ module AzuCLI
           end.join("\n")
 
           <<-REQUEST
-          # Request class for #{@action} action
-          # Generated from OpenAPI specification
-          struct #{request_class}
-            include Azu::Request
-          #{property_defs}
-          end
-          REQUEST
+            # Request class for #{@action} action
+            # Generated from OpenAPI specification
+            struct #{request_class}
+              include Azu::Request
+            #{property_defs}
+            end
+            REQUEST
         else
           # No schema, empty request
           <<-REQUEST
-          # Request class for #{@action} action
-          # Generated from OpenAPI specification
-          struct #{request_class}
-            include Azu::Request
-          end
-          REQUEST
+            # Request class for #{@action} action
+            # Generated from OpenAPI specification
+            struct #{request_class}
+              include Azu::Request
+            end
+            REQUEST
         end
       end
     end

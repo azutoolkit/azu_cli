@@ -54,9 +54,9 @@ module AzuCLI::Commands
 
     protected def help_notes : String
       <<-HELP
-      Verified SSH host keys and key-based authentication are required. Read-only metrics; no remote commands.
-      Configure a restricted monitoring key and snapshot publisher; see docs/command-reference/azu-connect.md.
-      HELP
+        Verified SSH host keys and key-based authentication are required. Read-only metrics; no remote commands.
+        Configure a restricted monitoring key and snapshot publisher; see docs/command-reference/azu-connect.md.
+        HELP
     end
 
     def examples : Array(String)

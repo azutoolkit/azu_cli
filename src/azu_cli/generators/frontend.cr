@@ -104,7 +104,7 @@ module AzuCLI
         return unless inertia? && File.exists?(path)
         css = File.read(path)
         marker = %(@source "./generator-classes.txt";)
-        return unless css.includes?(marker) && !css.includes?(%(@source "./pages";))
+        return if !css.includes?(marker) || css.includes?(%(@source "./pages";))
         File.write(path, css.sub(marker, %(#{marker}\n@source "./pages";)))
       end
 

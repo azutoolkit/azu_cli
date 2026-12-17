@@ -78,7 +78,7 @@ module AzuCLI
       def resolve_ref(ref : String) : Schema?
         # $ref format: #/components/schemas/SchemaName
         parts = ref.split("/")
-        return nil unless parts.size == 4 && parts[0] == "#" && parts[1] == "components" && parts[2] == "schemas"
+        return unless parts.size == 4 && parts[0] == "#" && parts[1] == "components" && parts[2] == "schemas"
 
         schema_name = parts[3]
         schemas[schema_name]?

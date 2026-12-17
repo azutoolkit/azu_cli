@@ -58,7 +58,7 @@ module AzuCLI
     # Parse shard.yml file
     # Returns YAML::Any or nil if file doesn't exist or is invalid
     private def parse_shard_yml : YAML::Any?
-      return nil unless has_shard_yml?
+      return unless has_shard_yml?
 
       begin
         content = File.read("./shard.yml")

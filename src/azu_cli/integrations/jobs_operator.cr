@@ -31,7 +31,7 @@ begin
              raise AzuJobsOperator::UsageError.new("No queues configured; register a job type and queue before starting workers") if selected.empty?
              queues.reject! { |name, _| !selected.includes?(name) }
              if workers = request["workers"]?.try(&.as_i?)
-               queues.each_value { |queue| queue.apply_concurrency(workers) }
+               queues.each_value(&.apply_concurrency(workers))
              end
              JoobQ.config.rest_api_enabled = request["api"]?.try(&.as_bool) || false
              # A fresh app has no BaseQueue implementors; keep the accumulator

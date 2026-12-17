@@ -64,12 +64,12 @@ module AzuCLI
 
       protected def help_notes : String
         <<-HELP
-        --json prints {"v", "cli", "version", "exit_codes", "commands": [{name, aliases, description,
-        options: [{names, value, description}], json, examples, usage}], "generators", "field_types"}. `json` says whether
-        the command accepts --json and then prints exactly one JSON document on stdout; logs go to stderr.
+          --json prints {"v", "cli", "version", "exit_codes", "commands": [{name, aliases, description,
+          options: [{names, value, description}], json, examples, usage}], "generators", "field_types"}. `json` says whether
+          the command accepts --json and then prints exactly one JSON document on stdout; logs go to stderr.
 
-        Exit codes: 0 success, 2 invalid usage.
-        HELP
+          Exit codes: 0 success, 2 invalid usage.
+          HELP
       end
 
       def examples : Array(String)

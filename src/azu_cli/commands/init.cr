@@ -64,9 +64,9 @@ module AzuCLI
 
       protected def help_notes : String
         <<-HELP
-        Creates the directories the generators write to (src/models, src/endpoints, ...) in an existing
-        Crystal project (a directory with a shard.yml). It does not edit shard.yml.
-        HELP
+          Creates the directories the generators write to (src/models, src/endpoints, ...) in an existing
+          Crystal project (a directory with a shard.yml). It does not edit shard.yml.
+          HELP
       end
 
       def examples : Array(String)

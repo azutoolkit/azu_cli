@@ -36,12 +36,12 @@ module AzuCLI
 
       def help_text : String
         <<-HELP
-        #{super}
-        Install:
-          eval "$(azu completion bash)"                               # in ~/.bashrc
-          eval "$(azu completion zsh)"                                # in ~/.zshrc
-          azu completion fish > ~/.config/fish/completions/azu.fish
-        HELP
+          #{super}
+          Install:
+            eval "$(azu completion bash)"                               # in ~/.bashrc
+            eval "$(azu completion zsh)"                                # in ~/.zshrc
+            azu completion fish > ~/.config/fish/completions/azu.fish
+          HELP
       end
 
       # Only the script goes to stdout: `eval "$(azu completion bash)"` runs every line of it.
@@ -65,154 +65,153 @@ module AzuCLI
           when /bash/ then "bash"
           when /zsh/  then "zsh"
           when /fish/ then "fish"
-          else             nil
           end
         end
       end
 
       private def generate_bash_completion : String
         <<-BASH
-        # Azu CLI Bash Completion
-        # Add to ~/.bashrc or ~/.bash_profile:
-        # eval "$(azu completion bash)"
+          # Azu CLI Bash Completion
+          # Add to ~/.bashrc or ~/.bash_profile:
+          # eval "$(azu completion bash)"
 
-        _azu_completions() {
-            local cur prev opts
-            COMPREPLY=()
-            cur="${COMP_WORDS[COMP_CWORD]}"
-            prev="${COMP_WORDS[COMP_CWORD-1]}"
+          _azu_completions() {
+              local cur prev opts
+              COMPREPLY=()
+              cur="${COMP_WORDS[COMP_CWORD]}"
+              prev="${COMP_WORDS[COMP_CWORD-1]}"
 
-            # Top-level commands
-            local commands="#{Completion.commands.join(" ")}"
+              # Top-level commands
+              local commands="#{Completion.commands.join(" ")}"
 
-            # Generator types
-            local generators="#{Completion.generators.join(" ")}"
+              # Generator types
+              local generators="#{Completion.generators.join(" ")}"
 
-            case "${prev}" in
-                azu)
-                    COMPREPLY=( $(compgen -W "${commands}" -- ${cur}) )
-                    return 0
-                    ;;
-                generate|g)
-                    COMPREPLY=( $(compgen -W "${generators}" -- ${cur}) )
-                    return 0
-                    ;;
-                --shell|-s)
-                    COMPREPLY=( $(compgen -W "bash zsh fish" -- ${cur}) )
-                    return 0
-                    ;;
-                --format|-f)
-                    COMPREPLY=( $(compgen -W "yaml json table" -- ${cur}) )
-                    return 0
-                    ;;
-                --env|-e)
-                    COMPREPLY=( $(compgen -W "development test production" -- ${cur}) )
-                    return 0
-                    ;;
-                --db)
-                    COMPREPLY=( $(compgen -W "postgresql mysql sqlite" -- ${cur}) )
-                    return 0
-                    ;;
-                --type)
-                    COMPREPLY=( $(compgen -W "web api cli" -- ${cur}) )
-                    return 0
-                    ;;
-                *)
-                    if [[ ${cur} == -* ]]; then
-                        COMPREPLY=( $(compgen -W "--help --verbose --quiet --force" -- ${cur}) )
-                    fi
-                    return 0
-                    ;;
-            esac
-        }
+              case "${prev}" in
+                  azu)
+                      COMPREPLY=( $(compgen -W "${commands}" -- ${cur}) )
+                      return 0
+                      ;;
+                  generate|g)
+                      COMPREPLY=( $(compgen -W "${generators}" -- ${cur}) )
+                      return 0
+                      ;;
+                  --shell|-s)
+                      COMPREPLY=( $(compgen -W "bash zsh fish" -- ${cur}) )
+                      return 0
+                      ;;
+                  --format|-f)
+                      COMPREPLY=( $(compgen -W "yaml json table" -- ${cur}) )
+                      return 0
+                      ;;
+                  --env|-e)
+                      COMPREPLY=( $(compgen -W "development test production" -- ${cur}) )
+                      return 0
+                      ;;
+                  --db)
+                      COMPREPLY=( $(compgen -W "postgresql mysql sqlite" -- ${cur}) )
+                      return 0
+                      ;;
+                  --type)
+                      COMPREPLY=( $(compgen -W "web api cli" -- ${cur}) )
+                      return 0
+                      ;;
+                  *)
+                      if [[ ${cur} == -* ]]; then
+                          COMPREPLY=( $(compgen -W "--help --verbose --quiet --force" -- ${cur}) )
+                      fi
+                      return 0
+                      ;;
+              esac
+          }
 
-        complete -F _azu_completions azu
-        BASH
+          complete -F _azu_completions azu
+          BASH
       end
 
       private def generate_zsh_completion : String
         <<-ZSH
-        #compdef azu
-        # Azu CLI Zsh Completion
-        # Add to ~/.zshrc:
-        # eval "$(azu completion zsh)"
+          #compdef azu
+          # Azu CLI Zsh Completion
+          # Add to ~/.zshrc:
+          # eval "$(azu completion zsh)"
 
-        _azu() {
-            local -a commands generators
+          _azu() {
+              local -a commands generators
 
-            commands=(
-                #{Completion.commands.map { |c| "'#{c}:#{command_description(c)}'" }.join("\n                ")}
-            )
+              commands=(
+                  #{Completion.commands.map { |name| "'#{name}:#{command_description(name)}'" }.join("\n                ")}
+              )
 
-            generators=(
-                #{Completion.generators.map { |g| "'#{g}:Generate #{g}'" }.join("\n                ")}
-            )
+              generators=(
+                  #{Completion.generators.map { |name| "'#{name}:Generate #{name}'" }.join("\n                ")}
+              )
 
-            _arguments -C \\
-                '1:command:->command' \\
-                '*::arg:->args'
+              _arguments -C \\
+                  '1:command:->command' \\
+                  '*::arg:->args'
 
-            case $state in
-                command)
-                    _describe 'command' commands
-                    ;;
-                args)
-                    case ${words[1]} in
-                        generate|g)
-                            _describe 'generator' generators
-                            ;;
-                        *)
-                            _files
-                            ;;
-                    esac
-                    ;;
-            esac
-        }
+              case $state in
+                  command)
+                      _describe 'command' commands
+                      ;;
+                  args)
+                      case ${words[1]} in
+                          generate|g)
+                              _describe 'generator' generators
+                              ;;
+                          *)
+                              _files
+                              ;;
+                      esac
+                      ;;
+              esac
+          }
 
-        compdef _azu azu
-        ZSH
+          compdef _azu azu
+          ZSH
       end
 
       private def generate_fish_completion : String
-        commands_str = Completion.commands.map { |c|
-          "complete -c azu -n '__fish_use_subcommand' -a '#{c}' -d '#{command_description(c)}'"
-        }.join("\n")
+        commands_str = Completion.commands.join("\n") do |name|
+          "complete -c azu -n '__fish_use_subcommand' -a '#{name}' -d '#{command_description(name)}'"
+        end
 
-        generators_str = Completion.generators.map { |g|
-          "complete -c azu -n '__fish_seen_subcommand_from generate g' -a '#{g}' -d 'Generate #{g}'"
-        }.join("\n")
+        generators_str = Completion.generators.join("\n") do |name|
+          "complete -c azu -n '__fish_seen_subcommand_from generate g' -a '#{name}' -d 'Generate #{name}'"
+        end
 
         <<-FISH
-        # Azu CLI Fish Completion
-        # Add to ~/.config/fish/completions/azu.fish
+          # Azu CLI Fish Completion
+          # Add to ~/.config/fish/completions/azu.fish
 
-        # Disable file completion for azu
-        complete -c azu -f
+          # Disable file completion for azu
+          complete -c azu -f
 
-        # Commands
-        #{commands_str}
+          # Commands
+          #{commands_str}
 
-        # Generators
-        #{generators_str}
+          # Generators
+          #{generators_str}
 
-        # Common options
-        complete -c azu -l help -s h -d 'Show help'
-        complete -c azu -l verbose -d 'Verbose output'
-        complete -c azu -l quiet -d 'Quiet mode'
-        complete -c azu -l force -d 'Force operation'
+          # Common options
+          complete -c azu -l help -s h -d 'Show help'
+          complete -c azu -l verbose -d 'Verbose output'
+          complete -c azu -l quiet -d 'Quiet mode'
+          complete -c azu -l force -d 'Force operation'
 
-        # New command options
-        complete -c azu -n '__fish_seen_subcommand_from new' -l type -d 'Project type' -xa 'web api cli'
-        complete -c azu -n '__fish_seen_subcommand_from new' -l db -d 'Database' -xa 'postgresql mysql sqlite'
-        complete -c azu -n '__fish_seen_subcommand_from new' -l no-git -d 'Skip git initialization'
-        complete -c azu -n '__fish_seen_subcommand_from new' -l no-docker -d 'Skip docker support'
-        complete -c azu -n '__fish_seen_subcommand_from new' -l yes -d 'Non-interactive mode'
+          # New command options
+          complete -c azu -n '__fish_seen_subcommand_from new' -l type -d 'Project type' -xa 'web api cli'
+          complete -c azu -n '__fish_seen_subcommand_from new' -l db -d 'Database' -xa 'postgresql mysql sqlite'
+          complete -c azu -n '__fish_seen_subcommand_from new' -l no-git -d 'Skip git initialization'
+          complete -c azu -n '__fish_seen_subcommand_from new' -l no-docker -d 'Skip docker support'
+          complete -c azu -n '__fish_seen_subcommand_from new' -l yes -d 'Non-interactive mode'
 
-        # Config command options
+          # Config command options
 
-        # Completion command options
-        complete -c azu -n '__fish_seen_subcommand_from completion' -l shell -s s -d 'Shell type' -xa 'bash zsh fish'
-        FISH
+          # Completion command options
+          complete -c azu -n '__fish_seen_subcommand_from completion' -l shell -s s -d 'Shell type' -xa 'bash zsh fish'
+          FISH
       end
 
       private def command_description(cmd : String) : String

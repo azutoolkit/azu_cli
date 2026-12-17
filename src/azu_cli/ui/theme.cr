@@ -100,7 +100,7 @@ module AzuCLI
         elsif fg = style.fg
           codes << foreground(fg)
         end
-        style.bg.try { |bg| background(bg).try { |code| codes << code } }
+        style.bg.try { |token| background(token).try { |code| codes << code } }
         "\e[#{codes.join(';')}m"
       end
 
@@ -139,7 +139,7 @@ module AzuCLI
           rgb = Rgb.hex(true_color)
           "48;2;#{rgb.r};#{rgb.g};#{rgb.b}"
         when .ansi256? then "48;5;#{indexed}"
-        else                nil # the 16 colors have no dark backplate: keep the terminal's own background
+          # The 16 colors have no dark backplate: no code keeps the terminal's own background.
         end
       end
 

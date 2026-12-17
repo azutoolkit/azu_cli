@@ -121,7 +121,7 @@ module AzuCLI::Commands::Jobs
             return Result.error("JoobQ adapter returned no result") unless line
             data = JSON.parse(line.lchop("AZU_JOBS:"))
             stdout.puts(@json ? data.to_json : data.to_pretty_json)
-            if data["missing"]?.try(&.as_a.any?) || data["unredrivable"]?.try(&.as_a.any?) || data["conflicted"]?.try(&.as_a.any?)
+            if data["missing"]?.try(&.as_a.present?) || data["unredrivable"]?.try(&.as_a.present?) || data["conflicted"]?.try(&.as_a.present?)
               return Result.error("Some jobs were not changed; inspect the result")
             end
           end

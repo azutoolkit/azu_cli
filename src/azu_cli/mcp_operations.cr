@@ -33,7 +33,7 @@ module AzuCLI
       else
         puts "AZU_MCP:" + state.to_json
       end
-    CRYSTAL
+      CRYSTAL
 
     JOBS_AGENT = <<-'CRYSTAL'
       request = JSON.parse(STDIN.gets_to_end)
@@ -80,11 +80,11 @@ module AzuCLI
       else
         raise "Unsupported jobs action"
       end
-    CRYSTAL
+      CRYSTAL
 
     def self.operation(args : Array(String), execute : Bool) : JSON::Any
       action = args.shift? || raise "Action required"
-      raise "Unsupported action" unless %w(db:migrate db:rollback jobs:retry jobs:pause jobs:resume).includes?(action)
+      raise "Unsupported action" unless %w[db:migrate db:rollback jobs:retry jobs:pause jobs:resume].includes?(action)
       if action == "db:migrate"
         raise "No arguments accepted" unless args.empty?
       else
@@ -107,7 +107,7 @@ module AzuCLI
           raise "Application operation adapter failed to compile; check installed shard compatibility" unless status.success?
           output = BoundedCapture.new(MAX_BYTES)
           status = Process.run(binary, input: IO::Memory.new(input), output: output, error: STDERR)
-          raise "Operation failed; inspect diagnostics and reconcile state" unless status.success? && !output.truncated?
+          raise "Operation failed; inspect diagnostics and reconcile state" if !status.success? || output.truncated?
           line = output.text.lines.find(&.starts_with?("AZU_MCP:")) || raise "Adapter returned no structured result"
           JSON.parse(line.lchop("AZU_MCP:"))
         ensure

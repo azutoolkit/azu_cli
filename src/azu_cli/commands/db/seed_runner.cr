@@ -45,13 +45,13 @@ module AzuCLI
         # `SEEDED <name>` line for each seed that has run.
         def self.status_script(header : String) : String
           <<-CRYSTAL
-          #{header}
-          #{table_statement}
-          AZU_SEED_SCHEMA.exec_query do |connection|
-            connection.query_each("SELECT seed_name FROM #{TABLE}") { |rows| puts "#{MARKER}\#{rows.read(String)}" }
-          end
+            #{header}
+            #{table_statement}
+            AZU_SEED_SCHEMA.exec_query do |connection|
+              connection.query_each("SELECT seed_name FROM #{TABLE}") { |rows| puts "#{MARKER}\#{rows.read(String)}" }
+            end
 
-          CRYSTAL
+            CRYSTAL
         end
 
         # After `header`: runs each entry in order and records it. A seed that raises ends the script, so the

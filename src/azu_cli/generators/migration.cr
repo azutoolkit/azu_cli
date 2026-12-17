@@ -156,7 +156,7 @@ module AzuCLI
           parts = @snake_case_name.split(/_/)
           if parts.size >= 3 && parts[-2] == "to"
             # For "add_name_and_email_to_users", extract ["name", "email"]
-            parts[1..-3].reject { |p| p == "and" }
+            parts[1..-3].reject { |part| part == "and" }
           else
             @attributes.keys
           end

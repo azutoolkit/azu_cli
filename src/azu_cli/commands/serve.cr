@@ -244,50 +244,48 @@ module AzuCLI
         watcher = DevServer::GlobWatcher.new(@watched_patterns)
 
         loop do
-          begin
-            sleep(0.5.seconds)
+          sleep(0.5.seconds)
 
-            changed_files = watcher.poll
+          changed_files = watcher.poll
 
-            unless changed_files.empty?
-              # Debounce: don't reload too frequently
-              time_since_last = Time.utc - @last_reload
-              if time_since_last.total_seconds < @reload_delay
-                next
-              end
-
-              Logger.info("📝 File changed: #{changed_files.first}")
-              changed_files[1..-1].each do |file|
-                Logger.info("           and: #{file}") if @verbose
-              end
-
-              if compile_application
-                restart_server
-                @last_reload = Time.utc
-              else
-                Logger.warn("⚠️  Keeping previous version running due to compilation errors")
-              end
-
-              puts ""
+          unless changed_files.empty?
+            # Debounce: don't reload too frequently
+            time_since_last = Time.utc - @last_reload
+            if time_since_last.total_seconds < @reload_delay
+              next
             end
-          rescue ex
-            Logger.error("❌ File watcher error: #{ex.message}")
-            if @verbose
-              puts ""
-              puts "=" * 60
-              puts "FILE WATCHER ERROR DETAILS:"
-              puts "=" * 60
-              puts ex.message
-              if ex.backtrace?
-                puts ""
-                puts "Backtrace:"
-                puts ex.backtrace.join("\n")
-              end
-              puts "=" * 60
-              puts ""
+
+            Logger.info("📝 File changed: #{changed_files.first}")
+            changed_files[1..-1].each do |file|
+              Logger.info("           and: #{file}") if @verbose
             end
-            sleep(1.second)
+
+            if compile_application
+              restart_server
+              @last_reload = Time.utc
+            else
+              Logger.warn("⚠️  Keeping previous version running due to compilation errors")
+            end
+
+            puts ""
           end
+        rescue ex
+          Logger.error("❌ File watcher error: #{ex.message}")
+          if @verbose
+            puts ""
+            puts "=" * 60
+            puts "FILE WATCHER ERROR DETAILS:"
+            puts "=" * 60
+            puts ex.message
+            if ex.backtrace?
+              puts ""
+              puts "Backtrace:"
+              puts ex.backtrace.join("\n")
+            end
+            puts "=" * 60
+            puts ""
+          end
+          sleep(1.second)
         end
       end
 

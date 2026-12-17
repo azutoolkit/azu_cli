@@ -121,7 +121,7 @@ module AzuCLI
       private def split_server_url(url : String) : ServerUrl?
         scheme, separator, rest = url.partition("://")
         scheme = scheme.downcase
-        return unless !separator.empty? && DEFAULT_DATABASE_PORTS.has_key?(scheme)
+        return if separator.empty? || !DEFAULT_DATABASE_PORTS.has_key?(scheme)
 
         # An "@" after the first "?" or "#" may be the end of a password that holds a "?" or "#", or part of a query
         # value: either way the host cannot be told from a piece of a secret.
@@ -131,9 +131,9 @@ module AzuCLI
 
         location = cut ? rest[0, cut] : rest
         userinfo = location.includes?('@')
-        location = location[(location.rindex('@').not_nil! + 1)..] if userinfo
+        location = location[(location.rindex!('@') + 1)..] if userinfo
         authority, slash, path = location.partition('/')
-        socket = authority.empty? || query.split('&').any? { |pair| pair.starts_with?("host=/") }
+        socket = authority.empty? || query.split('&').any?(&.starts_with?("host=/"))
         host, port_text = authority_parts(authority)
         port = port_text.try { |text| valid_port(text) }
         # Without "@" the "user:password" of a URL that lost its "@" reads as host:port, and a port that is no port

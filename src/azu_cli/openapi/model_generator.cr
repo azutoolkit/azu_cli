@@ -50,20 +50,20 @@ module AzuCLI
         end.join("\n")
 
         <<-MODEL
-        require "json"
+          require "json"
 
-        # #{Names.comment(@schema.description || model_name)} model
-        # Generated from OpenAPI schema
-        struct #{model_name}
-          include JSON::Serializable
+          # #{Names.comment(@schema.description || model_name)} model
+          # Generated from OpenAPI schema
+          struct #{model_name}
+            include JSON::Serializable
 
-        #{property_defs}
+          #{property_defs}
 
-          def initialize(#{generate_initializer_params(properties, required_fields)})
-        #{generate_initializer_body(properties)}
+            def initialize(#{generate_initializer_params(properties, required_fields)})
+          #{generate_initializer_body(properties)}
+            end
           end
-        end
-        MODEL
+          MODEL
       end
 
       # Generate initializer parameters

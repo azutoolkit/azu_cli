@@ -43,15 +43,15 @@ module AzuCLI
 
         protected def help_notes : String
           <<-HELP
-          Writes src/initializers/session.cr (a typed UserSession and its store), mounts the session handler
-          after Azu::Handler::RequestId in src/<project>.cr and puts a random SESSION_SECRET in .env.
+            Writes src/initializers/session.cr (a typed UserSession and its store), mounts the session handler
+            after Azu::Handler::RequestId in src/<project>.cr and puts a random SESSION_SECRET in .env.
 
-          --force never replaces an initializer that looks like azu generate auth's, nor when auth's endpoints
-          or throttle exist.
+            --force never replaces an initializer that looks like azu generate auth's, nor when auth's endpoints
+            or throttle exist.
 
-          Exit codes: 0 done, 1 refused (the initializer exists, authentication is generated, no place for the
-          handler), 2 invalid usage.
-          HELP
+            Exit codes: 0 done, 1 refused (the initializer exists, authentication is generated, no place for the
+            handler), 2 invalid usage.
+            HELP
         end
 
         def examples : Array(String)

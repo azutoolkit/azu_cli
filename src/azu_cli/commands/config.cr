@@ -82,20 +82,20 @@ module AzuCLI
 
       protected def help_notes : String
         <<-HELP
-        Shows the effective configuration of the application: the server, TLS, templates, database,
-        limits, uploads, WebSocket, i18n and asset settings Azu holds once your code and your .env files
-        are loaded. The application's code is compiled and loaded (the server is not started), so the
-        first run takes as long as a build. That runs the top-level code of src/<project>.cr
-        (initializers, .env loading, database connections); do not point it at a production environment.
+          Shows the effective configuration of the application: the server, TLS, templates, database,
+          limits, uploads, WebSocket, i18n and asset settings Azu holds once your code and your .env files
+          are loaded. The application's code is compiled and loaded (the server is not started), so the
+          first run takes as long as a build. That runs the top-level code of src/<project>.cr
+          (initializers, .env loading, database connections); do not point it at a production environment.
 
-        Nothing secret is printed: the password of DATABASE_URL is masked, and CSRF_SECRET and
-        SESSION_SECRET are shown only as set or not set.
+          Nothing secret is printed: the password of DATABASE_URL is masked, and CSRF_SECRET and
+          SESSION_SECRET are shown only as set or not set.
 
-        Use CRYSTAL_ENV=production azu config to see another environment (its .env.production
-        is loaded, as it is for the app).
+          Use CRYSTAL_ENV=production azu config to see another environment (its .env.production
+          is loaded, as it is for the app).
 
-        Exit codes: 0 success, 1 the application could not be loaded, 2 invalid usage.
-        HELP
+          Exit codes: 0 success, 1 the application could not be loaded, 2 invalid usage.
+          HELP
       end
 
       def examples : Array(String)

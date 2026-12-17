@@ -173,7 +173,7 @@ module AzuCLI
       # Get migration class name for version
       def migration_class_for_version(version : Int64) : String?
         file = migration_file_for_version(version)
-        return nil unless file
+        return unless file
 
         filename = File.basename(file, ".cr")
         filename.split("_", 2).last.split("_").map(&.capitalize).join
