@@ -613,11 +613,15 @@ module AzuCLI
         success("Generated template #{@generator_name} successfully")
       end
 
+      # What to do when the installed azu lacks a module a generator builds on. A project generated before the
+      # requirement moved to `Project::AZU_VERSION` holds azu back in its shard.yml: `shards update` alone changes nothing.
+      AZU_UPDATE_HINT = "require azu `#{AzuCLI::Generate::Project::AZU_VERSION}` in shard.yml, then update azu (`shards update azu`)"
+
       private def generate_mailer : Result
         Logger.info("Generating mailer")
 
         if Dir.exists?("lib/azu") && !File.exists?("lib/azu/src/azu/mail/mail.cr")
-          return error("This project's azu has no `azu/mail`: update azu (`shards update azu`) and generate the mailer again")
+          return error("This project's azu has no `azu/mail`: #{AZU_UPDATE_HINT} and generate the mailer again")
         end
 
         generator = Generators::Mailer.new(@generator_name, @actions, async: File.exists?("src/initializers/joobq.cr"))
@@ -633,7 +637,7 @@ module AzuCLI
         Logger.info("Generating feature flag")
 
         if Dir.exists?("lib/azu") && !File.exists?("lib/azu/src/azu/features/features.cr")
-          return error("This project's azu has no `azu/features`: update azu (`shards update azu`) and generate the flag again")
+          return error("This project's azu has no `azu/features`: #{AZU_UPDATE_HINT} and generate the flag again")
         end
 
         percentage = @options["percentage"]?.try { |value| value.to_i? || return error("--percentage takes a number from 0 to 100, not #{value}") }

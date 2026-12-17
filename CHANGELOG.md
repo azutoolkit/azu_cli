@@ -2,6 +2,10 @@
 
 ## Unreleased - generated projects depend on azu 0.10 and session 1.1
 
+- Changed: every new project requires azu `~> 1.6` (web and api projects required `~> 1.0.4`, which installed azu
+  1.0.7). azu 1.6.0 is the first release with `azu/mail` and `azu/features`, so `azu generate mailer` and
+  `azu generate feature` refused in a project `azu new` had just written. In a project generated earlier, set
+  `version: ~> 1.6` for azu in `shard.yml` and run `shards update azu`; both generators now say so.
 - Added: `azu dev`'s dashboard has a Features view (`F`) with the app's feature flags, and its Mailers view
   lists the deliveries of `azu/mail` with transport, recipients, duration and error class. Both read what the
   app exports over its telemetry socket; an app on an older azu shows them as unavailable.
@@ -13,7 +17,7 @@
 - Added: `azu new --frontend vite|inertia-react|inertia-vue|inertia-svelte` (web projects; `tailwind`, the
   committed-CSS setup, stays the default). `vite` adds `vite.config.js`, an entry and `vite_tags` in the layout;
   the Inertia kinds add the Inertia 3 client, a page component, the root template and a welcome endpoint that
-  answers with typed props. These projects require azu `~> 1.6` (`azu/vite`, `azu/inertia`), get a node stage in
+  answers with typed props. These projects build on `azu/vite` and `azu/inertia` (azu 1.6), get a node stage in
   the `Dockerfile` and an asset build in the CI workflow.
 - Added: `azu generate scaffold NAME [attr:type] --inertia` in an Inertia project: the reading endpoints answer
   `Azu::Inertia::Response` with typed props (`src/pages/<plural>/*_props.cr`) and the pages are React, Vue or

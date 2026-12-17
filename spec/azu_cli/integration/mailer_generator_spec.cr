@@ -6,7 +6,8 @@ include IntegrationHelpers
 describe "Mailer Generator E2E" do
   it "generates a mailer, its templates and the mail initializer" do
     with_temp_project("testapp", "web") do |project_path|
-      # The installed azu decides: give the project one that has azu/mail, whatever release `azu new` installed
+      # The installed azu decides, and this project has none installed (no `shards install` in specs): stand in
+      # for the azu a new project installs, which has azu/mail
       FileUtils.mkdir_p(File.join(project_path, "lib/azu/src/azu/mail"))
       File.write(File.join(project_path, "lib/azu/src/azu/mail/mail.cr"), "")
       result = run_generator("generate mailer Welcome welcome reminder", project_path)
