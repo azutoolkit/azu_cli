@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v0.1.68
+
 - Changed: the 28 sections that the 0.1.67 release stamped with its own version carry the releases that shipped
   them (read from the tags: the first release whose changelog has the section, and the last one that changed it
   where entries were added later).
