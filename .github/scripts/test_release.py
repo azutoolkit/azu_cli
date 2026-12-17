@@ -31,6 +31,35 @@ class Versions(unittest.TestCase):
                 release.manifest(text)
 
 
+class Changelog(unittest.TestCase):
+    TEXT = ("# Changelog\n\n## Unreleased - new mailers\n\n- Added: mail\n\n"
+            "## Unreleased\n\n- Fixed: a bug\n\n## v0.2.0 - first (May 1, 2026)\n\n- Added: everything\n")
+
+    def test_every_unreleased_section_gets_the_version_and_a_fresh_one_opens(self):
+        stamped = release.stamp_changelog(self.TEXT, "0.2.1")
+        self.assertEqual(stamped, "# Changelog\n\n## Unreleased\n\n## v0.2.1 - new mailers\n\n- Added: mail\n\n"
+                                  "## v0.2.1\n\n- Fixed: a bug\n\n## v0.2.0 - first (May 1, 2026)\n\n- Added: everything\n")
+
+    def test_stamping_twice_adds_nothing(self):
+        stamped = release.stamp_changelog(self.TEXT, "0.2.1")
+        self.assertEqual(release.stamp_changelog(stamped, "0.2.2"), stamped)
+
+    def test_a_changelog_without_unreleased_entries_is_left_alone(self):
+        for text in ("# Changelog\n\n## v0.2.0\n\n- Added: everything\n", "# Changelog\n\n## Unreleased\n\n## v0.2.0\n\n- x\n", ""):
+            self.assertEqual(release.stamp_changelog(text, "0.2.1"), text)
+
+    def test_an_empty_unreleased_heading_is_replaced_not_stamped(self):
+        text = "# Changelog\n\n## Unreleased\n\n## Unreleased - old work\n\n- Added: x\n"
+        self.assertEqual(release.stamp_changelog(text, "0.3.0"),
+                         "# Changelog\n\n## Unreleased\n\n## v0.3.0 - old work\n\n- Added: x\n")
+
+    def test_other_headings_that_mention_unreleased_are_not_touched(self):
+        text = "# Changelog\n\n## Unreleased\n\n- x\n\n### Unreleased notes\n\n## Unreleasedish\n"
+        stamped = release.stamp_changelog(text, "1.0.0")
+        self.assertIn("### Unreleased notes", stamped)
+        self.assertIn("## Unreleasedish", stamped)
+
+
 class GitLifecycle(unittest.TestCase):
     def setUp(self):
         self.temporary = tempfile.TemporaryDirectory()
@@ -86,6 +115,51 @@ class GitLifecycle(unittest.TestCase):
         retry = release.prepare(source)
         self.assertTrue(retry["recovered"])
         self.assertEqual(retry["tag"], result["tag"])
+
+    def changelog(self, text):
+        Path("CHANGELOG.md").write_text(text)
+        release.git("add", "CHANGELOG.md")
+
+    def test_release_stamps_the_changelog_in_the_bump_commit_and_retry_recovers(self):
+        release.git("tag", "v0.2.0")
+        release.git("push", "origin", "refs/tags/v0.2.0")
+        self.changelog("# Changelog\n\n## Unreleased - jobs\n\n- Fixed: jobs\n")
+        source = self.change()
+        result = release.prepare(source)
+        self.assertEqual(result["tag"], "v0.2.1")
+        self.assertEqual(release.git("diff", "--name-only", source, "v0.2.1").splitlines(), ["CHANGELOG.md", "shard.yml"])
+        self.assertEqual(release.git("show", "v0.2.1:CHANGELOG.md"), "# Changelog\n\n## Unreleased\n\n## v0.2.1 - jobs\n\n- Fixed: jobs")
+        self.assertEqual(release.git("rev-list", "--count", f"{source}..v0.2.1"), "1")
+        self.assertEqual(release.remote_head(), release.git("rev-parse", "v0.2.1"))
+        release.git("checkout", "--detach", source)
+        retry = release.prepare(source)
+        self.assertTrue(retry["recovered"])
+        self.assertEqual(retry["tag"], "v0.2.1")
+
+    def test_a_declared_version_releases_with_only_the_changelog_stamped_and_recovers(self):
+        release.git("tag", "v0.2.0")
+        release.git("push", "origin", "refs/tags/v0.2.0")
+        Path("shard.yml").write_text("name: fixture\nversion: 0.3.0\n\nauthors: []\n")
+        release.git("add", "shard.yml")
+        self.changelog("# Changelog\n\n## Unreleased\n\n- Added: x\n")
+        source = self.change()
+        self.assertEqual(release.prepare(source)["tag"], "v0.3.0")
+        self.assertEqual(release.git("diff", "--name-only", source, "v0.3.0"), "CHANGELOG.md")
+        release.git("checkout", "--detach", source)
+        self.assertTrue(release.prepare(source)["recovered"])
+
+    def test_a_tagged_child_that_changes_other_files_is_not_recovered(self):
+        source = self.baseline()
+        Path("shard.yml").write_text("name: fixture\nversion: 0.2.1\n\nauthors: []\n")
+        Path("source.cr").write_text("slipped in")
+        release.git("add", ".")
+        release.git("commit", "-m", release.bump_message("0.2.1"))
+        release.git("tag", "v0.2.1")
+        release.git("push", "origin", "HEAD:master", "refs/tags/v0.2.1")
+        release.git("checkout", "--detach", source)
+        result = release.prepare(source)
+        self.assertEqual(result["tag"], "")
+        self.assertNotIn("recovered", result)
 
     def test_stale_source_cannot_release_newer_untested_code(self):
         source = self.baseline()

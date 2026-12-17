@@ -1,6 +1,16 @@
 # Changelog - Azu CLI
 
-## Unreleased - one command contract: declared options, exit code 2, a clean stdout
+## Unreleased
+
+- Changed: a release stamps this file. The bump commit renames every `## Unreleased` section that has entries
+  to the released version (a `## Unreleased - topic` heading keeps its topic) and opens an empty `## Unreleased`
+  above them, so new entries go under `## Unreleased` and nobody writes a version by hand.
+- Changed: the browser run of a generated web app (`browser-app` in CI) now gates the release.
+
+## v0.1.66 - one command contract: declared options, exit code 2, a clean stdout
+
+This patch release contains breaking changes: a usage error exits with code 2, commands and options
+that were documented but never registered are gone, and new projects pin JoobQ `~> 0.8`.
 
 - Changed: `azu serve` and `azu test --watch` detect changes with the watcher `azu dev` uses (modification time
   and size of the files their patterns match) instead of two copies of their own.

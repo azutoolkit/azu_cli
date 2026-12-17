@@ -221,8 +221,7 @@ jobs:
           retention-days: 3
 
   # The generated web app in a real browser: scaffold CRUD, authentication, CSRF, a channel with two clients,
-  # a phone-sized viewport, no JavaScript, migrations and a restart. Not among the release's needs until it has
-  # been green on CI for a while: it reports, it does not gate.
+  # a phone-sized viewport, no JavaScript, migrations and a restart. It gates the release.
   browser-app:
     name: generated web app (Chromium, SQLite)
     needs: cli
@@ -365,6 +364,7 @@ jobs:
       - joobq-adapter
       - jobs-commands
       - spark-browser
+      - browser-app
       - frontend-app
     if: >-
       github.event_name == 'push' &&

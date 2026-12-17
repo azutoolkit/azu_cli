@@ -521,8 +521,13 @@ user, the HEALTHCHECK and the `/data` volume. It needs a docker daemon, so CI do
 
 `scripts/e2e_browser_app.sh` drives a generated web app in real Chromium (scaffold CRUD, authentication, CSRF, a
 channel with two clients, a 390px viewport, no JavaScript, migrations, a restart). It needs Node, Redis and Python
-Playwright (`CHROMIUM_PATH` names a Chromium of your own). CI runs it as the `browser-app` job, which is not among
-the release's `needs` yet: add it there once it has been green on CI.
+Playwright (`CHROMIUM_PATH` names a Chromium of your own). CI runs it as the `browser-app` job, which is among
+the release's `needs`.
+
+Releases: every green push to master is released by `.github/scripts/release.py` (tested by `test_release.py`, which
+the `release` job runs first). Its one bump commit changes `shard.yml` and stamps `CHANGELOG.md`: every
+`## Unreleased` section with entries becomes `## v<version>` (a ` - topic` suffix is kept) under a fresh empty
+`## Unreleased`. Write changelog entries under `## Unreleased`; never bump `shard.yml` or write a version heading by hand.
 
 Running them locally with Docker (no Crystal on the host):
 
