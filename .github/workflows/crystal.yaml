@@ -201,9 +201,7 @@ jobs:
           retention-days: 3
 
   # `azu new --frontend`: the real Vite build, the app booted on it, and for Inertia the scaffold's CRUD driven as
-  # the client drives it. These projects need an azu with azu/vite and azu/inertia (1.6): until that release is
-  # tagged the project is pinned to azu's master when master has the modules, and the check is skipped (with a
-  # notice) when it has not.
+  # the client drives it, on the azu release the generated shard.yml requires.
   frontend-app:
     name: generated ${{ matrix.frontend }} app (Vite build)
     needs: cli
@@ -229,22 +227,7 @@ jobs:
           name: azu-cli-1.22.1
           path: bin
       - run: chmod +x bin/azu
-      - name: Find an azu that has azu/vite
-        id: azu
-        run: |
-          if git ls-remote --tags https://github.com/azutoolkit/azu.git | grep -Eq 'refs/tags/v(1\.([6-9]|[1-9][0-9]+)|[2-9])\.'; then
-            echo "run=true" >> "$GITHUB_OUTPUT"
-          elif curl -fsSI https://raw.githubusercontent.com/azutoolkit/azu/master/src/azu/vite/vite.cr >/dev/null 2>&1; then
-            echo "run=true" >> "$GITHUB_OUTPUT"
-            echo "branch=master" >> "$GITHUB_OUTPUT"
-          else
-            echo "run=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::No azu release or master with azu/vite yet: the ${{ matrix.frontend }} check is skipped"
-          fi
       - name: Generate, build the assets, boot and drive the app
-        if: steps.azu.outputs.run == 'true'
-        env:
-          E2E_AZU_BRANCH: ${{ steps.azu.outputs.branch }}
         run: scripts/e2e_frontend_app.sh ${{ matrix.frontend }}
 
   # The three JoobQ versions only differ in which one the adapter is compiled against, so one job runs them in turn

@@ -18,6 +18,13 @@ if [ -n "${CHECK_AZU_BRANCH:-}" ]; then
   grep -q "branch: $CHECK_AZU_BRANCH" shard.yml || { echo "could not pin azu to $CHECK_AZU_BRANCH" >&2; exit 1; }
 fi
 shards install
+# The azu a new project requires must have what the mailer and feature generators build on: a project as generated
+# takes both. Only an azu pinned by hand (CHECK_AZU_BRANCH) may lack them, and then both must refuse.
+if [ -z "${CHECK_AZU_BRANCH:-}" ]; then
+  for module in mail/mail.cr features/features.cr; do
+    [ -f "lib/azu/src/azu/$module" ] || { echo "the azu a new project installs has no azu/${module%/*}: raise Project::AZU_VERSION" >&2; exit 1; }
+  done
+fi
 "$AZU_BIN" generate joobq --force
 "$AZU_BIN" session:setup --force
 "$AZU_BIN" generate scaffold Post title:string body:text
@@ -43,6 +50,15 @@ else
   if "$AZU_BIN" generate mailer Notification welcome >mailer.out 2>&1; then echo "the mailer generator accepted an azu without azu/mail" >&2; exit 1; fi
   grep -q "shards update azu" mailer.out || { echo "the mailer generator did not say how to get azu/mail" >&2; cat mailer.out >&2; exit 1; }
   [ ! -e src/mailers/notification_mailer.cr ] || { echo "the refused mailer generator wrote files" >&2; exit 1; }
+fi
+# The same for the feature generator and azu/features.
+if [ -f lib/azu/src/azu/features/features.cr ]; then
+  "$AZU_BIN" generate feature new_checkout --percentage 10
+  grep -q "new_checkout" src/initializers/features.cr || { echo "the feature generator defined no flag" >&2; exit 1; }
+else
+  if "$AZU_BIN" generate feature new_checkout >feature.out 2>&1; then echo "the feature generator accepted an azu without azu/features" >&2; exit 1; fi
+  grep -q "shards update azu" feature.out || { echo "the feature generator did not say how to get azu/features" >&2; cat feature.out >&2; exit 1; }
+  [ ! -e src/initializers/features.cr ] || { echo "the refused feature generator wrote files" >&2; exit 1; }
 fi
 "$AZU_BIN" generate api_resource Product name:string
 "$AZU_BIN" openapi:generate "$ROOT/spec/fixtures/generators/openapi.yaml"
