@@ -26,11 +26,20 @@ describe AzuCLI::Commands::Generate do
     end
   end
 
-  describe "#show_help" do
-    it "only suggests middleware types the generator knows" do
-      known = %w(authentication authorization logging cors rate_limiting)
+  describe "#help_text" do
+    it "names every generator with an example that the registry knows" do
+      text = AzuCLI::Commands::Generate.new.help_text
+      AzuCLI::Commands::GeneratorCatalog::SPECS.each do |spec|
+        text.should contain(spec.signature)
+        text.should contain(spec.example)
+        spec.example.should start_with("azu generate #{spec.name}")
+      end
+    end
 
-      output = TestHelpers::TestSetup.with_captured_output { AzuCLI::Commands::Generate.new.show_help }.stdout
+    it "only suggests middleware types the generator knows" do
+      known = AzuCLI::Generate::Middleware::TYPES
+
+      output = AzuCLI::Commands::Generate.new.help_text
 
       types = output.scan(/azu generate middleware \w+ --type (\w+)/).map(&.[1])
       types.should_not be_empty
@@ -85,7 +94,8 @@ describe AzuCLI::Commands::Generate do
       TestHelpers::TestSetup.with_captured_output do |_|
         result = command.execute
         result.success?.should be_false
-        result.error.should contain("Usage: azu generate <type> <name>")
+        result.error.should contain("A name is required: azu generate model <name>")
+        result.exit_code.should eq(2)
       end
     end
 
@@ -364,19 +374,39 @@ describe AzuCLI::Commands::Generate do
       end
     end
 
-    it "handles mailer generation" do
+    it "generates a mailer with a template pair per email" do
       TestHelpers::TestSetup.with_temp_project do |temp_project|
         temp_project.create_shard_yml
-        temp_project.create_config_dir
         temp_project.create_src_dir
+
+        command = AzuCLI::Commands::Generate.new
+        command.parse_args(["mailer", "UserMailer", "welcome"])
+
+        TestHelpers::TestSetup.with_captured_output do |_|
+          command.execute.success?.should be_true
+        end
+        File.read("src/mailers/user_mailer.cr").should contain("def welcome(to : String) : Azu::Mail::Message")
+        File.exists?("public/templates/mailers/user/welcome.html.jinja").should be_true
+        File.exists?("public/templates/mailers/user/welcome.text.jinja").should be_true
+        Dir.exists?("src/jobs").should be_false
+      end
+    end
+
+    it "refuses a mailer in a project whose azu has no azu/mail, and writes nothing" do
+      TestHelpers::TestSetup.with_temp_project do |temp_project|
+        temp_project.create_shard_yml
+        temp_project.create_src_dir
+        Dir.mkdir_p("lib/azu/src/azu")
 
         command = AzuCLI::Commands::Generate.new
         command.parse_args(["mailer", "UserMailer"])
 
         TestHelpers::TestSetup.with_captured_output do |_|
           result = command.execute
-          result.success?.should be_true
+          result.success?.should be_false
+          result.error.to_s.should contain("shards update azu")
         end
+        Dir.exists?("src/mailers").should be_false
       end
     end
 
@@ -404,6 +434,45 @@ describe AzuCLI::Commands::Generate do
         result = command.execute
         result.success?.should be_false
         result.error.should contain("Unknown generator type")
+      end
+    end
+  end
+
+  describe "names that become code" do
+    {
+      ["middleware", "bad_name"]                        => "not a CamelCase name",
+      ["middleware", "Trace", "--type", "loging"]       => "Unknown middleware type 'loging'",
+      ["component", "Counter; exit"]                    => "Invalid component name",
+      ["component", "../Evil"]                          => "Invalid component name",
+      ["validator", "Audit-Record"]                     => "Invalid validator name",
+      ["validator", "Audit", "--record", "User; exit"]  => "Invalid --record",
+      ["mailer", "Notify\"x"]                           => "Invalid mailer name",
+      ["mailer", "Notify", "Welcome-Back"]              => "Invalid mailer method",
+      ["data:migration", "Back fill"]                   => "Invalid data:migration name",
+      ["migration", "add-index"]                        => "Invalid migration name",
+      ["job", "Clean#{"{"}up"]                          => "Invalid job name",
+      ["channel", "Chat/Room"]                          => "Invalid channel name",
+      ["seed", "Audit.cr"]                              => "Invalid seed name",
+      ["model", "Thing", "size:bogus"]                  => "Unsupported attribute type 'bogus'",
+      ["endpoint", "Posts", "index:get"]                => "takes action names",
+      ["migration", "add_size_to_things", "size:bogus"] => "Unsupported attribute type 'bogus'",
+      ["migration", "BackfillThings", "size:string"]    => "does not say where the fields go",
+    }.each do |args, message|
+      it "refuses `generate #{args.join(" ")}` with exit code 2 and writes nothing" do
+        TestHelpers::TestSetup.with_temp_project do |temp_project|
+          temp_project.create_shard_yml
+          temp_project.create_src_dir
+          before = Dir.glob("**/*").sort
+
+          command = AzuCLI::Commands::Generate.new
+          command.parse_args(args)
+          TestHelpers::TestSetup.with_captured_output do |_|
+            result = command.execute
+            result.exit_code.should eq(2)
+            result.error.to_s.should contain(message)
+          end
+          Dir.glob("**/*").sort.should eq(before)
+        end
       end
     end
   end
@@ -501,7 +570,8 @@ describe AzuCLI::Commands::Generate do
       TestHelpers::TestSetup.with_captured_output do |_|
         result = command.execute
         result.success?.should be_false
-        result.error.should contain("Usage: azu generate <type> <name>")
+        result.error.should contain("A name is required: azu generate model <name>")
+        result.exit_code.should eq(2)
       end
     end
 

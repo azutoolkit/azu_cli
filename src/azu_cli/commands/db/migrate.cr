@@ -1,5 +1,4 @@
 require "../database"
-require "cql"
 require "../../validators/migration_validator"
 
 module AzuCLI
@@ -20,15 +19,7 @@ module AzuCLI
           super("db:migrate", "Run pending database migrations")
         end
 
-        # Override parse_args to also trigger custom parsing
-        def parse_args(args : Array(String))
-          super(args)
-          parse_options
-        end
-
         def execute : Result
-          parse_options
-
           db_name = @database_name || infer_database_name
 
           unless database_exists?(db_name)
@@ -98,32 +89,14 @@ module AzuCLI
           error("Migration command failed: #{ex.message}")
         end
 
-        private def parse_options
-          args = get_args
-          args.each_with_index do |arg, index|
-            case arg
-            when "--version", "-v"
-              if v = args[index + 1]?.try(&.to_i64?)
-                @version = v
-              end
-            when "--steps", "-s"
-              if s = args[index + 1]?.try(&.to_i32?)
-                @steps = s
-              end
-            when "--verbose"
-              @verbose = true
-            when "--dry-run"
-              @dry_run = true
-            when "--test-rollback"
-              @test_rollback = true
-            when "--skip-validation"
-              @skip_validation = true
-            when "--env", "-e"
-              if env = args[index + 1]?
-                @environment = env
-              end
-            end
-          end
+        protected def options(parser : OptionParser) : Nil
+          super
+          parser.on("-v VERSION", "--version VERSION", "Migrate up to this version") { |value| @version = value.to_i64? || raise ArgumentError.new("Invalid version: #{value}") }
+          parser.on("-s N", "--steps N", "Apply only the next N migrations") { |value| @steps = positive_integer(value, "--steps") }
+          parser.on("--verbose", "Show the database and each step") { @verbose = true }
+          parser.on("--dry-run", "Show what would run; change nothing") { @dry_run = true }
+          parser.on("--test-rollback", "Apply, roll back and apply again, to prove each migration reverses") { @test_rollback = true }
+          parser.on("--skip-validation", "Do not check the migration files first") { @skip_validation = true }
         end
 
         # Script lines that print, before `up` runs, the migrations it is about to apply (CQL's own table after it lists
@@ -148,7 +121,7 @@ module AzuCLI
         # Create a temporary migration runner script
         private def create_migration_runner_script(action : String, version : Int64? = nil, steps : Int32? = nil) : String
           project_root = Dir.current
-          script_path = File.join(project_root, "tmp_migrate_#{Time.utc.to_unix}.cr")
+          scratch_prefix = ".azu_migrate_"
 
           script_content = String.build do |io|
             io << migrator_script_header
@@ -176,13 +149,12 @@ module AzuCLI
             end
           end
 
-          File.write(script_path, script_content)
-          script_path
+          ScratchFile.create(scratch_prefix, script_content, Dir.current)
         end
 
         # Execute the migration runner script
         private def execute_runner_script(script_path : String) : Bool
-          run_crystal_script(script_path, "Migrate")
+          ScratchFile.guard(script_path) { run_crystal_script(script_path, "Migrate") }
         end
 
         # Execute dry-run mode
@@ -257,7 +229,7 @@ module AzuCLI
         # Create test rollback script
         private def create_test_rollback_script(version : Int64) : String
           project_root = Dir.current
-          script_path = File.join(project_root, "tmp_test_rollback_#{Time.utc.to_unix}.cr")
+          scratch_prefix = ".azu_test_rollback_"
 
           script_content = String.build do |io|
             io << migrator_script_header
@@ -276,8 +248,7 @@ module AzuCLI
             io << "end\n"
           end
 
-          File.write(script_path, script_content)
-          script_path
+          ScratchFile.create(scratch_prefix, script_content, Dir.current)
         end
 
         # Public test helper to access private method for testing

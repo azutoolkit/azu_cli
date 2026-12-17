@@ -15,11 +15,13 @@ dependencies:
     github: azutoolkit/joobq
     version: 0.4.2
 YAML
-if [ "${JOOBQ_REF:-0.4.2}" = 0.5.1 ]; then
-  sed -i "s/version: 0.4.2/version: 0.5.1/" shard.yml
-elif [ "${JOOBQ_REF:-0.4.2}" != 0.4.2 ]; then
-  sed -i "s/version: 0.4.2/commit: $JOOBQ_REF/" shard.yml
-fi
+# A release number is pinned as a version, anything else as a commit.
+REF=${JOOBQ_REF:-0.4.2}
+case "$REF" in
+  0.4.2) ;;
+  [0-9]*.[0-9]*.[0-9]*) sed -i "s/version: 0.4.2/version: $REF/" shard.yml ;;
+  *) sed -i "s/version: 0.4.2/commit: $REF/" shard.yml ;;
+esac
 shards install
 cat "$ROOT/src/azu_cli/integrations/joobq_protocol.cr" > agent.cr
 cat >> agent.cr <<'CR'
@@ -58,7 +60,9 @@ PY
 
 # Compile the CLI operator without any application job types. This catches
 # NoReturn inference failures hidden by concrete jobs in the normal fixture.
-if [ "${JOOBQ_REF:-}" = "0.5.1" ]; then
+# JoobQ 0.4.2 and b38961d cannot build a worker without job types (fixed in 0.5.1).
+case "$REF" in 0.4.2|b38961d*) exit 0 ;; esac
+{
   cp "$ROOT/src/azu_cli/integrations/jobs_operator.cr" empty_operator.cr
   crystal build empty_operator.cr -o empty_operator --error-trace
   python3 - <<'PY_CHECK'
@@ -71,4 +75,4 @@ worker = subprocess.run(['./empty_operator', 'worker'], input=request, text=True
 assert worker.returncode == 2 and 'No queues configured' in worker.stderr, worker
 print('Empty operator compiles; status works and worker reports an actionable error')
 PY_CHECK
-fi
+}

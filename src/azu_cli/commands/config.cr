@@ -7,7 +7,9 @@ module AzuCLI
     # Shows the effective configuration of the application in the current directory.
     class Config < Base
       FORMATS = ["table", "json"]
-      OPTIONS = ["format", "section", "ui"]
+
+      @format = "table"
+      @section : String?
 
       # Replaced in specs: the project's code has to be compiled to know what it is configured with.
       class_property loader : Proc(String, Array(AzuCLI::AppConfig::Setting)) = ->(app_file : String) { AzuCLI::AppConfig::Runner.new(app_file).run }
@@ -20,20 +22,26 @@ module AzuCLI
         true
       end
 
-      def execute : Result
-        return show_help_result if has_option?("help")
-        if option = unknown_option(OPTIONS)
-          return usage_error("Unknown option #{option}. Run 'azu config --help'")
-        end
+      def native_json? : Bool
+        true
+      end
 
-        format = get_option("format", "table")
+      protected def options(parser : OptionParser) : Nil
+        parser.on("--format FORMAT", "table (default) or json") { |value| @format = value }
+        parser.on("--section NAME", "Only one section, such as server, database or limits") { |value| @section = value }
+      end
+
+      def execute : Result
+        return usage_error("azu config takes no arguments (got #{positional.join(" ")})") unless positional.empty?
+
+        format = json? ? "json" : @format
         return usage_error("Unknown format '#{format}': use #{FORMATS.join(" or ")}") unless FORMATS.includes?(format)
 
         app_file = app_file_path
         return Result.error("#{app_file} not found: run 'azu config' in the root of an Azu project") unless File.exists?(app_file)
 
         all = AzuCLI::AppConfig::Table.new(self.class.loader.call(app_file))
-        section = has_option?("section") ? get_option("section") : nil
+        section = @section
         table = all.filter(section)
         if section && table.settings.empty?
           return usage_error("Unknown section '#{section}': use #{all.sections.join(", ")}")
@@ -72,44 +80,26 @@ module AzuCLI
         "./src/#{Utils.project_name}.cr"
       end
 
-      private def show_help_result : Result
-        show_help
-        success
-      end
+      protected def help_notes : String
+        <<-HELP
+        Shows the effective configuration of the application: the server, TLS, templates, database,
+        limits, uploads, WebSocket, i18n and asset settings Azu holds once your code and your .env files
+        are loaded. The application's code is compiled and loaded (the server is not started), so the
+        first run takes as long as a build. That runs the top-level code of src/<project>.cr
+        (initializers, .env loading, database connections); do not point it at a production environment.
 
-      def show_help
-        stdout.puts <<-HELP
-          Usage: azu config [options]
+        Nothing secret is printed: the password of DATABASE_URL is masked, and CSRF_SECRET and
+        SESSION_SECRET are shown only as set or not set.
 
-          Show the effective configuration of the application: the server, TLS, templates, database,
-          limits, uploads, WebSocket, i18n and asset settings Azu holds once your code and your .env files
-          are loaded. The application's code is compiled and loaded (the server is not started), so the
-          first run takes as long as a build. That runs the top-level code of src/<project>.cr
-          (initializers, .env loading, database connections); do not point it at a production environment.
+        Use CRYSTAL_ENV=production azu config to see another environment (its .env.production
+        is loaded, as it is for the app).
 
-          Nothing secret is printed: the password of DATABASE_URL is masked, and CSRF_SECRET and
-          SESSION_SECRET are shown only as set or not set.
-
-          Options:
-            --format FORMAT   table (default) or json
-            --section NAME    Only one section, such as server, database or limits
-            --ui MODE         rich (a card, the default on a terminal) or plain (the table)
-            --help            Show this help
-
-          Use CRYSTAL_ENV=production azu config to see another environment (its .env.production
-          is loaded, as it is for the app).
-
-          Exit codes: 0 success, 1 the application could not be loaded, 2 invalid usage.
+        Exit codes: 0 success, 1 the application could not be loaded, 2 invalid usage.
         HELP
-        stdout.puts
-        stdout.puts "Examples:"
-        show_examples
       end
 
-      def show_examples
-        stdout.puts "  azu config"
-        stdout.puts "  azu config --section database"
-        stdout.puts "  azu config --format json"
+      def examples : Array(String)
+        ["azu config", "azu config --section database", "azu config --json"]
       end
     end
   end

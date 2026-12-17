@@ -85,3 +85,24 @@ describe AzuCLI::DevServer::Watcher do
     end
   end
 end
+
+describe AzuCLI::DevServer::GlobWatcher do
+  it "reports the files of its patterns that were added, changed or removed, and nothing else" do
+    in_tmp_project(files: {"src/a.cr" => "a", "spec/a_spec.cr" => "s", "src/notes.txt" => "n"}) do |dir|
+      watcher = AzuCLI::DevServer::GlobWatcher.new([File.join(dir, "src/**/*.cr"), File.join(dir, "spec/**/*.cr")])
+      watcher.poll.should be_empty
+
+      File.write(File.join(dir, "src/a.cr"), "changed and longer")
+      File.write(File.join(dir, "src/b.cr"), "b")
+      File.write(File.join(dir, "src/notes.txt"), "not watched, changed")
+      File.delete(File.join(dir, "spec/a_spec.cr"))
+
+      watcher.poll.should eq(["spec/a_spec.cr", "src/a.cr", "src/b.cr"].map { |path| File.join(dir, path) })
+      watcher.poll.should be_empty
+    end
+  end
+
+  it "watches nothing, without an error, when a pattern matches no directory" do
+    AzuCLI::DevServer::GlobWatcher.new(["/nonexistent/azu/**/*.cr"]).poll.should be_empty
+  end
+end

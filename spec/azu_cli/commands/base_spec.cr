@@ -1,368 +1,144 @@
 require "../../spec_helper"
 require "../../support/test_helpers"
 
-# Create a concrete implementation of Base for testing
-class TestCommand < AzuCLI::Commands::Base
+# A command with one option of each shape.
+class BaseSpecCommand < AzuCLI::Commands::Base
+  getter output = "out.txt"
+  getter? verbose = false
+  getter level = 1
+
   def initialize
-    super("test", "Test command for testing base functionality")
+    super("sample", "A command for the base class specs")
+  end
+
+  protected def usage_arguments : String
+    "<file> [options]"
+  end
+
+  protected def options(parser : OptionParser) : Nil
+    parser.on("-o FILE", "--output FILE", "Where to write") { |file| @output = file }
+    parser.on("-v", "--verbose", "Say more") { @verbose = true }
+    parser.on("--level N", "A number from 1 to 3") do |value|
+      level = value.to_i?
+      raise ArgumentError.new("--level needs a number from 1 to 3, not '#{value}'") unless level && 1 <= level <= 3
+      @level = level
+    end
+  end
+
+  protected def help_notes : String
+    "Exit codes: 0 done, 2 usage."
+  end
+
+  def examples : Array(String)
+    ["azu sample notes.txt --level 2"]
   end
 
   def execute : AzuCLI::Commands::Result
-    success("Test command executed successfully")
+    success("ran with #{positional.join(",")}")
   end
 end
 
+private def parsed(*args : String) : BaseSpecCommand
+  BaseSpecCommand.new.tap(&.parse_args(args.to_a.map(&.as(String))))
+end
+
 describe AzuCLI::Commands::Base do
-  describe "#initialize" do
-    it "sets up command properties" do
-      command = TestCommand.new
-
-      command.name.should eq("test")
-      command.description.should eq("Test command for testing base functionality")
-      command.options.should be_empty
-      command.args.should be_empty
-      command.all_args.should be_empty
-    end
-  end
-
   describe "#parse_args" do
-    it "parses simple arguments" do
-      command = TestCommand.new
-      command.parse_args(["arg1", "arg2", "arg3"])
+    it "reads long, short and equals-style options, and keeps the other arguments in order" do
+      command = parsed("first", "--output", "a.txt", "-v", "second", "--level=3")
 
-      command.args.should eq(["arg1", "arg2", "arg3"])
-      command.all_args.should eq(["arg1", "arg2", "arg3"])
+      command.output.should eq("a.txt")
+      command.verbose?.should be_true
+      command.level.should eq(3)
+      command.positional.should eq(["first", "second"])
+      command.args.should eq(["first", "second"])
+      command.get_args.should eq(["first", "--output", "a.txt", "-v", "second", "--level=3"])
+      command.preflight.should be_nil
     end
 
-    it "parses long options with values" do
-      command = TestCommand.new
-      command.parse_args(["--name", "value", "--other", "other_value"])
-
-      command.options["name"].should eq("value")
-      command.options["other"].should eq("other_value")
-      command.args.should be_empty
+    it "keeps the defaults when nothing is given" do
+      command = BaseSpecCommand.new.tap(&.parse_args([] of String))
+      command.output.should eq("out.txt")
+      command.verbose?.should be_false
+      command.positional.should be_empty
+      command.preflight.should be_nil
     end
 
-    it "parses long options with equals format" do
-      command = TestCommand.new
-      command.parse_args(["--name=value", "--other=other_value"])
-
-      command.options["name"].should eq("value")
-      command.options["other"].should eq("other_value")
-      command.args.should be_empty
+    it "treats everything after -- as an argument" do
+      parsed("--", "--verbose").positional.should eq(["--verbose"])
     end
 
-    it "parses short options with values" do
-      command = TestCommand.new
-      command.parse_args(["-n", "value", "-o", "other_value"])
-
-      command.options["n"].should eq("value")
-      command.options["o"].should eq("other_value")
-      command.args.should be_empty
-    end
-
-    it "parses boolean flags" do
-      command = TestCommand.new
-      command.parse_args(["--debug", "--verbose", "--help"])
-
-      command.options["debug"].should eq("true")
-      command.options["verbose"].should eq("true")
-      command.options["help"].should eq("true")
-      command.args.should be_empty
-    end
-
-    it "parses short boolean flags" do
-      command = TestCommand.new
-      command.parse_args(["-d", "-v", "-h"])
-
-      command.options["d"].should eq("true")
-      command.options["v"].should eq("true")
-      command.options["h"].should eq("true")
-      command.args.should be_empty
-    end
-
-    it "parses mixed arguments and options" do
-      command = TestCommand.new
-      command.parse_args(["arg1", "--name", "value", "arg2", "--debug", "arg3"])
-
-      command.args.should eq(["arg1", "arg2", "arg3"])
-      command.options["name"].should eq("value")
-      command.options["debug"].should eq("true")
-    end
-
-    it "handles options without values" do
-      command = TestCommand.new
-      command.parse_args(["--name"])
-
-      command.options["name"].should eq("true")
-      command.args.should be_empty
-    end
-
-    it "handles short options without values" do
-      command = TestCommand.new
-      command.parse_args(["-n"])
-
-      command.options["n"].should eq("true")
-      command.args.should be_empty
-    end
-
-    it "resets state on multiple calls" do
-      command = TestCommand.new
-      command.parse_args(["--name", "value"])
-      command.parse_args(["--other", "other_value"])
-
-      command.options.has_key?("name").should be_false
-      command.options["other"].should eq("other_value")
+    it "forgets the problem of an earlier parse" do
+      command = parsed("--nope")
+      command.preflight.not_nil!.exit_code.should eq(2)
+      command.parse_args(["fine"])
+      command.preflight.should be_nil
     end
   end
 
-  describe "#get_option" do
-    it "returns option value" do
-      command = TestCommand.new
-      command.parse_args(["--name", "value"])
-
-      command.get_option("name").should eq("value")
+  describe "#preflight" do
+    it "answers an option the command does not declare with exit code 2 and the way to the help" do
+      result = parsed("--nope").preflight.not_nil!
+      result.exit_code.should eq(2)
+      result.error.should contain("--nope")
+      result.error.should contain("azu sample --help")
     end
 
-    it "returns default when option not found" do
-      command = TestCommand.new
-      command.parse_args([] of String)
-
-      command.get_option("name", "default").should eq("default")
+    it "answers a missing value and a refused value with exit code 2" do
+      parsed("--output").preflight.not_nil!.exit_code.should eq(2)
+      result = parsed("--level", "9").preflight.not_nil!
+      result.exit_code.should eq(2)
+      result.error.should contain("--level needs a number from 1 to 3, not '9'")
     end
 
-    it "returns empty string as default" do
-      command = TestCommand.new
-      command.parse_args([] of String)
+    it "prints the generated help for --help and -h, and does not report a problem" do
+      {"--help", "-h"}.each do |flag|
+        command = BaseSpecCommand.new
+        command.stdout = output = IO::Memory.new
+        command.parse_args([flag])
 
-      command.get_option("name").should eq("")
-    end
-  end
-
-  describe "#has_option?" do
-    it "returns true when option exists" do
-      command = TestCommand.new
-      command.parse_args(["--name", "value"])
-
-      command.has_option?("name").should be_true
-    end
-
-    it "returns false when option does not exist" do
-      command = TestCommand.new
-      command.parse_args([] of String)
-
-      command.has_option?("name").should be_false
-    end
-  end
-
-  describe "#get_arg" do
-    it "returns argument at index" do
-      command = TestCommand.new
-      command.parse_args(["arg1", "arg2", "arg3"])
-
-      command.get_arg(0).should eq("arg1")
-      command.get_arg(1).should eq("arg2")
-      command.get_arg(2).should eq("arg3")
-    end
-
-    it "returns nil for out of bounds index" do
-      command = TestCommand.new
-      command.parse_args(["arg1"])
-
-      command.get_arg(1).should be_nil
-    end
-  end
-
-  describe "#get_args" do
-    it "returns all arguments including flags" do
-      command = TestCommand.new
-      command.parse_args(["arg1", "--name", "value", "arg2"])
-
-      command.get_args.should eq(["arg1", "--name", "value", "arg2"])
-    end
-  end
-
-  describe "#success" do
-    it "creates success result" do
-      command = TestCommand.new
-      result = command.success("Operation completed")
-
-      result.success?.should be_true
-      result.message.should eq("Operation completed")
-      result.error.should eq("")
-    end
-
-    it "creates success result without message" do
-      command = TestCommand.new
-      result = command.success
-
-      result.success?.should be_true
-      result.message.should eq("")
-      result.error.should eq("")
-    end
-  end
-
-  describe "#error" do
-    it "creates error result" do
-      command = TestCommand.new
-      result = command.error("Something went wrong")
-
-      result.success?.should be_false
-      result.message.should eq("")
-      result.error.should eq("Something went wrong")
-    end
-  end
-
-  describe "#validate_required_args" do
-    it "returns true when enough arguments provided" do
-      command = TestCommand.new
-      command.parse_args(["arg1", "arg2"])
-
-      command.validate_required_args(2).should be_true
-    end
-
-    it "returns false when not enough arguments provided" do
-      command = TestCommand.new
-      command.parse_args(["arg1"])
-
-      TestHelpers::TestSetup.with_captured_output do |capture|
-        command.validate_required_args(2).should be_false
-        capture.stderr.should contain("Missing required arguments")
-      end
-    end
-
-    it "returns true when exact number of arguments provided" do
-      command = TestCommand.new
-      command.parse_args(["arg1", "arg2"])
-
-      command.validate_required_args(2).should be_true
-    end
-  end
-
-  describe "#validate_required_options" do
-    it "returns true when all required options provided" do
-      command = TestCommand.new
-      command.parse_args(["--name", "value", "--other", "other_value"])
-
-      command.validate_required_options(["name", "other"]).should be_true
-    end
-
-    it "returns false when some required options missing" do
-      command = TestCommand.new
-      command.parse_args(["--name", "value"])
-
-      TestHelpers::TestSetup.with_captured_output do |capture|
-        command.validate_required_options(["name", "other"]).should be_false
-        capture.stderr.should contain("Missing required options: other")
-      end
-    end
-
-    it "returns true when no required options specified" do
-      command = TestCommand.new
-      command.parse_args([] of String)
-
-      command.validate_required_options([] of String).should be_true
-    end
-  end
-
-  describe "#show_help" do
-    it "displays command help" do
-      command = TestCommand.new
-
-      TestHelpers::TestSetup.with_captured_output do |capture|
-        command.show_help
-        capture.stdout.should contain("Usage: azu test")
-        capture.stdout.should contain("Description: Test command for testing base functionality")
-        capture.stdout.should contain("Options:")
-        capture.stdout.should contain("--help")
-        capture.stdout.should contain("--version")
+        command.preflight.not_nil!.success?.should be_true
+        text = output.to_s
+        text.should contain("Usage: azu sample <file> [options]")
+        text.should contain("-o FILE, --output FILE")
+        text.should contain("--json")
+        text.should contain("Exit codes: 0 done, 2 usage.")
+        text.should contain("azu sample notes.txt --level 2")
       end
     end
   end
 
-  describe "#show_examples" do
-    it "displays default examples" do
-      command = TestCommand.new
+  describe "#declared_options" do
+    it "lists the command's options and the ones every command has" do
+      names = BaseSpecCommand.new.declared_options.flat_map(&.names)
+      names.should eq(["-o", "--output", "-v", "--verbose", "--level", "--json", "--ui", "-h", "--help"])
+      BaseSpecCommand.new.declared_options.first.value.should eq("FILE")
+    end
+  end
 
-      TestHelpers::TestSetup.with_captured_output do |capture|
-        command.show_examples
-        capture.stdout.should contain("azu test --help")
+  describe "#value_option" do
+    it "gives the value as written, an empty string without one and nil when absent" do
+      parsed("--ui", "plain").value_option("ui").should eq("plain")
+      parsed("--ui=json").value_option("ui").should eq("json")
+      parsed("--output").value_option("output").should eq("")
+      parsed("x").value_option("output").should be_nil
+      parsed("-o", "b.txt").value_option("output", "o").should eq("b.txt")
+    end
+  end
+
+  describe "results" do
+    it "is 0 for success, 1 for an error and 2 for a usage error" do
+      command = BaseSpecCommand.new
+      command.success("done").exit_code.should eq(0)
+      command.success("done").message.should eq("done")
+      command.usage_error("bad").exit_code.should eq(2)
+      capture = TestHelpers::TestSetup.with_captured_output do
+        result = command.error("broke")
+        result.exit_code.should eq(1)
+        result.error.should eq("broke")
+        result.reported?.should be_true
       end
-    end
-  end
-
-  describe "boolean flag detection" do
-    it "recognizes common boolean flags" do
-      command = TestCommand.new
-
-      # Test boolean flag parsing by checking if they're treated as boolean
-      command.parse_args(["--debug"])
-      command.has_option?("debug").should be_true
-      command.get_option("debug").should eq("true")
-
-      command.parse_args(["-d"])
-      command.has_option?("d").should be_true
-      command.get_option("d").should eq("true")
-
-      command.parse_args(["--help"])
-      command.has_option?("help").should be_true
-      command.get_option("help").should eq("true")
-    end
-
-    it "does not recognize non-boolean flags as boolean" do
-      command = TestCommand.new
-
-      # Test that non-boolean flags require values
-      command.parse_args(["--name", "value"])
-      command.has_option?("name").should be_true
-      command.get_option("name").should eq("value")
-
-      command.parse_args(["--config", "path"])
-      command.has_option?("config").should be_true
-      command.get_option("config").should eq("path")
-    end
-  end
-
-  describe "edge cases" do
-    it "handles empty argument list" do
-      command = TestCommand.new
-      command.parse_args([] of String)
-
-      command.args.should be_empty
-      command.options.should be_empty
-      command.all_args.should be_empty
-    end
-
-    it "handles single argument" do
-      command = TestCommand.new
-      command.parse_args(["single"])
-
-      command.args.should eq(["single"])
-      command.get_arg(0).should eq("single")
-    end
-
-    it "handles single option" do
-      command = TestCommand.new
-      command.parse_args(["--name", "value"])
-
-      command.options["name"].should eq("value")
-      command.args.should be_empty
-    end
-
-    it "handles options at end of argument list" do
-      command = TestCommand.new
-      command.parse_args(["arg1", "arg2", "--name", "value"])
-
-      command.args.should eq(["arg1", "arg2"])
-      command.options["name"].should eq("value")
-    end
-
-    it "handles options at beginning of argument list" do
-      command = TestCommand.new
-      command.parse_args(["--name", "value", "arg1", "arg2"])
-
-      command.args.should eq(["arg1", "arg2"])
-      command.options["name"].should eq("value")
+      capture.stderr.should contain("broke")
     end
   end
 end

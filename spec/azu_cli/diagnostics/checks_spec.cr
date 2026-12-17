@@ -414,6 +414,55 @@ describe AzuCLI::Diagnostics::Checks do
     end
   end
 
+  describe "#agents" do
+    it "is ok without AGENTS.md, and says how to get one" do
+      in_tmp_project do |dir|
+        check = checks(dir).agents
+
+        check.status.ok?.should be_true
+        check.message.should contain("azu agents:init")
+      end
+    end
+
+    it "is ok with AGENTS.md" do
+      in_tmp_project(files: {"AGENTS.md" => "# Agents\n"}) do |dir|
+        checks(dir).agents.message.should eq("AGENTS.md is present")
+      end
+    end
+
+    it "warns when .mcp.json starts a server that is not installed" do
+      mcp = %({"mcpServers": {"azu": {"command": "azu-mcp", "args": ["serve"]}}})
+      in_tmp_project(files: {"AGENTS.md" => "# Agents\n", ".mcp.json" => mcp}) do |dir|
+        check = checks(dir).agents
+
+        check.status.warn?.should be_true
+        check.message.should contain("azu-mcp")
+        check.hint.to_s.should contain("azu mcp setup")
+      end
+    end
+
+    it "is ok when the server of .mcp.json is found" do
+      mcp = %({"mcpServers": {"azu": {"command": "azu-mcp", "args": ["serve"]}}})
+      lookup = "sh -c command -v \"$1\" sh azu-mcp"
+      found = GOOD_COMMANDS.merge({lookup => {0, "/usr/local/bin/azu-mcp\n"}})
+      in_tmp_project(files: {"AGENTS.md" => "# Agents\n", ".mcp.json" => mcp}) do |dir|
+        check = checks(dir, system: FakeSystem.new(found)).agents
+
+        check.status.ok?.should be_true
+        check.message.should contain("azu-mcp")
+      end
+    end
+
+    it "ignores a .mcp.json it cannot read or that has no azu server" do
+      in_tmp_project(files: {".mcp.json" => "{not json"}) do |dir|
+        checks(dir).agents.status.ok?.should be_true
+      end
+      in_tmp_project(files: {".mcp.json" => %({"mcpServers": {"other": {"command": "x"}}})}) do |dir|
+        checks(dir).agents.status.ok?.should be_true
+      end
+    end
+  end
+
   describe "#gitignore" do
     it "is ok without a .env, and when git ignores it" do
       in_tmp_project do |dir|
@@ -450,7 +499,7 @@ describe AzuCLI::Diagnostics::Checks do
   describe "#run" do
     it "runs every check once, in order, with ids" do
       in_tmp_project do |dir|
-        checks(dir).run.map(&.id).should eq %w(crystal shards dependencies database env secrets port docker gitignore)
+        checks(dir).run.map(&.id).should eq %w(crystal shards dependencies database env secrets port docker gitignore agents)
       end
     end
   end

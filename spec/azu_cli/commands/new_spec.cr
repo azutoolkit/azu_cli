@@ -802,8 +802,7 @@ describe AzuCLI::Commands::New do
     it "needs no database server by default, and says the default in --help" do
       command = AzuCLI::Commands::New.new
       command.database_hint.should be_nil
-      output = TestHelpers::TestSetup.with_captured_output { command.show_help }
-      output.stdout.should contain("--db DATABASE             Database adapter (postgresql, mysql, sqlite) [default: sqlite]")
+      command.help_text.should contain("Database adapter (postgresql, mysql, sqlite) [default: sqlite]")
     end
 
     it "tells a server-backed database to be running and has no database step for a cli" do

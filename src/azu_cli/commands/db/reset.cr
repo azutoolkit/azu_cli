@@ -16,23 +16,11 @@ module AzuCLI
           super("db:reset", "reset database (drop, create, migrate)")
         end
 
-        # Override parse_args to also trigger custom parsing
-        def parse_args(args : Array(String))
-          super(args)
-          parse_options
-        end
-
         def execute : Result
-          parse_options
-
           db_name = @database_name || infer_database_name
 
-          unless @force
-            print "Are you sure you want to reset database '#{db_name}'? All data will be lost. [y/N]: "
-            response = gets
-            unless response && response.downcase.starts_with?("y")
-              return error("Database reset cancelled")
-            end
+          if refusal = confirmation("Reset database '#{db_name}'? All data will be lost.", @force)
+            return refusal
           end
 
           Logger.info("Resetting database '#{db_name}'...")
@@ -69,7 +57,7 @@ module AzuCLI
           return result unless result.success?
 
           # Seed database if requested
-          if @with_seed && File.exists?(seed_file)
+          if @with_seed && !Seeds.new(@environment).entries.empty?
             Logger.info("Seeding database...")
             seed_cmd = Seed.new
             seed_cmd.database_name = @database_name
@@ -83,22 +71,12 @@ module AzuCLI
           success("Database reset completed")
         end
 
-        private def parse_options
-          args = get_args
-          args.each_with_index do |arg, index|
-            case arg
-            when "--force", "-f"
-              @force = true
-            when "--no-seed"
-              @with_seed = false
-            when "--seed"
-              @with_seed = true
-            when "--env", "-e"
-              if env = args[index + 1]?
-                @environment = env
-              end
-            end
-          end
+        protected def options(parser : OptionParser) : Nil
+          super
+          parser.on("-f", "--force", "Do not ask for confirmation") { @force = true }
+          parser.on("-y", "--yes", "Same as --force") { @force = true }
+          parser.on("--seed", "Seed after migrating (default)") { @with_seed = true }
+          parser.on("--no-seed", "Do not seed") { @with_seed = false }
         end
       end
     end

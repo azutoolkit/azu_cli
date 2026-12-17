@@ -9,10 +9,9 @@ module AzuCLI
 
       property name : String
       property properties : Hash(String, String)
-      property events : Array(String)
       property snake_case_name : String
 
-      def initialize(@name : String, @properties : Hash(String, String) = {} of String => String, @events : Array(String) = [] of String)
+      def initialize(@name : String, @properties : Hash(String, String) = {} of String => String)
         @snake_case_name = @name.underscore
       end
 
@@ -21,21 +20,12 @@ module AzuCLI
         @name.camelcase + "Component"
       end
 
-      # Get property declarations
-      def property_declarations : String
-        properties = [] of String
-
-        @properties.each do |name, type|
-          crystal_type = crystal_type(type)
-          if has_default_value?(type)
-            default_value = default_value(type)
-            properties << "property #{name} : #{crystal_type} = #{default_value}"
-          else
-            properties << "property #{name} : #{crystal_type}"
-          end
+      # `property name : Type` lines, with a default where the type has an obvious one.
+      def property_declarations : Array(String)
+        @properties.map do |name, type|
+          declaration = "property #{name} : #{crystal_type(type)}"
+          has_default_value?(type) ? "#{declaration} = #{default_value(type)}" : declaration
         end
-
-        properties.join("\n  ")
       end
 
       # Get constructor parameters
@@ -108,29 +98,6 @@ module AzuCLI
         else
           "\"\""
         end
-      end
-
-      # Get event handling method
-      def event_handling_method : String
-        return "" if @events.empty?
-
-        event_cases = [] of String
-        @events.each do |event|
-          event_cases << "when \"#{event}\"\n      # Handle #{event} event\n      # Add your logic here"
-        end
-
-        <<-EVENT_METHOD
-  def on_event(name, data)
-    case name
-#{event_cases.join("\n    ")}
-    end
-  end
-EVENT_METHOD
-      end
-
-      # Check if component has events
-      def has_events? : Bool
-        !@events.empty?
       end
 
       # Check if component has properties

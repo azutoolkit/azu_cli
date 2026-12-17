@@ -1,5 +1,148 @@
 # Changelog - Azu CLI
 
+## Unreleased - one command contract: declared options, exit code 2, a clean stdout
+
+- Changed: `azu serve` and `azu test --watch` detect changes with the watcher `azu dev` uses (modification time
+  and size of the files their patterns match) instead of two copies of their own.
+- Changed: `azu generate job`, `validator` and `component` write files that `crystal tool format`
+  leaves alone (their bodies moved from strings in the generators to the templates). A generated job's `perform`
+  is one stub: it no longer wraps the work in two nested `rescue`s that only re-raised, and no longer logs the
+  value of every argument (job arguments can hold tokens and addresses). The comment block of a validator is
+  inside the class; a component without properties has `def initialize`, not `def initialize()`.
+- Added: `CLI_REFERENCE.md` and the man page (`docs/man/azu.1`) are written from the commands themselves:
+  `azu commands --format markdown|man`, `make reference`. A spec fails when the committed files differ, so they
+  no longer list options that are gone (`azu test --coverage`, `--parallel`) or miss commands (`jobs:pause`,
+  `jobs:resume`, `jobs:dlq`, `connect`, `mcp`, `config`). Each entry of `azu commands --json` has a `usage` field.
+- Changed: new projects with jobs pin JoobQ `~> 0.8` (was `~> 0.5.1`). JoobQ 0.8 keeps its Redis keys under
+  `joobq:v1:` with one processing list per worker process; `jobs:status` reads the completed counter from there, and
+  the Jobs card of `azu dev` reads both layouts, so it also shows the queues of an application still on 0.5. An
+  existing application is not changed: `jobs:*` keep working with the JoobQ it has installed.
+- Added: `azu test --json` prints one document with the counts and the failing examples (`file`, `line`,
+  `description`) and sends the output of `crystal spec` to stderr; `compiled` says whether the specs built.
+- Changed: `jobs:*`, `mcp` and `help` follow the command contract. They share the generated `--help`, an unknown
+  option is exit code 2 with the usage hint, and `--json` on a `jobs:*` usage error prints the CLI's one document.
+  `azu help <name>` for a name that is not a command is exit code 2 instead of "No detailed help" with exit 0,
+  and help is written to stdout as data (no log lines mixed in). `azu mcp <action> ...` still hands everything
+  after the action to `azu-mcp` unchanged; `azu mcp --help` lists the actions.
+- Changed: `azu new` follows the command contract too. `--json` takes the defaults like `--yes` and prints one
+  document; a missing or refused project name is exit code 2 (it was 1); `azu new --help` and `azu help new` are
+  the same generated text.
+- Changed: `azu generate` follows the command contract, so every command now does and the hand parser is gone.
+  `azu generate --help` and `azu help generate` are one generated text that lists every generator with an
+  example, from one list (`GeneratorCatalog`); `azu commands --json` adds `generator_specs` (name, aliases,
+  arguments, summary, example) beside `generators`, and lists the options of every command. An option
+  `generate` does not know is exit code 2 instead of being read as an attribute or dropped; options may come
+  before the type (`azu generate --force model User`); an unknown type and a missing name are exit code 2.
+- Changed: `azu generate middleware` writes handlers that compile and fail closed. `authentication` compares a
+  bearer token from `<NAME>_TOKEN` (`Azu::Env.secret`) in constant time instead of accepting any token longer than
+  10 characters and calling `context.set` and `User.first?`, which did not compile; `authorization` denies until
+  `allowed?` is written; `cors` allows only the origins in `<NAME>_ORIGINS` instead of `*`; `rate_limiting` counts
+  per client. The skipped paths match whole segments and no longer start with `/`, which made every path public.
+  An unknown `--type` or a name that is not CamelCase is a usage error (exit code 2); `custom` is the sixth type.
+- Changed: `azu generate migration <Name>` with a name that matches no pattern (`create_<table>`,
+  `add_<columns>_to_<table>`, ...) writes a migration with an empty `up` and `down` named after it, instead of a
+  `create_table` for a table guessed from the name; with fields such a name is refused. A second migration of the
+  same class name is refused for every type, not only `create_`.
+- Changed: the names given to `generate component`, `validator` (and `--record`), `mailer` (and its methods),
+  `migration`, `data:migration`, `job`, `channel` and `seed` are checked before anything is written; a name that
+  is not an identifier is a usage error (exit code 2), as a refused resource name now is too.
+- Fixed: `azu generate joobq --force` replaced the project's `src/worker.cr` (which requires the whole app) with
+  a worker that loads only the jobs. An existing worker is now always kept. The command reports each file as
+  created, replaced or kept instead of "created" for all of them, and adds `joobq` to `shard.yml` when missing.
+- Fixed: a field type the generators do not know (`size:bogus`) was written as a text column and a `String`
+  property by `generate model`, `migration` and the other resource generators; it is now a usage error that
+  lists the supported types, as `generate scaffold` already did.
+- Fixed: `azu generate endpoint Posts index:get` read `index:get` as a field, dropped it and wrote all five
+  actions. It is now a usage error that names the actions; write `azu generate endpoint Posts index show`.
+- Removed: code nothing called (34 `Utils` helpers, five `Commands::Base` error helpers,
+  `Middleware::MigrationErrorHandler`, the `DatabasePlugin` and `DevelopmentPlugin` hooks that matched a command
+  named `db` or printed nothing, `Database#dump_schema`), the `topia`, `spec2` and `cql` dependencies of the CLI
+  (the CLI never ran CQL in its own process: migrations run in the project's script), and leftover files in the
+  repository root. `readline` and `cadmium_inflector` are pinned instead of following a branch, so building the
+  CLI gives the same binary on any day.
+- Changed: new projects depend on azu `~> 1.6` and cql `~> 1.1` (they were held at `~> 1.0.4` and `~> 1.0.1`, so
+  a new project never got a release after 1.0.7). The gates compile and run every generator against them.
+- Added: `azu doctor` has an `agents` check: it says whether the project has an `AGENTS.md` and warns when
+  `.mcp.json` starts an azu server that is not installed.
+- Fixed: a name, type or option the generator refuses during a preview (`--dry-run`, `--json`, `--yes`) ends with
+  exit code 2 and one line, as it does without a preview; `azu generate` no longer prints its result twice.
+
+- Added: a command can declare its options once (`Commands::Base#options`): `--help` then prints generated help
+  and never runs the command, and an option it does not know or a value it refuses ends with exit code 2 and
+  names the option. `test`, `serve` and `completion` are the first commands on it.
+- Fixed: `azu test --filter User` ran `User` as a spec file as well; it is now only `--example User`. Several
+  spec paths are accepted, and the specs' output streams as it comes. Removed: `--parallel` (passed an option
+  `crystal spec` does not have) and `--coverage` (only printed a warning).
+- Fixed: `azu serve` left the app's stdout in a pipe nobody read, so the app blocked once it had written about
+  64 KB of logs. Without `--verbose` stdout is discarded and stderr is read as it comes (its last lines are
+  shown when the app exits early).
+- Fixed: on a pipe the CLI's own log lines go to stderr, so `eval "$(azu completion bash)"`, `azu version` and
+  `azu help` put only their data on stdout. Completion lists every registered command and generator type from
+  the registry (`mcp` and eleven generator types were missing).
+- Changed: `azu version` on a pipe prints the CLI, Crystal and the project's locked azu, cql and joobq; it no
+  longer names Topia or plugin versions that do not exist.
+- Changed: every `db:*` command declares its options. `azu db:migrate --help` prints help and migrates nothing
+  (it used to run the migration), and a mistyped option such as `db:rollback --step 2` ends with exit code 2
+  instead of being ignored (it rolled back one migration). `--steps` and `--version` refuse a value that is not
+  a number. `-y`/`--yes` is accepted wherever `--force` skips a prompt.
+- Fixed: `db:drop`, `db:reset`, `db:rollback` and `session:clear` no longer read an answer from stdin when it is
+  not a terminal: without `--force` they end with exit code 2 and say which flag to pass, so a script or an
+  agent never hangs or has a prompt answered by piped input.
+- Fixed: `db:drop` asks for confirmation before it asks the server whether the database exists, as `db:reset`
+  does: without a terminal and without `--force` it ends with exit code 2 also when the server does not answer
+  (it ended with 1 and a connection error).
+- Fixed: `--env` now decides the database name inferred from the project, also when `AZU_ENV` is exported
+  (`AZU_ENV=production azu db:drop --env test` named the production database).
+- Added: `azu context [--json]` describes the project from its files, without compiling or running anything:
+  name, module, type, the locked azu/cql/joobq versions, database adapter and migrations, models and their
+  tables, the routes written in `src/endpoints` with their request and response types, jobs, channels, and
+  the names in `.env.example` with whether each is set (never a value). It is the first call for an AI agent.
+- Added: `azu commands [--json]` lists every command with its aliases, options, examples and whether it takes
+  `--json`, plus the generator types, field types and exit codes: the CLI described as data.
+- Added: `--json` on every command that runs to an end: exactly one JSON document on stdout, log lines on
+  stderr. `routes`, `config`, `doctor`, `version`, `db:status`, `context` and `commands` print their data;
+  the others print `{"ok", "command", "exit_code", "message", "output", "error": {"kind", "message"}}`.
+  `--format json` on `routes` and `config` still works. Commands that stream or need a terminal refuse it.
+- Added: `azu new` writes `AGENTS.md` (how to discover the project with `azu context --json`, how to run the CLI
+  without a terminal, the everyday commands, where things are, the rules the generated code follows) and a
+  `CLAUDE.md` that imports it; `--no-agents` skips them. `azu agents:init [--mcp] [--dry-run] [--force]` writes
+  the same files into an existing project (`--mcp` adds `.mcp.json` for `azu-mcp`) and keeps files that exist.
+  A spec checks that every `azu` command and option `AGENTS.md` names is registered.
+- Added: `azu generate ... --json` prints the files as one document, `{"dry_run", "written", "files": [{path,
+  change, lines}], "undo"}`: with `--dry-run` nothing is written, without it the files are written. `azu undo
+  --json` reports each step it took.
+- Fixed: `azu generate ... --yes` on a pipe wrote the files directly, with no record for `azu undo` (the help
+  said `--yes` leaves one). It goes through the plan now, so what a script or an agent generated can be undone.
+- Changed: `config`, `routes`, `doctor`, `undo`, `version`, `init`, `console`, `connect`, `joobq`, `dev`,
+  `session:setup`, `session:clear`, `openapi:export` and `openapi:generate` declare their options. Their
+  `--help` is generated from the declaration (and is what `azu help <command>` prints), so the help cannot list
+  an option the command does not take. `openapi:generate --help` no longer ends the process from inside the
+  parser, and `--models-only` with `--endpoints-only` is refused.
+- Changed: a mistake is reported once. An exception used to print up to four lines (logging middleware, error
+  middleware, plugin, CLI). An unknown command and a refused argument (`azu generate nosuchtype`) end with
+  exit code 2, not 1.
+- Fixed: `azu version` failed inside a project whose `shard.lock` holds a version YAML reads as a number
+  (`version: 1.1`).
+- Fixed: `azu db:seed` runs `src/db/seed.cr`, as the file's own header says, then `src/db/seeds/<env>/*.cr` and
+  `src/db/seeds/shared/*.cr`. Seeds are compiled inside the project (its schema, models and initializers are
+  loaded), each one that ran is recorded in `seed_versions` through the project's schema, and a recorded seed is
+  skipped next time (`--force` runs it again). It used to skip `seed.cr`, ran seeds without the models, and
+  needed a database driver in the CLI, so it failed on SQLite. `--only` with an unknown name is exit code 2;
+  `--list` prints `name<TAB>path` and `--status` prints `ran|pending<TAB>name` on stdout. `db:setup --seed` and
+  `db:reset` seed whenever there is any seed, not only when `seed.cr` exists. `db:seed` no longer rewrites
+  `DATABASE_URL` for the rest of the process.
+- Fixed: `CREATE DATABASE` / `DROP DATABASE` quote the name as an identifier and the PostgreSQL session
+  termination binds it; a `--database` that is not a plain name (letters, digits, `_`, `.`, `-`) is exit code 2.
+  A user name or password with `@`, `/` or `:` no longer changes the host of the connection URL.
+- Fixed: `azu openapi:generate` refuses a schema, property or path whose name is not a Crystal name
+  (`../../x` as a schema name wrote outside `src/models`; a property name could carry code) and writes a
+  multi-line description as one comment line. `/user-profiles` becomes the resource `user_profiles`.
+- Fixed: the scripts `db:migrate`, `db:rollback`, `db:data:migrate`, `db:schema:load`, `db:migrations:verify`
+  and `db:status` compile are created exclusively under a random name (`.azu_<task>_<random>.cr`, mode 0600)
+  and removed when the command ends, fails or is interrupted. They were `tmp_<task>_<unix time>.cr`, collided
+  within a second and stayed behind after Ctrl-C.
+- Fixed: loading the specs no longer runs the CLI once (`AzuCLI.run` at the end of `src/azu_cli.cr`).
+
 ## Unreleased - generated projects depend on azu 0.10 and session 1.1
 
 - Changed: every new project requires azu `~> 1.6` (web and api projects required `~> 1.0.4`, which installed azu

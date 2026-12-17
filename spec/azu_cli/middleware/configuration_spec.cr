@@ -1,7 +1,6 @@
 require "../../spec_helper"
 
-# Create test commands for configuration middleware testing
-class ConfigTestCommand < AzuCLI::Commands::Base
+private class ConfigTestCommand < AzuCLI::Commands::Base
   def initialize(name : String = "config_test")
     super(name, "Test command for configuration middleware")
   end
@@ -11,43 +10,29 @@ class ConfigTestCommand < AzuCLI::Commands::Base
   end
 end
 
+private def with_env(name : String, value : String?, &)
+  before = ENV[name]?
+  value ? (ENV[name] = value) : ENV.delete(name)
+  yield
+ensure
+  before ? (ENV[name] = before) : ENV.delete(name)
+end
+
 describe AzuCLI::Middleware::Configuration do
-  describe "#before" do
-    it "loads configuration" do
-      middleware = AzuCLI::Middleware::Configuration.new
-      command = ConfigTestCommand.new
-
-      # Should not raise
-      middleware.before(command, [] of String)
-    end
-
-    it "validates configuration for generate command" do
-      middleware = AzuCLI::Middleware::Configuration.new
-      command = ConfigTestCommand.new("generate")
-
-      middleware.before(command, ["model", "User"])
-    end
-
-    it "validates configuration for db command" do
-      middleware = AzuCLI::Middleware::Configuration.new
-      command = ConfigTestCommand.new("db")
-
-      middleware.before(command, ["migrate"])
-    end
-
-    it "validates configuration for serve command" do
-      middleware = AzuCLI::Middleware::Configuration.new
-      command = ConfigTestCommand.new("serve")
-
-      middleware.before(command, [] of String)
-    end
-
-    it "handles unknown commands without validation" do
-      middleware = AzuCLI::Middleware::Configuration.new
-      command = ConfigTestCommand.new("unknown_command")
-
-      # Should not raise for unknown commands
-      middleware.before(command, [] of String)
+  it "reads the environment again before each command" do
+    middleware = AzuCLI::Middleware::Configuration.new
+    host = AzuCLI::Config.instance.dev_server_host
+    begin
+      with_env("AZU_HOST", "first.example") do
+        middleware.before(ConfigTestCommand.new, [] of String)
+        AzuCLI::Config.instance.dev_server_host.should eq("first.example")
+      end
+      with_env("AZU_HOST", "second.example") do
+        middleware.before(ConfigTestCommand.new("serve"), [] of String)
+        AzuCLI::Config.instance.dev_server_host.should eq("second.example")
+      end
+    ensure
+      AzuCLI::Config.instance.dev_server_host = host
     end
   end
 end

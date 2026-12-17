@@ -14,7 +14,7 @@ struct <%= @example_job_name rescue "ExampleJob" %>
   include JoobQ::Job
 
   # Queue configuration
-  @queue   = "<%= @default_queue rescue "default" %>"
+  @queue = "<%= @default_queue rescue "default" %>"
   # Number of retries on failure
   @retries = 3
   # A job not run within an hour expires (JoobQ stores the Unix time in milliseconds)
@@ -46,4 +46,3 @@ struct <%= @example_job_name rescue "ExampleJob" %>
     raise ex
   end
 end
-

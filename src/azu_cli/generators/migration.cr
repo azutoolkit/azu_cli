@@ -53,11 +53,8 @@ module AzuCLI
         register_table(File.join(File.dirname(output_dir), "schema.cr")) if migration_type == "create_table"
       end
 
-      # A second `create_posts` would define `CreatePosts` again: a migration of the same name exists already.
-      # (Column migrations are named for their table only, so two of them can share a class name; not checked.)
+      # A second `create_posts` or `add_slug_to_posts` would define the same class again, which does not compile.
       private def reject_duplicate(output_dir : String)
-        return unless {"create_table", "update_table", "delete_table", "drop_table"}.includes?(migration_type)
-
         existing = Dir.glob(File.join(output_dir, "*.cr")).find { |path| File.read(path).includes?("class #{migration_class_name} <") }
         raise "A migration named #{migration_class_name} exists already (#{File.basename(existing)}); remove it or choose another name." if existing
       end
@@ -112,8 +109,19 @@ module AzuCLI
         when /^drop_/
           "drop_table"
         else
-          "create_table" # Default fallback
+          "blank"
         end
+      end
+
+      PATTERNS = "create_<table>, drop_<table>, add_<columns>_to_<table>, remove_<columns>_from_<table>, change_<columns>_in_<table>, add_index_to_<table>, remove_index_from_<table>"
+
+      # A name that says what the migration does gets its body written. Any other name gets an empty
+      # `up` and `down`: the generator does not guess a table from it. Fields with such a name have
+      # nowhere to go, which is the one case refused.
+      def self.problem(name : String, attributes : Hash(String, String)) : String?
+        return if attributes.empty? || new(name, attributes).migration_type != "blank"
+
+        "Migration name '#{name}' does not say where the fields go. Name it after the change: #{PATTERNS}"
       end
 
       # Extract table name from migration name for add/remove operations
@@ -190,7 +198,7 @@ module AzuCLI
       # the whole name (`add_slug_to_posts`), so two of them on one table do not collide.
       private def build_file_stem : String
         case migration_type
-        when "add_columns", "remove_columns", "change_columns", "add_index", "remove_index"
+        when "add_columns", "remove_columns", "change_columns", "add_index", "remove_index", "blank"
           to_snake_case(@name)
         else
           "#{get_action_prefix}_#{get_table_name_for_filename}"

@@ -1,4 +1,5 @@
 require "./parser"
+require "./names"
 require "./schema_mapper"
 require "../logger"
 
@@ -15,6 +16,7 @@ module AzuCLI
 
       # Generate model file
       def generate(force : Bool = false)
+        Names.constant(@name, "Schema")
         model_name = @name.camelcase
         file_name = @name.underscore
         output_dir = "./src/models"
@@ -50,7 +52,7 @@ module AzuCLI
         <<-MODEL
         require "json"
 
-        # #{@schema.description || model_name} model
+        # #{Names.comment(@schema.description || model_name)} model
         # Generated from OpenAPI schema
         struct #{model_name}
           include JSON::Serializable

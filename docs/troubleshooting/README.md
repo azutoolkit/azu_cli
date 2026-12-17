@@ -64,7 +64,7 @@ warn  database       SQLite file ./db/blog_development.db does not exist yet
                      hint: run 'azu db:setup'
 ...
 
-8 ok, 1 warnings, 0 failures
+9 ok, 1 warnings, 0 failures
 ```
 {% endcode %}
 

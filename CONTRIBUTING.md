@@ -42,8 +42,8 @@ crystal spec
 | Run from source         | `crystal run src/azu_cli.cr -- doctor`                                        |
 | All specs               | `crystal spec`                                                                |
 | One spec file           | `crystal spec spec/azu_cli/integration/joobq_generator_spec.cr`               |
-| Format check (CI)       | `crystal tool format --check ./src`                                           |
-| Docs check              | `python3 scripts/check_docs.py`                                               |
+| Format and docs check   | `make lint` (`crystal tool format --check ./src ./spec`, ameba on `./src`, `scripts/check_docs.py`) |
+| What CI checks          | `make lint`, `make spec`, `make e2e`                                          |
 
 ### End-to-end gates
 
@@ -80,17 +80,24 @@ docker run --rm -v "$PWD":/work -w /work crystallang/crystal:1.22.1 \
    module AzuCLI
      module Commands
        class Hello < Base
+         @loud = false
+
          def initialize
            super("hello", "Say hello from the project")
          end
 
          def execute : Result
-           stdout.puts "hello"
+           stdout.puts(@loud ? "HELLO" : "hello")
            success("hello printed")
          end
 
-         def show_examples
-           stdout.puts "  azu hello"
+         # Options are declared once; --help, --json and --ui come from the base class.
+         protected def options(parser : OptionParser) : Nil
+           parser.on("--loud", "Say it in capitals") { @loud = true }
+         end
+
+         def examples : Array(String)
+           ["azu hello", "azu hello --loud"]
          end
        end
      end
@@ -98,7 +105,7 @@ docker run --rm -v "$PWD":/work -w /work crystallang/crystal:1.22.1 \
    ```
 
 2. Register it in `CLI#setup_commands` in `src/azu_cli/cli.cr`: `register_command("hello", Commands::Hello)`. Add aliases the same way.
-3. `show_help` prints the usage from the description. Override `show_examples` for the examples.
+3. `azu hello --help` is generated from `options`, `usage_arguments`, `help_notes` and `examples`. An option the command does not declare is exit code 2; `spec/azu_cli/commands/contract_spec.cr` checks both on every registered command.
 4. If the command writes data to stdout, as `azu doctor` does, override `machine_output?` so the CLI adds no log lines to it. Write to `stdout`, not `STDOUT`, so specs can capture it.
 5. Add a spec in `spec/azu_cli/commands/`. `version_spec.cr` and `doctor_spec.cr` are short examples.
 6. Document it: a page under `docs/commands/`, listed in `docs/SUMMARY.md`.
@@ -126,14 +133,14 @@ docker run --rm -v "$PWD":/work -w /work crystallang/crystal:1.22.1 \
    ```
 
 2. Validate the name before it reaches generated code. `Generate::Channel.name_error` and `Generate::Resource.name_error` return the message to show.
-3. Wire it into `src/azu_cli/commands/generate.cr`: a `when "hello"` branch in the `case @generator_type.downcase` of `execute`, and a `generate_hello` method that calls `render_generator(generator, Generate::Hello::OUTPUT_DIR)`.
+3. Describe it in `GeneratorCatalog::SPECS` (`src/azu_cli/commands/generator_catalog.cr`: the help, `azu commands` and completion read that list) and wire it into `src/azu_cli/commands/generate.cr`: a `when "hello"` branch in the `case @generator_type.downcase` of `execute`, and a `generate_hello` method that calls `render_generator(generator, Generate::Hello::OUTPUT_DIR)`. Refuse bad input in `input_error` (exit code 2) before anything is written, and add the generator to `scripts/check_generators.sh`, which compiles and runs what every generator writes.
 4. Add an integration spec in `spec/azu_cli/integration/`. Use `with_temp_project` and `run_generator`: they run `bin/azu` in a temporary directory, so rebuild first.
 
 ### Pull requests
 
 1. Create a branch: `git checkout -b my-new-feature`.
 2. Commit and push: `git push origin my-new-feature`.
-3. Open a pull request against `master`. The CI matrix (Crystal 1.22.1 and latest) and the generated-app gates must pass.
+3. Open a pull request against `master`. CI runs on the pull request: the matrix (Crystal 1.22.1 and latest) and the generated-app gates must pass.
 
 ## Realistic output
 
@@ -141,14 +148,8 @@ docker run --rm -v "$PWD":/work -w /work crystallang/crystal:1.22.1 \
 
 {% code title="terminal: azu version | cat" %}
 ```text
-Azu CLI v0.1.46
+Azu CLI v0.1.62
 Crystal 1.22.1
-Topia CLI Framework
-
-Plugins:
-  - Generator Plugin v1.0.0
-  - Database Plugin v1.0.0
-  - Development Plugin v1.0.0
 ```
 {% endcode %}
 

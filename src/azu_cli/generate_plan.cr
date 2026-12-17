@@ -40,6 +40,9 @@ module AzuCLI
       entries.empty?
     end
 
+    # The exit code of the last generator that refused in the shadow (2 is a usage error).
+    class_getter refusal_code : Int32 = 0
+
     # Why the generator refused in the shadow (its output), or the plan.
     def self.build(args : Array(String), project : String = Dir.current, executable : String = Process.executable_path || "azu") : GeneratePlan | String
       shadow = File.join(Dir.tempdir, "azu-shadow-#{Random::Secure.hex(6)}")
@@ -49,6 +52,7 @@ module AzuCLI
       status = Process.run(executable, ["generate"] + args, chdir: shadow, env: env, output: output, error: output)
       unless status.success?
         FileUtils.rm_rf(shadow)
+        @@refusal_code = status.exit_code
         return output.to_s
       end
       new(shadow, project, compare(shadow, project), output.to_s)

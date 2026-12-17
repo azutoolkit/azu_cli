@@ -8,12 +8,25 @@ module AzuCLI::Commands
       super("connect", "Monitor production over verified SSH with a read-only local HUD")
     end
 
+    @ssh = ""
+    @snapshot = ""
+
+    def supports_json? : Bool
+      false
+    end
+
+    protected def usage_arguments : String
+      "--ssh USER@HOST --snapshot PATH"
+    end
+
+    protected def options(parser : OptionParser) : Nil
+      parser.on("--ssh TARGET", "The SSH destination, such as monitor@production") { |value| @ssh = value }
+      parser.on("--snapshot PATH", "The snapshot file on the host, such as /run/azu/monitor.json") { |value| @snapshot = value }
+    end
+
     def execute : Result
-      return show_help if has_option?("help")
-      if option = unknown_option(%w(ssh snapshot))
-        return usage_error("Unknown option #{option}")
-      end
-      target = Remote::Target.new(value_option("ssh") || "", value_option("snapshot") || "")
+      return usage_error("azu connect takes no arguments (got #{positional.join(" ")})") unless positional.empty?
+      target = Remote::Target.new(@ssh, @snapshot)
       target.validate!
       terminal = UI::Terminal.detect
       return error("azu connect needs an interactive terminal") unless terminal.interactive? && STDIN.tty?
@@ -39,11 +52,15 @@ module AzuCLI::Commands
       error("Connection failed: #{ex.message}")
     end
 
-    def show_help : Result
-      stdout.puts "Usage: azu connect --ssh monitor@production --snapshot /run/azu/monitor.json"
-      stdout.puts "Verified SSH host keys and key-based authentication are required. Read-only metrics; no remote commands."
-      stdout.puts "Configure a restricted monitoring key and snapshot publisher; see docs/command-reference/azu-connect.md."
-      success
+    protected def help_notes : String
+      <<-HELP
+      Verified SSH host keys and key-based authentication are required. Read-only metrics; no remote commands.
+      Configure a restricted monitoring key and snapshot publisher; see docs/command-reference/azu-connect.md.
+      HELP
+    end
+
+    def examples : Array(String)
+      ["azu connect --ssh monitor@production --snapshot /run/azu/monitor.json"]
     end
   end
 end

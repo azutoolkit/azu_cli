@@ -32,15 +32,16 @@ module AzuCLI
 
     # Create appropriate log backend based on configuration
     private def create_backend(config : Config) : Log::Backend
-      if config.colored_output? && STDOUT.tty?
+      if config.colored_output? && STDOUT.tty? && !ARGV.includes?("--json")
         ColoredBackend.new(
           io: STDOUT, # Changed to STDOUT for regular output
           format: config.log_format,
           show_icons: true
         )
       else
+        # On a pipe stdout is the command's data (a script, JSON, a table): the CLI's own lines go to stderr.
         ::Log::IOBackend.new(
-          io: STDOUT, # Changed to STDOUT for regular output
+          io: STDOUT.tty? && !ARGV.includes?("--json") ? STDOUT : STDERR,
           formatter: create_formatter(config.log_format),
           dispatcher: ::Log::DispatchMode::Sync
         )
@@ -165,10 +166,6 @@ module AzuCLI
       else
         STDOUT.puts success ? "Done" : "Failed"
       end
-    end
-
-    def command_start(command : String)
-      styled?(STDOUT) ? emit(STDOUT, lines(STDOUT).message(UI::Lines::Kind::Command, command)) : STDOUT.puts("    → #{command}")
     end
 
     def file_created(path : String)

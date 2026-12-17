@@ -1,4 +1,5 @@
 require "./parser"
+require "./names"
 require "./schema_mapper"
 require "../logger"
 
@@ -16,6 +17,8 @@ module AzuCLI
 
       # Generate request file
       def generate(force : Bool = false)
+        Names.constant(@resource, "Resource")
+        Names.identifier(@action, "Action")
         output_dir = "./src/requests/#{@resource}"
         file_name = "#{@resource}_#{@action}_request.cr"
         output_path = File.join(output_dir, file_name)

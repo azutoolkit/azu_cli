@@ -26,9 +26,7 @@ describe AzuCLI::CLI do
     it "loads built-in plugins" do
       cli = AzuCLI::CLI.new
 
-      # Verify plugins are loaded
-      cli.@plugins.should_not be_empty
-      cli.@plugins.size.should be >= 3 # Generator, Database, Development plugins
+      cli.@plugins.map(&.name).should eq(["generator"])
     end
 
     it "sets up middleware chain" do
@@ -86,7 +84,8 @@ describe AzuCLI::CLI do
           cli.run(["unknown_command"])
         end
         capture.stderr.should contain("Unknown command: unknown_command")
-        capture.stdout.should contain("Run 'azu help' to see available commands")
+        capture.stderr.should contain("azu help")
+        capture.stdout.should be_empty
       end
     end
 
@@ -96,7 +95,7 @@ describe AzuCLI::CLI do
       TestHelpers::TestSetup.with_captured_output do |_capture|
         cli.run([] of String).should eq(0)
         cli.run(["help"]).should eq(0)
-        cli.run(["unknown_command"]).should eq(1)
+        cli.run(["unknown_command"]).should eq(2)
       end
     end
 
@@ -190,9 +189,7 @@ describe AzuCLI::CLI do
     it "loads built-in plugins" do
       cli = AzuCLI::CLI.new
 
-      cli.@plugins.should_not be_empty
-      # Should have Generator, Database, and Development plugins
-      cli.@plugins.size.should be >= 3
+      cli.@plugins.map(&.class).should eq([AzuCLI::Plugins::GeneratorPlugin])
     end
 
     it "calls on_load for each plugin" do
@@ -218,8 +215,8 @@ describe AzuCLI::CLI do
 
       TestHelpers::TestSetup.with_captured_output do |capture|
         # This should trigger an error in the generate command
-        cli.run(["generate", "invalid_generator_type"]).should eq(1)
-        capture.stderr.should contain("Command failed: Invalid generator type: invalid_generator_type")
+        cli.run(["generate", "invalid_generator_type"]).should eq(2)
+        capture.stderr.should contain("Invalid generator type: invalid_generator_type")
       end
     end
 
@@ -228,20 +225,18 @@ describe AzuCLI::CLI do
       cli = AzuCLI::CLI.new
 
       TestHelpers::TestSetup.with_captured_output do |capture|
-        cli.run(["generate", "--force", "model", "User"]).should eq(1)
+        cli.run(["generate", "--force", "model", "User"]).should eq(2)
         capture.stderr.should contain("Invalid generator type: --force")
       end
     end
 
-    it "runs middleware on error" do
+    it "reports one mistake once" do
       cli = AzuCLI::CLI.new
 
-      # The error handling is tested by the middleware being called
-      # This is verified by the error being caught and logged
       TestHelpers::TestSetup.with_captured_output do |capture|
-        cli.run(["generate", "invalid_generator_type"]).should eq(1)
-        capture.stderr.should contain("Invalid argument: Invalid generator type: invalid_generator_type") # ErrorHandler middleware
-        capture.stderr.should contain("Generator plugin error: Invalid generator type")                   # plugin on_error hook
+        cli.run(["generate", "invalid_generator_type"]).should eq(2)
+        capture.stderr.scan("Invalid generator type: invalid_generator_type").size.should eq(1)
+        capture.stderr.should contain("azu generate --help")
       end
     end
   end

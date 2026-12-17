@@ -3,7 +3,6 @@ require "db"
 require "pg"
 require "mysql"
 require "uri"
-require "cql"
 
 module AzuCLI
   module Commands
@@ -23,6 +22,7 @@ module AzuCLI
       property environment : String = "development"
       @sqlite_file : String?
       @url_database_name : String?
+      @inferred_database_name = false
 
       # Connection pool configuration
       property pool_size : Int32 = 10
@@ -36,6 +36,34 @@ module AzuCLI
       def initialize(name : String = "", description : String = "")
         super(name, description)
         load_database_config
+      end
+
+      # Every database command declares its options: an unknown one is a usage error, `--help` never touches
+      # the database.
+
+      protected def options(parser : OptionParser) : Nil
+        parser.on("-e NAME", "--env NAME", "Environment (default: CRYSTAL_ENV, else development)") { |value| select_environment(value) }
+      end
+
+      # `--env` beats AZU_ENV and CRYSTAL_ENV, also for the database name inferred from the project
+      # (`<project>_<env>`): `db:drop --env test` never acts on the database of the shell's environment.
+      protected def select_environment(name : String) : Nil
+        @environment = name
+        @database_name = infer_database_name if @inferred_database_name
+      end
+
+      # A database name is letters, digits, `_`, `-` and `.`: it becomes a file name for SQLite
+      # (`db/<name>.db`), so nothing that could leave that directory.
+      protected def select_database(name : String) : Nil
+        raise ArgumentError.new("Invalid database name: #{name.inspect}") unless name.matches?(DATABASE_NAME)
+        @database_name = name
+        @inferred_database_name = false
+      end
+
+      protected def positive_integer(value : String, option : String) : Int32
+        number = value.to_i?
+        raise ArgumentError.new("#{option} needs a positive integer, not '#{value}'") unless number && number > 0
+        number
       end
 
       # Load database configuration from environment or config files
@@ -53,7 +81,10 @@ module AzuCLI
           # Load from individual environment variables
           @host = ENV["AZU_DB_HOST"]? || @host
           @port = ENV["AZU_DB_PORT"]?.try(&.to_i) || @port
-          @database_name = ENV["AZU_DB_NAME"]? || ENV["DATABASE_NAME"]? || infer_database_name
+          @database_name = ENV["AZU_DB_NAME"]? || ENV["DATABASE_NAME"]? || begin
+            @inferred_database_name = true
+            infer_database_name
+          end
           @username = ENV["AZU_DB_USER"]? || ENV["DATABASE_USER"]? || @username
           @password = ENV["AZU_DB_PASSWORD"]? || ENV["DATABASE_PASSWORD"]? || @password
           @adapter = ENV["AZU_DB_ADAPTER"]? || project_adapter || @adapter
@@ -138,13 +169,26 @@ module AzuCLI
         "#{sanitized_name}_#{@environment}"
       end
 
+      # `user:password` for a connection URL. URI.parse hands both back decoded, so they are encoded again:
+      # a password with `@`, `/` or `:` would otherwise change the host or the path.
+      private def credentials : String
+        "#{URI.encode_path_segment(@username)}:#{URI.encode_path_segment(@password)}"
+      end
+
+      DATABASE_NAME = /\A[A-Za-z0-9_][A-Za-z0-9_.\-]*\z/
+
+      # The database name as an identifier of the adapter's SQL (the name is data: it is never spliced in bare).
+      protected def quoted_database(name : String) : String
+        @adapter == "mysql" ? "`#{name.gsub("`", "``")}`" : %("#{name.gsub("\"", "\"\"")}")
+      end
+
       # Get connection URL for database server (without database name)
       protected def server_connection_url : String
         case @adapter
         when "postgres", "postgresql"
-          "postgresql://#{@username}:#{@password}@#{@host}:#{@port}/postgres"
+          "postgresql://#{credentials}@#{@host}:#{@port}/postgres"
         when "mysql"
-          "mysql://#{@username}:#{@password}@#{@host}:#{@port}/mysql"
+          "mysql://#{credentials}@#{@host}:#{@port}/mysql"
         when "sqlite", "sqlite3"
           "sqlite3:#{sqlite_path(@database_name || infer_database_name)}"
         else
@@ -158,9 +202,9 @@ module AzuCLI
 
         case @adapter
         when "postgres", "postgresql"
-          "postgresql://#{@username}:#{@password}@#{@host}:#{@port}/#{db}"
+          "postgresql://#{credentials}@#{@host}:#{@port}/#{URI.encode_path_segment(db)}"
         when "mysql"
-          "mysql://#{@username}:#{@password}@#{@host}:#{@port}/#{db}"
+          "mysql://#{credentials}@#{@host}:#{@port}/#{URI.encode_path_segment(db)}"
         when "sqlite", "sqlite3"
           "sqlite3:#{sqlite_path(db)}"
         else
@@ -169,9 +213,9 @@ module AzuCLI
       end
 
       # Execute SQL on server connection
-      protected def execute_on_server(sql : String)
+      protected def execute_on_server(sql : String, *args)
         ::DB.open(server_connection_url) do |db|
-          db.exec(sql)
+          db.exec(sql, *args)
         end
       end
 
@@ -188,39 +232,6 @@ module AzuCLI
           db.query(sql) do |rs|
             yield rs
           end
-        end
-      end
-
-      # Enhanced error handling with specific remediation steps
-      private def handle_database_error(ex : Exception)
-        message = ex.message || ""
-
-        case
-        when message.includes?("connection") || message.includes?("connect")
-          Logger.error("Database connection failed")
-          Logger.info("Check your database connection settings:")
-          Logger.info("  - Verify database server is running")
-          Logger.info("  - Check host and port: #{@host}:#{@port}")
-          Logger.info("  - Verify credentials: #{@username}")
-          Logger.info("  - Check firewall settings")
-        when message.includes?("authentication") || message.includes?("password")
-          Logger.error("Database authentication failed")
-          Logger.info("Check your database credentials:")
-          Logger.info("  - Username: #{@username}")
-          Logger.info("  - Verify password is correct")
-          Logger.info("  - Check if user has required permissions")
-        when message.includes?("permission") || message.includes?("access")
-          Logger.error("Database permission denied")
-          Logger.info("Check your database permissions:")
-          Logger.info("  - User needs CREATE, DROP, ALTER privileges")
-          Logger.info("  - Run: GRANT ALL PRIVILEGES ON DATABASE #{@database_name} TO #{@username}")
-        when message.includes?("timeout")
-          Logger.error("Database operation timed out")
-          Logger.info("Try increasing timeout settings:")
-          Logger.info("  - Set AZU_DB_POOL_TIMEOUT=#{@pool_timeout * 2}")
-          Logger.info("  - Set AZU_DB_CHECKOUT_TIMEOUT=#{@checkout_timeout * 2}")
-        else
-          Logger.error("Database operation failed: #{message}")
         end
       end
 
@@ -297,103 +308,9 @@ module AzuCLI
         "./#{AzuCLI::Config::Paths::MIGRATIONS}"
       end
 
-      # Get seed file path
-      protected def seed_file : String
-        "./src/db/seed.cr"
-      end
-
       # Ensure migrations directory exists
       protected def ensure_migrations_dir
         Dir.mkdir_p(migrations_dir) unless Dir.exists?(migrations_dir)
-      end
-
-      # What a migration or seed script printed, sorted for a card: the migrations CQL's table lists, the log lines of
-      # the app it loads (`2026-10-27T17:59:41Z  INFO - ...`), and anything else it printed.
-      class ScriptOutput
-        LOG_LINE      = /\A\d{4}-\d\d-\d\dT[\d:.]+Z\s+([A-Z]+) - (.*)\z/
-        MIGRATION_ROW = /\A\s*│\s*(✔|✗)\s*│\s*(\S+)\s*│\s*(\d+)\s*│/
-        BOX           = /\A\s*[┌├└│]/
-        # Lines the azu migrate script prints before `up`: the plan marker, then one per migration it will apply.
-        PLAN    = "AZU_PLAN"
-        PENDING = "AZU_PENDING"
-
-        # The migrations the script said it would apply ({version, name}), nil when it said nothing.
-        getter planned : Array({String, String})?
-
-        getter migrations = [] of {Bool, String, String}
-        getter warnings = [] of String
-        getter printed = [] of String
-
-        def initialize(lines : Array(String))
-          lines.each do |line|
-            next if line.blank?
-            if line.strip == PLAN
-              @planned = [] of {String, String}
-            elsif line.starts_with?("#{PENDING} ")
-              _, version, name = line.split(' ', 3)
-              (@planned ||= [] of {String, String}) << {version, name.split("::").last}
-            elsif row = MIGRATION_ROW.match(line)
-              migrations << {row[1] == "✔", row[2], row[3]}
-            elsif log = LOG_LINE.match(line)
-              warnings << log[2] if {"WARN", "ERROR", "FATAL"}.includes?(log[1])
-            elsif !line.matches?(BOX)
-              printed << line.rstrip
-            end
-          end
-        end
-
-        # "applied CreatePosts, AddTagsToPosts", "rolled back CreatePosts", or "done".
-        def summary : String
-          if plan = planned
-            return plan.empty? ? "nothing to do: up to date" : "applied #{plan.map(&.[1]).join(", ")}"
-          end
-          return "done" if migrations.empty?
-          applied, rolled_back = migrations.partition(&.[0])
-          [{"applied", applied}, {"rolled back", rolled_back}].reject(&.[1].empty?).join("; ") do |(verb, rows)|
-            "#{verb} #{rows.map(&.[1]).join(", ")}"
-          end
-        end
-
-        # The line a running task shows: a log line's message, without its time and level.
-        def self.note(line : String) : String
-          return "planning" if line.strip == PLAN || line.starts_with?("#{PENDING} ")
-          LOG_LINE.match(line).try(&.[2]) || line.strip
-        end
-      end
-
-      # Runs `crystal run script`. On a terminal it is a task of a card that lists the migrations the script applied
-      # or rolled back; warnings and what the script printed follow the card, and all of its output, on stderr, when
-      # it failed. Elsewhere the output passes through.
-      protected def run_crystal_script(script : String, task_name : String, env : Hash(String, String)? = nil) : Bool
-        return Process.run("crystal", ["run", script], env: env, output: STDOUT, error: STDERR).success? unless rich?
-
-        lines = [] of String
-        ok = false
-        g = ui.as(UI::Rich).terminal.glyphs
-        ui.group("#{task_name} #{g.dot} #{@database_name || infer_database_name}") do
-          ui.task(task_name, "compiling") do |task|
-            reader, writer = IO.pipe
-            process = Process.new("crystal", ["run", script], env: env, output: writer, error: writer)
-            writer.close
-            reader.each_line do |line|
-              lines << line
-              next if line.blank?
-              task.detail = "running" if task.detail == "compiling"
-              task.note = ScriptOutput.note(line)
-            end
-            ok = process.wait.success?
-            next task.fail("crystal run failed") unless ok
-
-            output = ScriptOutput.new(lines)
-            task.finish(detail: output.summary)
-          end
-        end
-        return ok.tap { lines.each { |line| STDERR.puts line } } unless ok
-
-        output = ScriptOutput.new(lines)
-        output.warnings.each { |warning| ui.warn(warning) }
-        output.printed.first(40).each { |line| ui.note("  #{line}") }
-        ok
       end
 
       # Display database info
@@ -422,151 +339,8 @@ module AzuCLI
       protected def detect_schema_info : {String, String}
         Utils.detect_schema_info
       end
-
-      # Map adapter string to CQL::Adapter enum
-      def map_adapter_to_cql
-        case @adapter
-        when "postgres", "postgresql"
-          CQL::Adapter::Postgres
-        when "mysql"
-          CQL::Adapter::MySql
-        when "sqlite", "sqlite3"
-          CQL::Adapter::SQLite
-        else
-          raise "Unsupported adapter: #{@adapter}"
-        end
-      end
-
-      # Header shared by the temporary runner scripts (migrate, rollback, verify, data:migrate).
-      #
-      # Azu is required first (as in the application's main file: `azu/cql` needs `Azu::CONFIG`),
-      # then the initializers are loaded before the schema so `CQL.config` and `Azu::CQL` exist when
-      # `src/db/schema.cr` is evaluated: the schema takes its URL, adapter and pool from CQL's
-      # configuration. The migrator never rewrites `src/db/schema.cr` (`auto_sync: false`), which
-      # would otherwise replace it with a plain dump that embeds the database URI and password.
-      protected def migrator_script_header(migrations_glob : String = "./#{AzuCLI::Config::Paths::MIGRATIONS}/*") : String
-        schema_name, _ = detect_schema_info
-
-        String.build do |io|
-          io << "require \"cql\"\n"
-          io << "require \"#{adapter_shard}\"\n"
-          if initializers?
-            io << "require \"azu\"\n"
-            io << "require \"./src/initializers/**\"\n"
-          end
-          io << "require \"./src/db/schema.cr\"\n"
-          io << "require \"#{migrations_glob}\"\n\n"
-          io << "config = CQL::MigratorConfig.new(auto_sync: false)\n\n"
-          io << "migrator = #{schema_name}.migrator(config)\n\n"
-        end
-      end
-
-      # Shard that provides the database driver for the configured adapter
-      protected def adapter_shard : String
-        case @adapter
-        when "mysql"
-          "mysql"
-        when "sqlite", "sqlite3"
-          "sqlite3"
-        else
-          "pg"
-        end
-      end
-
-      # Whether the project has initializers to load (they configure CQL)
-      protected def initializers? : Bool
-        !Dir.glob("./src/initializers/*.cr").empty?
-      end
-
-      # Versions recorded in `cql_schema_migrations`, oldest first.
-      #
-      # The CLI links only the PostgreSQL driver, so for SQLite and MySQL the project reads them itself
-      # (a runner script, like the migrations). A missing table is "nothing applied yet"; any other
-      # failure is reported rather than shown as an empty list.
-      protected def applied_migration_versions : Array(Int64)
-        return applied_versions_from_project if {"sqlite", "sqlite3", "mysql"}.includes?(@adapter)
-
-        versions = [] of Int64
-        query_database("SELECT version FROM cql_schema_migrations ORDER BY version") do |rs|
-          rs.each { versions << rs.read(Int64) }
-        end
-        versions
-      rescue ex
-        warn_unreadable_migrations(ex.message)
-        [] of Int64
-      end
-
-      private def applied_versions_from_project : Array(Int64)
-        script = applied_versions_script
-        output = IO::Memory.new
-        error = IO::Memory.new
-        status = Process.run("crystal", ["run", script], output: output, error: error)
-        unless status.success?
-          warn_unreadable_migrations(error.to_s.lines.last?)
-          return [] of Int64
-        end
-        output.to_s.lines.compact_map { |line| line.starts_with?("APPLIED ") ? line[8..].to_i64? : nil }.sort!
-      ensure
-        File.delete(script) if script && File.exists?(script)
-      end
-
-      private def applied_versions_script : String
-        script_path = File.join(Dir.current, "tmp_applied_#{Time.utc.to_unix}.cr")
-        File.write(script_path, migrator_script_header + "migrator.applied_migrations.each { |migration| puts \"APPLIED \#{migration.version}\" }\n")
-        script_path
-      end
-
-      private def warn_unreadable_migrations(message : String?)
-        return if message.nil? || message.matches?(/does not exist|doesn't exist|no such table/i)
-        Logger.warn("Could not read the applied migrations: #{message}")
-      end
-
-      # Public test helper to access private method for testing
-      def test_applied_versions_script : String
-        applied_versions_script
-      end
-
-      # Dump current database schema to file
-      def dump_schema
-        return unless Dir.exists?("./src/db")
-
-        begin
-          Logger.debug("Updating schema file...")
-
-          cql_adapter = map_adapter_to_cql
-          connection_url = database_connection_url
-          schema_name, schema_symbol = detect_schema_info
-
-          dumper = CQL::SchemaDump.new(cql_adapter, connection_url)
-          # CQL::SchemaDump expects symbol literals, but we have strings
-          # We'll use a workaround with case statement for known patterns
-          case schema_name
-          when "AppSchema"
-            dumper.dump_to_file(schema_file_path, :AppSchema, :app_schema)
-          else
-            # For dynamic schema names, we write the file manually
-            write_dynamic_schema_file(schema_name, schema_symbol, cql_adapter, connection_url)
-          end
-          dumper.close
-
-          Logger.info("✓ Schema file updated: #{schema_file_path}")
-        rescue ex
-          Logger.warn("Failed to dump schema: #{ex.message}")
-          # Don't fail the migration if schema dump fails
-        end
-      end
-
-      # Write schema file with dynamic schema name
-      private def write_dynamic_schema_file(schema_name : String, schema_symbol : String, adapter, connection_url : String)
-        # For now, we skip schema dumping for dynamic schemas
-        # This is a limitation of Crystal's compile-time symbols
-        Logger.debug("Skipping schema dump for dynamic schema: #{schema_name}")
-      end
-
-      # Public test helper to access protected method for testing
-      def test_detect_schema_info : {String, String}
-        detect_schema_info
-      end
     end
   end
 end
+
+require "./database/*"

@@ -13,15 +13,7 @@ module AzuCLI
           super("db:migrations:verify", "Verify all migrations can be applied and rolled back")
         end
 
-        # Override parse_args to also trigger custom parsing
-        def parse_args(args : Array(String))
-          super(args)
-          parse_options
-        end
-
         def execute : Result
-          parse_options
-
           db_name = @database_name || infer_database_name
 
           unless database_exists?(db_name)
@@ -76,20 +68,10 @@ module AzuCLI
           success("Migration verification completed successfully")
         end
 
-        private def parse_options
-          args = get_args
-          args.each_with_index do |arg, index|
-            case arg
-            when "--no-rollback"
-              @test_rollback = false
-            when "--verbose"
-              @verbose = true
-            when "--env", "-e"
-              if env = args[index + 1]?
-                @environment = env
-              end
-            end
-          end
+        protected def options(parser : OptionParser) : Nil
+          super
+          parser.on("--no-rollback", "Do not roll each migration back and forth") { @test_rollback = false }
+          parser.on("--verbose", "Show the database and each step") { @verbose = true }
         end
 
         # Check if migrations directory has migration files
@@ -126,7 +108,7 @@ module AzuCLI
         # Create rollback test script
         private def create_rollback_test_script(version : Int64) : String
           project_root = Dir.current
-          script_path = File.join(project_root, "tmp_verify_rollback_#{Time.utc.to_unix}.cr")
+          scratch_prefix = ".azu_verify_rollback_"
 
           script_content = String.build do |io|
             io << migrator_script_header
@@ -145,13 +127,12 @@ module AzuCLI
             io << "end\n"
           end
 
-          File.write(script_path, script_content)
-          script_path
+          ScratchFile.create(scratch_prefix, script_content, Dir.current)
         end
 
         # Execute the test runner script
         private def execute_runner_script(script_path : String) : Bool
-          status = Process.run("crystal", ["run", script_path], output: STDOUT, error: STDERR)
+          status = ScratchFile.guard(script_path) { Process.run("crystal", ["run", script_path], output: STDOUT, error: STDERR) }
           status.success?
         end
 

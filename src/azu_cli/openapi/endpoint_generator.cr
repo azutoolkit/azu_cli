@@ -1,4 +1,5 @@
 require "./parser"
+require "./names"
 require "./schema_mapper"
 require "./request_generator"
 require "./response_generator"
@@ -17,6 +18,7 @@ module AzuCLI
 
       # Generate endpoint files
       def generate(force : Bool = false)
+        Names.constant(@resource, "Resource (the first segment of a path)")
         output_dir = "./src/endpoints/#{@resource}"
         Dir.mkdir_p(output_dir) unless Dir.exists?(output_dir)
 
@@ -66,7 +68,7 @@ module AzuCLI
         elsif operation_id.includes?("delete") || operation_id.includes?("destroy")
           "destroy"
         else
-          operation_id.split("_").last || "index"
+          Names.identifier(operation_id.split("_").last? || "index", "The action of operation #{op_info.operation_id.inspect}")
         end
       end
 
@@ -80,7 +82,7 @@ module AzuCLI
 
         method = op_info.method.downcase
         path = op_info.path.gsub(/\{([^}]+)\}/, ":\\1")
-        summary = op_info.operation.summary || ""
+        summary = Names.comment(op_info.operation.summary || "")
 
         <<-ENDPOINT
         # #{summary}

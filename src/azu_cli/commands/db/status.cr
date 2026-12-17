@@ -10,24 +10,14 @@ module AzuCLI
           super("db:status", "Show migration status")
         end
 
-        # Override parse_args to also trigger custom parsing
-        def parse_args(args : Array(String))
-          super(args)
-          parse_options
-        end
-
         def execute : Result
-          parse_options
           db_name = @database_name || infer_database_name
 
           unless database_exists?(db_name)
             return error("Database '#{db_name}' does not exist. Run 'azu db:create' first.")
           end
 
-          unless rich?
-            show_database_info
-            puts ""
-          end
+          show_database_info unless rich? || json?
 
           # Use MigrationValidator for better migration handling
           validator = AzuCLI::Validators::MigrationValidator.new(migrations_dir)
@@ -35,6 +25,7 @@ module AzuCLI
 
           all_migrations = validator.migration_files.map { |file| File.basename(file, ".cr") }
           applied_versions = read_applied_versions(db_name)
+          return show_json(db_name, all_migrations, applied_versions, validator) if json?
 
           if all_migrations.empty?
             Logger.info("No migrations found in #{migrations_dir}")
@@ -43,45 +34,58 @@ module AzuCLI
 
           return show_card(db_name, all_migrations, applied_versions, validator) if rich?
 
-          puts "Migration Status:"
-          puts "#{"-" * 100}"
-          puts "#{"Status".ljust(12)} | #{"Version".ljust(20)} | #{"Applied At".ljust(20)} | Migration Name"
-          puts "#{"-" * 100}"
+          stdout.puts "Migration Status:"
+          stdout.puts "#{"-" * 100}"
+          stdout.puts "#{"Status".ljust(12)} | #{"Version".ljust(20)} | #{"Applied At".ljust(20)} | Migration Name"
+          stdout.puts "#{"-" * 100}"
 
           all_migrations.each do |migration|
             version = migration.split("_").first.to_i64
             is_applied = applied_versions.includes?(version)
-
-            status = if is_applied
-                       "✓ Applied"
-                     else
-                       "⏱ Pending"
-                     end
-
-            timestamp = migration.split("_").first
+            status = is_applied ? "✓ Applied" : "⏱ Pending"
             applied_at = is_applied ? get_migration_applied_at(version) : "N/A"
-            name = migration.split("_", 2).last.gsub("_", " ").capitalize
 
-            puts "#{status.ljust(12)} | #{timestamp.ljust(20)} | #{applied_at.ljust(20)} | #{name}"
+            stdout.puts "#{status.ljust(12)} | #{version.to_s.ljust(20)} | #{applied_at.ljust(20)} | #{Status.title(migration)}"
           end
 
-          puts "#{"-" * 100}"
-          puts "Total: #{all_migrations.size} migrations (#{applied_versions.size} applied, #{all_migrations.size - applied_versions.size} pending)"
+          stdout.puts "#{"-" * 100}"
+          stdout.puts "Total: #{all_migrations.size} migrations (#{applied_versions.size} applied, #{all_migrations.size - applied_versions.size} pending)"
 
-          # Show validation status
           unless validator.valid?
-            puts ""
             Logger.warn("Migration validation issues detected:")
             validator.errors.each { |error| Logger.warn("  - #{error}") }
           end
 
           unless validator.warnings.empty?
-            puts ""
             Logger.info("Migration warnings:")
             validator.warnings.each { |warning| Logger.info("  - #{warning}") }
           end
 
-          success("Status displayed")
+          success
+        end
+
+        def native_json? : Bool
+          true
+        end
+
+        # "20261023111721_create_posts" reads "Create posts".
+        def self.title(migration : String) : String
+          migration.split("_", 2).last.gsub("_", " ").capitalize
+        end
+
+        # {"database", "environment", "adapter", "applied", "pending", "migrations": [{version, name, status,
+        # applied_at}], "problems", "warnings"}
+        private def show_json(db_name : String, migrations : Array(String), applied : Array(Int64), validator) : Result
+          rows = migrations.map do |migration|
+            version = migration.split("_").first.to_i64
+            done = applied.includes?(version)
+            {version: version.to_s, name: migration.split("_", 2).last, status: done ? "applied" : "pending",
+             applied_at: done ? get_migration_applied_at(version) : nil}
+          end
+          stdout.puts({database: db_name, environment: @environment, adapter: @adapter, applied: rows.count { |row| row[:status] == "applied" },
+                       pending: rows.count { |row| row[:status] == "pending" }, migrations: rows,
+                       problems: validator.errors, warnings: validator.warnings}.to_json)
+          success
         end
 
         # The migrations as a card: applied ones with their time, pending ones marked, the database in the title.
@@ -116,16 +120,8 @@ module AzuCLI
           end
         end
 
-        private def parse_options
-          args = get_args
-          args.each_with_index do |arg, index|
-            case arg
-            when "--env", "-e"
-              if env = args[index + 1]?
-                @environment = env
-              end
-            end
-          end
+        protected def options(parser : OptionParser) : Nil
+          super
         end
 
         private def load_migrations : Array(String)

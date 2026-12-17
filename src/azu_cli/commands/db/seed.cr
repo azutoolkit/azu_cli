@@ -17,155 +17,80 @@ module AzuCLI
           super("db:seed", "seed the database with initial data")
         end
 
-        # Override parse_args to also trigger custom parsing
-        def parse_args(args : Array(String))
-          super(args)
-          parse_options
-        end
-
         def execute : Result
-          parse_options
-
           db_name = @database_name || infer_database_name
+          return error("Database '#{db_name}' does not exist. Run 'azu db:create' first.") unless database_exists?(db_name)
 
-          unless database_exists?(db_name)
-            return error("Database '#{db_name}' does not exist. Run 'azu db:create' first.")
-          end
+          entries = selected_entries
+          return entries if entries.is_a?(Result)
+          return list(entries) if @list
+          return success("No seed files for environment '#{@environment}'") if entries.empty?
 
-          # Initialize seed runner
-          seed_runner = SeedRunner.new(@environment, "./src/db/seeds")
+          executed = executed_seeds
+          return error("Could not read which seeds ran: see the compiler output above") unless executed
+          return show_status(entries, executed) if @status
 
-          # Handle list command
-          if @list
-            seed_runner.list_seeds
-            return success("Seed list displayed")
-          end
+          pending = @force ? entries : entries.reject { |entry| executed.includes?(entry.name) }
+          return success("Nothing to seed: #{entries.size} seed file(s) already ran (--force runs them again)") if pending.empty?
 
-          # Handle status command
-          if @status
-            status = seed_runner.get_seed_status
-            Logger.info("Seed Status for environment: #{@environment}")
-            Logger.info("=" * 50)
-            status.each do |seed, state|
-              status_icon = state == "executed" ? "✓" : "⏱"
-              Logger.info("#{status_icon} #{seed}")
-            end
-            return success("Seed status displayed")
-          end
-
-          # Handle specific file
-          if file = @file
-            # Validate path to prevent directory traversal attacks
-            seeds_dir = File.expand_path("./src/db/seeds")
-            resolved_path = File.expand_path(file)
-            unless resolved_path.starts_with?(seeds_dir) || resolved_path.starts_with?(File.expand_path("."))
-              return error("Invalid seed file path: file must be within the project directory")
-            end
-
-            unless File.exists?(file)
-              return error("Seed file not found: #{file}")
-            end
-
-            Logger.info("Running seed file: #{file}")
-            show_database_info if @verbose
-
-            if @force
-              success = seed_runner.force_run_seed(file)
-            else
-              success = seed_runner.run_seed_file(file)
-            end
-
-            if success
-              Logger.info("✓ Seed file executed successfully")
-              return success("Seed file executed")
-            else
-              return error("Seed file execution failed")
-            end
-          end
-
-          # Handle only specific seeds
-          if only = @only
-            seed_files = only.split(",").map(&.strip)
-            Logger.info("Running specific seeds: #{seed_files.join(", ")}")
-            show_database_info if @verbose
-
-            success = seed_runner.run_seeds(seed_files)
-            if success
-              Logger.info("✓ Selected seeds executed successfully")
-              return success("Selected seeds executed")
-            else
-              return error("Seed execution failed")
-            end
-          end
-
-          # Run all seeds for environment
-          Logger.info("Seeding database '#{db_name}' for environment '#{@environment}'...")
           show_database_info if @verbose
+          Logger.info("Seeding '#{db_name}' (#{@environment}): #{pending.map(&.name).join(", ")}") unless rich?
+          script = Seeds.run_script(seed_script_header, pending)
+          ran = ScratchFile.with(".azu_seed_", script) { |path| run_crystal_script(path, "Seed", seed_env) }
+          ran ? success("Seeded #{pending.size} file(s)") : error("Seeding failed: the seeds that completed are recorded, the rest are pending")
+        end
 
-          success = seed_runner.run_seeds
-          if success
-            Logger.info("✓ Database seeded successfully")
-            success("Database seeded")
-          else
-            error("Seed execution failed")
+        # The seeds this run is about: `--file`, `--only`, or every seed of the environment.
+        private def selected_entries : Array(Seeds::Entry) | Result
+          if file = @file
+            return usage_error("Seed file not found: #{file}") unless File.file?(file)
+            inside = File.expand_path(file).starts_with?(File.expand_path(".") + "/")
+            return usage_error("The seed file must be inside the project") unless inside
+            entry = Seeds.entry(file) || return usage_error("A seed's file name is letters, digits, '_', '-' and '.'")
+            return [entry]
+          end
+
+          entries = Seeds.new(@environment).entries
+          return entries unless only = @only
+
+          names = only.split(',').map(&.strip).reject(&.empty?)
+          unknown = names - entries.map(&.name)
+          return usage_error("No such seed: #{unknown.join(", ")}. 'azu db:seed --list' names them.") unless unknown.empty?
+          entries.select { |entry| names.includes?(entry.name) }
+        end
+
+        private def list(entries : Array(Seeds::Entry)) : Result
+          entries.each { |entry| stdout.puts "#{entry.name}\t#{entry.path}" }
+          success
+        end
+
+        private def show_status(entries : Array(Seeds::Entry), executed : Array(String)) : Result
+          entries.each { |entry| stdout.puts "#{executed.includes?(entry.name) ? "ran" : "pending"}\t#{entry.name}" }
+          success
+        end
+
+        # The names recorded in `seed_versions`, read by the project itself (it has the driver); nil when the
+        # script does not compile or run.
+        private def executed_seeds : Array(String)?
+          ScratchFile.with(".azu_seed_status_", Seeds.status_script(seed_script_header)) do |path|
+            output = IO::Memory.new
+            status = Process.run("crystal", ["run", path], env: seed_env, output: output, error: STDERR)
+            status.success? ? Seeds.seeded(output.to_s) : nil
           end
         end
 
-        private def parse_options
-          args = get_args
-          args.each_with_index do |arg, index|
-            case arg
-            when "--file", "-f"
-              if f = args[index + 1]?
-                @file = f
-              end
-            when "--verbose"
-              @verbose = true
-            when "--force"
-              @force = true
-            when "--list"
-              @list = true
-            when "--status"
-              @status = true
-            when "--only"
-              if o = args[index + 1]?
-                @only = o
-              end
-            when "--env", "-e"
-              if env = args[index + 1]?
-                @environment = env
-              end
-            end
-          end
+        private def seed_env : Hash(String, String)
+          {"CRYSTAL_ENV" => @environment, "AZU_ENV" => @environment}
         end
 
-        private def run_seed_file(path : String)
-          # Set environment variable for seed file to use
-          ENV["DATABASE_URL"] = database_connection_url
-
-          if rich?
-            raise "crystal run #{path} failed" unless run_crystal_script(path, "Seed")
-            return
-          end
-
-          # Execute the seed file
-          output = IO::Memory.new
-          error = IO::Memory.new
-
-          status = Process.run(
-            "crystal",
-            ["run", path],
-            output: output,
-            error: error
-          )
-
-          if status.success?
-            Logger.info(output.to_s) if @verbose && !output.empty?
-          else
-            raise "Seed file execution failed:\n#{error}"
-          end
-        rescue ex
-          raise "Failed to run seed file: #{ex.message}"
+        protected def options(parser : OptionParser) : Nil
+          super
+          parser.on("-f FILE", "--file FILE", "Run this seed file only") { |value| @file = value }
+          parser.on("--verbose", "Show the database and each step") { @verbose = true }
+          parser.on("--force", "Run seeds that already ran") { @force = true }
+          parser.on("--list", "List the seed files") { @list = true }
+          parser.on("--status", "Show which seeds ran") { @status = true }
+          parser.on("--only NAMES", "Run only these seeds (comma separated)") { |value| @only = value }
         end
       end
     end

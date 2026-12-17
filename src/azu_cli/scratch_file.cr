@@ -33,6 +33,19 @@ module AzuCLI
       end
     end
 
+    # Runs the block with an existing scratch file (from `create`) under the same guarantees: removed when the
+    # block ends or raises, and when the command is interrupted or terminated.
+    def self.guard(path : String, & : -> T) : T forall T
+      scope = Scope.new(false, [] of Process, [path])
+      enter(scope)
+      begin
+        yield
+      ensure
+        File.delete?(path)
+        leave(scope)
+      end
+    end
+
     private def self.enter(scope : Scope) : Nil
       @@scopes << scope
       Process.on_terminate do |reason|

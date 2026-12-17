@@ -8,31 +8,27 @@ targets:
   azu:
     main: ./src/azu_cli.cr
 dependencies:
-  topia:
-    github: azutoolkit/topia
-    branch: master
   teeplate:
     github: amberframework/teeplate
     version: ~> 0.11.2
   cadmium_inflector:
     github: cadmiumcr/inflector
-    branch: master
+    version: ~> 0.2.0
   pg:
     github: will/crystal-pg
     version: ~> 0.31.0
-  cql:
-    github: azutoolkit/cql
-    branch: master
   mysql:
     github: crystal-lang/crystal-mysql
     version: ~> 0.18.0
   redis:
     github: stefanwille/crystal-redis
     version: ~> 2.9.0
+  # Pinned to a commit: the CLI builds from shard.yml on every install, and a floating branch made that
+  # build depend on the day it ran.
   readline:
     github: crystal-lang/crystal-readline
-    branch: master
+    commit: 42fb15fc28b308de6114e8ae0fe60f90bae7b08b
 development_dependencies:
-  spec2:
-    github: waterlink/spec2.cr
-    branch: master
+  ameba:
+    github: crystal-ameba/ameba
+    version: ~> 1.7.0

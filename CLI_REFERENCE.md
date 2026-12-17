@@ -1,169 +1,660 @@
 # Azu CLI Reference
 
-Quick reference for the Azu CLI commands. For detail, see [docs/](docs/). `azu help` lists the commands;
-`azu help <new|generate|db|serve|dev|routes|console|doctor|test|jobs|session>` shows more. `azu --help` and `azu --version` are not
-options: use `azu help` and `azu version`.
+Every command, its options and examples. The part between the markers is written by the CLI from the commands
+themselves (`make reference`), and a spec fails when it differs from them: change a command, then regenerate.
+`azu help <command>` and `azu <command> --help` add each command's notes; the pages under [docs/](docs/) explain.
+`azu --help` and `azu --version` are not options: use `azu help` and `azu version`.
 
-## Project Commands
+<!-- BEGIN GENERATED: azu commands --format markdown (make reference) -->
+
+Every command takes `--help` (usage, options, notes and examples; it never runs the command) and
+`--ui MODE` (`rich`, `plain` or `json`). With `--json` a command prints exactly one JSON document on stdout;
+these stream or need a terminal and do not take it: `help`, `serve`, `dev`, `connect`, `console`, `mcp`, `joobq`, `jobs:worker`, `jobs:ui`, `completion`.
+
+Exit codes: `0` success; `1` failure; `2` invalid usage: an unknown option, a bad value, or a confirmation nobody can answer.
+
+## Project
+
+### `azu new <project-name> [options]`
+
+Create a new Azu project
+
+| Option | Description |
+| --- | --- |
+| `--name NAME` | Project name |
+| `--module MODULE` | Module name (PascalCase) |
+| `--author AUTHOR` | Author name |
+| `--email EMAIL` | Author email |
+| `--license LICENSE` | License (MIT, Apache-2.0, GPL-3.0, etc.) |
+| `--type TYPE` | Project type (web, api, cli) [default: web] |
+| `--api` | Create API project (shorthand for --type api) |
+| `--db DATABASE` | Database adapter (postgresql, mysql, sqlite) [default: sqlite] |
+| `--test TEST` | Test framework (spec, minitest) [default: spec] |
+| `--ci CI` | CI setup ("GitHub Actions" or "None") [default: GitHub Actions] |
+| `--no-ci` | Skip the CI workflow |
+| `--frontend FRONTEND` | Frontend (tailwind, vite, inertia-react, inertia-vue, inertia-svelte; web projects) [default: tailwind] |
+| `--docker` | Generate a Dockerfile and .dockerignore (web and api projects) |
+| `--no-docker` | Skip Docker support |
+| `--git` | Initialize Git repository [default] |
+| `--no-git` | Skip Git initialization |
+| `--example` | Include example code [default] |
+| `--no-example` | Skip example code |
+| `--joobq` | Include JoobQ for background jobs [default] |
+| `--no-joobq` | Skip JoobQ integration |
+| `--no-agents` | Skip AGENTS.md and CLAUDE.md (the guide for AI coding agents) |
+| `--yes` | Non-interactive mode (use defaults) |
 
 ```bash
-azu new <name> [options]      # Create new project
-azu init                      # Initialize in existing project
-azu undo [--dry-run|--list]   # Revert the files of the last azu generate
-azu serve [options]           # Start the development server (aliases: server, s)
-azu dev [options]             # Run the app; rebuild (not a release build) and restart when the code changes
-azu routes [options]          # List the routes: method, path, endpoint, request/response types, helpers
-azu config [options]          # Show the effective configuration of the app (secrets masked)
-azu console                   # Crystal's interpreter (crystal i) with the app loaded
-azu doctor [--json]           # Check Crystal, shards, database, env, secrets, port, docker, .env
-azu test [options]            # Run specs (alias: t)
+azu new blog
+azu new shop --frontend inertia-react --yes
+azu new shop_api --type api --db postgresql --yes
+azu new tool --type cli --no-git --yes --json
 ```
 
-### `azu new` Options
+### `azu init`
 
-| Option                         | Description                                                 |
-| ------------------------------ | ----------------------------------------------------------- |
-| `--type TYPE`                  | `web` (default), `api` or `cli`                             |
-| `--api`                        | Shorthand for `--type api`                                  |
-| `--db DATABASE`                | `sqlite` (default, no server), `postgresql` or `mysql`      |
-| `--test TEST`                  | `spec` (default) or `minitest`                              |
-| `--frontend FRONTEND`          | `tailwind` (default), `vite`, `inertia-react`, `inertia-vue` or `inertia-svelte` (web) |
-| `--docker` / `--no-docker`     | Generate a `Dockerfile` and `.dockerignore` (web and api)   |
-| `--ci CI` / `--no-ci`          | `GitHub Actions` (default) or `None`                        |
-| `--git` / `--no-git`           | Initialize a git repository (default: yes)                  |
-| `--example` / `--no-example`   | Include the example code                                    |
-| `--joobq` / `--no-joobq`       | Include JoobQ                                               |
-| `--name`, `--module`, `--author`, `--email`, `--license` | Project metadata                  |
-| `--yes`                        | Non-interactive mode                                        |
-| `--ui MODE`                    | `rich` (live progress cards), `plain` (one line per step) or `json` (NDJSON events) |
+Initialize Azu in existing project
 
-Without `--yes` on a terminal, `azu new` opens a wizard: one step per option above, a review with the same choices as
-one command line, then a live progress card (files, secrets, git, shards, type-check). Without a terminal it prompts
-line by line as before.
+```bash
+azu init
+```
 
-### `azu serve` Options
+### `azu serve [options]`
 
-`--port`/`-p`, `--host`/`-h`, `--env`/`-e`, `--no-watch`, `--verbose`/`-v`.
+Start development server with hot reloading (alias: `server`, `s`)
 
-### `azu dev` Options
+| Option | Description |
+| --- | --- |
+| `-p PORT, --port PORT` | Port (default: PORT, else 4000) |
+| `-h HOST, --host HOST` | Address to bind (default: HOST, else the app's own) |
+| `-e NAME, --env NAME` | Environment (default: CRYSTAL_ENV, else development) |
+| `--no-watch` | Do not rebuild and restart when a file changes |
+| `-v, --verbose` | Show the app's own output |
 
-`--port PORT`, `--host HOST`, `--env NAME` (each only overrides what your environment or `.env` files say when given; without `--host` or `HOST`, `azu serve` leaves the host to the app),
-`--debounce MS` (default 300), `--interval MS` (polling interval, default 250), `--ui rich|plain`. On a terminal of
-at least 60x16 (not CI) `azu dev` opens a dashboard: build with compiler stages, app (pid, uptime, restarts, crashes,
-memory), requests and SQL from the app (azu's `Dev::Telemetry` over `AZU_TELEMETRY_SOCKET`), JoobQ queues, the app's
-log, and the CLI's own commands (panel `2`: doctor, routes, db:status, test, db:migrate, session:clear, config:*, version, completion, re-run when what they read changes), a console with the app loaded (panel `3`, like rails console; Ctrl-O opens `crystal i` when the compiler has it); keys `1`-`7` panels, `r` rebuild, `l` log, `c` clear log, `q` quit. `--ui plain` keeps the line output. `src/**`, `config/**`, `shard.yml` and
-`shard.lock` changes build and restart; `public/templates/**` changes neither build nor restart; `.env*` changes restart
-without a build. A failed build keeps the running app. See [docs/command-reference/azu-dev.md](docs/command-reference/azu-dev.md).
+### `azu dev [options]`
 
-### `azu routes` Options
+Run the app, rebuilding and restarting it when the code changes
 
-`--format table|json` (default `table`), `--method METHOD`, `--path TEXT` (substring), `--ui rich|plain` (a card on a
-color terminal by default). Exit 0, 1 (the app could not
-be loaded), 2 (invalid usage). See [docs/command-reference/azu-routes.md](docs/command-reference/azu-routes.md).
+| Option | Description |
+| --- | --- |
+| `--port PORT` | PORT for the app (default: your environment or .env, else the app's 4000) |
+| `--host HOST` | HOST for the app (default: your environment or .env, else the app's) |
+| `--env NAME` | CRYSTAL_ENV for the app (default: your environment or .env, else development) |
+| `--debounce MS` | Quiet time before a change is acted on (default 300) |
+| `--interval MS` | Polling interval (default 250) |
+| `--snapshot PATH` | Export telemetry atomically in a private directory for MCP |
 
-### `azu doctor` Options
+```bash
+azu dev
+azu dev --port 3000
+azu dev --debounce 800
+```
 
-`--json`, `--ui rich|plain` (a card on a color terminal by default). Exit 0 (warnings allowed) or 1 (a check failed). See [docs/command-reference/azu-doctor.md](docs/command-reference/azu-doctor.md).
+### `azu connect --ssh USER@HOST --snapshot PATH`
+
+Monitor production over verified SSH with a read-only local HUD
+
+| Option | Description |
+| --- | --- |
+| `--ssh TARGET` | The SSH destination, such as monitor@production |
+| `--snapshot PATH` | The snapshot file on the host, such as /run/azu/monitor.json |
+
+```bash
+azu connect --ssh monitor@production --snapshot /run/azu/monitor.json
+```
+
+### `azu routes [options]`
+
+List the routes of the application
+
+| Option | Description |
+| --- | --- |
+| `--format FORMAT` | table (default) or json |
+| `--method METHOD` | Only routes of this HTTP method (HEAD and OPTIONS routes Azu adds are hidden unless asked for) |
+| `--path TEXT` | Only routes whose path contains TEXT |
+
+```bash
+azu routes
+azu routes --method POST
+azu routes --path /posts --json
+```
 
 ### `azu console`
 
-No options. Needs a Crystal built with the interpreter, else exits 2. See [docs/command-reference/azu-console.md](docs/command-reference/azu-console.md).
-
-### `azu test` Options
-
-`--watch`/`-w`, `--coverage`/`-c`, `--verbose`/`-v`, `--parallel`/`-p`, `--filter`/`-f PATTERN`, and spec paths.
-
-## Database Commands
+Open Crystal's interpreter with the application loaded
 
 ```bash
-azu db:create                 # Create database
-azu db:drop [--force]         # Drop database
-azu db:migrate [--steps N] [--version V] [--dry-run]
-azu db:rollback [--steps N] [--version V] [--dry-run] [--force]
-azu db:seed                   # Run seed data
-azu db:reset [--seed|--no-seed] [--force]   # Drop, create, migrate
-azu db:setup [--seed|--no-seed]             # Create and migrate
-azu db:status                 # Show migration status
-azu db:schema:load [--file F] # Load a schema file
-azu db:data:migrate           # Run data migrations
-azu db:migrations:verify      # Check migrations roll back and re-apply
-azu db:validate               # Check the database configuration and connection
+azu console
 ```
 
-Every database command accepts `--env`/`-e`.
+### `azu config [options]`
 
-## Generator Commands
+Show the configuration of the application
+
+| Option | Description |
+| --- | --- |
+| `--format FORMAT` | table (default) or json |
+| `--section NAME` | Only one section, such as server, database or limits |
 
 ```bash
-azu generate <type> <name> [attribute:type...] [options]     # alias: azu g
+azu config
+azu config --section database
+azu config --json
 ```
 
-| Generator        | Description                                    | Example                                   |
-| ---------------- | ---------------------------------------------- | ----------------------------------------- |
-| `model`          | Model with its migration                       | `azu generate model User name:string`     |
-| `scaffold`       | CRUD: model, endpoints, pages, migration; `--inertia` writes the pages as Inertia components | `azu generate scaffold Post title:string` |
-| `endpoint`       | Endpoints with request and page                | `azu generate endpoint Users index show`  |
-| `migration`      | Database migration                             | `azu generate migration create_posts`     |
-| `data:migration` | Data migration                                 | `azu generate data:migration BackfillSlugs` |
-| `service`        | Service                                        | `azu generate service CreateUser`         |
-| `request`        | Request contract                               | `azu generate request CreateUser`         |
-| `response`       | Response object                                | `azu generate response User`              |
-| `page`           | Page with its template                         | `azu generate page UserIndex`             |
-| `component`      | Component                                      | `azu generate component Counter`          |
-| `middleware`     | HTTP middleware                                | `azu generate middleware Auth`            |
-| `validator`      | Custom validator                               | `azu generate validator Email`            |
-| `mailer`         | `Azu::Mailer` with templates per email         | `azu generate mailer User welcome`        |
-| `feature`        | Feature flag (`--percentage N`)                | `azu generate feature new_checkout`       |
-| `channel`        | WebSocket channel (`Azu::Channel`)             | `azu generate channel Chat`               |
-| `auth`           | Session authentication (web projects); `--social github,google` adds social sign-in | `azu generate auth`       |
-| `job`, `joobq`   | JoobQ job; JoobQ setup                         | `azu generate job SendEmail`              |
-| `seed`, `template`, `api_resource` | Seed file; template; API resource | `azu generate seed Users`             |
+### `azu doctor [options]`
 
-Options: `--force`, `--skip-tests` (model: no migration), `--skip COMPONENTS`, `--api-only`, `--web-only`, `--inertia` (scaffold, Inertia projects),
-`--strategy session`, `--type`, `--record`, `--dry-run` (show the files and diffs, write nothing), `--check` (type-check
-the project with the generated files first), `--yes` (write without asking), `--ui rich|plain`.
-
-On a terminal, `azu generate` runs the generator in a copy of the project first and shows every file it would write
-and the diff of every file it would change, type-checking in the background; Enter writes exactly those files.
-`azu generate` with no arguments opens a menu. `azu undo` reverts the last such write (files you edited since are left
-as they are). Through a pipe or in CI, without `--dry-run` or `--check`, it generates directly as before.
-
-Attribute types: `string`, `text`, `int32`, `int64`, `float64`, `bool`, `time`, `uuid`; `name:type:unique`,
-`name:type:index`; `user_id:references` / `user_id:int64:ref:users` for foreign keys.
-
-## Job Commands (JoobQ)
+Check the Crystal toolchain, dependencies, database, environment and port
 
 ```bash
-azu jobs:worker [--workers N] [--queues LIST] [--daemon] [--verbose]
-azu jobs:status
-azu jobs:clear [--queue NAME] [--all] [--failed] [--force]
-azu jobs:retry [--queue NAME] [--all] [--limit N]
-azu jobs:ui [--port PORT] [--host HOST]
+azu doctor
+azu doctor --json
 ```
 
-## Session Commands
+### `azu test [options] [spec paths]`
+
+Run the project's specs (as CRYSTAL_ENV=test) (alias: `t`)
+
+| Option | Description |
+| --- | --- |
+| `-w, --watch` | Run again when a watched file changes |
+| `-f TEXT, --filter TEXT` | Run the examples whose description contains TEXT |
+| `-v, --verbose` | Print each example's description |
 
 ```bash
-azu session:setup [--backend TYPE] [--force]   # cookie (default), redis or memory
-azu session:clear [--backend TYPE] [--force]
+azu test
+azu test spec/models --filter User
+azu test --json
 ```
 
-`session:setup` writes its own session initializer and handler: do not combine it with `azu generate auth`.
+## Generators
 
-## OpenAPI Commands
+### `azu generate <type> <name> [attributes] [options]`
+
+Generate code from templates (alias: `g`)
+
+| Option | Description |
+| --- | --- |
+| `--force` | Overwrite existing files |
+| `--redis URL` | JoobQ Redis URL without credentials |
+| `--queue NAME` | JoobQ queue name |
+| `--workers N` | JoobQ workers per queue |
+| `--no-example` | Skip the JoobQ example job and queue |
+| `--social PROVIDERS` | Authentication: social sign-in (github,google,microsoft,discord) |
+| `--percentage N` | Feature flag: on for N% of the scopes asked about |
+| `--spark` | Generate a database-backed live CRUD scaffold |
+| `--inertia` | Generate a scaffold whose pages are Inertia page components |
+| `--page` | Include a runnable demo page for a Spark component |
+| `--api-only` | Generate API-only components |
+| `--web-only` | Generate web-only components |
+| `--skip-tests` | Do not generate the migration (generate model) |
+| `--skip COMPONENTS` | Skip specific components (comma-separated): model,endpoint,request,response,template,migration,page,service |
+| `--strategy STRATEGY` | Authentication strategy (session) |
+| `--type TYPE` | Generator-specific type |
+| `--env ENV` | Seed environment (development) |
+| `--record RECORD` | Record type for validators |
+| `--dry-run` | Show the files it would write, write nothing |
+| `--yes` | Write without asking (after the preview on a terminal) |
+| `--check` | Type-check the project with the generated files before writing |
 
 ```bash
-azu openapi:export [--output FILE] [--format yaml|json] [--project NAME] [--version V]
-azu openapi:generate <spec> [--force] [--models-only] [--endpoints-only]
+azu generate scaffold Post title:string content:text
+azu generate model User email:string --dry-run --json
+azu generate scaffold Post title:string --skip template,page
+azu generate middleware ApiGuard --type authentication --yes
+```
+
+### `azu undo [options]`
+
+Revert the files of the last azu generate
+
+| Option | Description |
+| --- | --- |
+| `--dry-run` | Show what it would do |
+| `--list` | List the records, newest first |
+
+```bash
+azu undo --dry-run
+azu undo
+azu undo --list
+```
+
+### Generator types
+
+| `azu generate ...` | Writes | Example |
+| --- | --- | --- |
+| `scaffold <name> [attr:type] [--spark\|--inertia]` | CRUD: model, migration, endpoints, services, requests, pages, templates | `azu generate scaffold Post title:string content:text published:bool` |
+| `model <name> [attr:type]` | CQL model with its migration | `azu generate model User name:string email:string age:int32` |
+| `endpoint <name> [actions]` | Endpoints for the actions (index show new create edit update destroy) | `azu generate endpoint Users index show` |
+| `service <name> [method:return_type]` | Service class for business logic | `azu generate service UserService create:User update:User` |
+| `request <name> [attr:type]` (contract) | Request contract (Azu::Request) | `azu generate request UserRequest name:string email:string` |
+| `response <name> [attr:type]` | Response class for API endpoints | `azu generate response UserResponse name:string email:string` |
+| `page <name> [attr:type]` | Page response (web) or JSON response (api) with its template | `azu generate page UserProfile name:string email:string` |
+| `template <name> [attr:type]` | Jinja template file | `azu generate template UserProfile name:string email:string` |
+| `api_resource <name> [attr:type]` (api-resource) | Complete REST API resource | `azu generate api_resource Post title:string content:text` |
+| `migration <name> [attr:type]` | Database migration (create_<table>, add_<columns>_to_<table>, ...) | `azu generate migration AddAgeToUsers age:int32` |
+| `data:migration <name>` (data_migration) | Data migration for transforming rows | `azu generate data:migration AddDefaultRolesToUsers` |
+| `seed <name> [--env ENV]` | Seed file | `azu generate seed Users --env development` |
+| `component <name> [attr:type]` | Static markup component | `azu generate component UserCard name:string email:string` |
+| `spark <name> [attr:type] [--page]` (spark:component) | Typed Spark live component; --page adds a runnable demo | `azu generate spark Counter count:int32 --page` |
+| `spark:scaffold <name> [attr:type]` | Live database CRUD (the same as scaffold --spark) | `azu generate spark:scaffold Product name:string price_cents:int32` |
+| `channel <name>` | WebSocket channel served at /<name> | `azu generate channel Chat` |
+| `middleware <name> [--type authentication\|authorization\|logging\|cors\|rate_limiting\|custom]` | HTTP handler; the security types deny until configured | `azu generate middleware ApiGuard --type authentication` |
+| `validator <name> [--record RECORD]` | Custom validator class | `azu generate validator EmailValidator --record User` |
+| `mailer <name> [emails]` | Azu::Mailer with a method and Jinja templates per email | `azu generate mailer User welcome password_reset` |
+| `feature <name> [--percentage N]` | Feature flag defined in src/initializers/features.cr | `azu generate feature new_checkout --percentage 10` |
+| `job <name> [param:type]` | JoobQ background job | `azu generate job EmailNotification user_id:int32 template:string` |
+| `joobq [--redis URL] [--queue NAME] [--workers N] [--no-example]` | JoobQ setup: initializer, configuration, worker | `azu generate joobq` |
+| `auth [--strategy session] [--social PROVIDERS]` (authentication) | Sign up, sign in, sign out and a protected page (web projects) | `azu generate auth` |
+| `validate` | Check the Jinja templates of the project; writes nothing | `azu generate validate` |
+
+Field types: `string`, `text`, `int32`, `integer`, `int64`, `float32`, `float64`, `float`, `bool`, `boolean`, `time`, `datetime`, `date`, `json`, `uuid`, `email`, `url`, `references`, `belongs_to`.
+
+## Database
+
+### `azu db:create [options]`
+
+Create the database for the current environment
+
+| Option | Description |
+| --- | --- |
+| `-e NAME, --env NAME` | Environment (default: CRYSTAL_ENV, else development) |
+| `-f, --force` | Drop and create again when the database exists |
+| `-y, --yes` | Same as --force |
+| `-d NAME, --database NAME` | Database name (default: from DATABASE_URL, else <project>_<env>) |
+
+### `azu db:drop [options]`
+
+Drop the database for the current environment
+
+| Option | Description |
+| --- | --- |
+| `-e NAME, --env NAME` | Environment (default: CRYSTAL_ENV, else development) |
+| `-f, --force` | Do not ask for confirmation |
+| `-y, --yes` | Same as --force |
+| `-d NAME, --database NAME` | Database name (default: from DATABASE_URL, else <project>_<env>) |
+
+### `azu db:migrate [options]`
+
+Run pending database migrations
+
+| Option | Description |
+| --- | --- |
+| `-e NAME, --env NAME` | Environment (default: CRYSTAL_ENV, else development) |
+| `-v VERSION, --version VERSION` | Migrate up to this version |
+| `-s N, --steps N` | Apply only the next N migrations |
+| `--verbose` | Show the database and each step |
+| `--dry-run` | Show what would run; change nothing |
+| `--test-rollback` | Apply, roll back and apply again, to prove each migration reverses |
+| `--skip-validation` | Do not check the migration files first |
+
+### `azu db:rollback [options]`
+
+Rollback the last migration(s)
+
+| Option | Description |
+| --- | --- |
+| `-e NAME, --env NAME` | Environment (default: CRYSTAL_ENV, else development) |
+| `-s N, --steps N` | Roll back N migrations (default: 1) |
+| `-v VERSION, --version VERSION` | Roll back to this version |
+| `--verbose` | Show the database and each step |
+| `--dry-run` | Show what would run; change nothing |
+| `-f, --force` | Do not ask for confirmation |
+| `-y, --yes` | Same as --force |
+
+### `azu db:seed [options]`
+
+seed the database with initial data
+
+| Option | Description |
+| --- | --- |
+| `-e NAME, --env NAME` | Environment (default: CRYSTAL_ENV, else development) |
+| `-f FILE, --file FILE` | Run this seed file only |
+| `--verbose` | Show the database and each step |
+| `--force` | Run seeds that already ran |
+| `--list` | List the seed files |
+| `--status` | Show which seeds ran |
+| `--only NAMES` | Run only these seeds (comma separated) |
+
+### `azu db:reset [options]`
+
+reset database (drop, create, migrate)
+
+| Option | Description |
+| --- | --- |
+| `-e NAME, --env NAME` | Environment (default: CRYSTAL_ENV, else development) |
+| `-f, --force` | Do not ask for confirmation |
+| `-y, --yes` | Same as --force |
+| `--seed` | Seed after migrating (default) |
+| `--no-seed` | Do not seed |
+
+### `azu db:status [options]`
+
+Show migration status
+
+| Option | Description |
+| --- | --- |
+| `-e NAME, --env NAME` | Environment (default: CRYSTAL_ENV, else development) |
+
+### `azu db:setup [options]`
+
+setup database (create, migrate, seed)
+
+| Option | Description |
+| --- | --- |
+| `-e NAME, --env NAME` | Environment (default: CRYSTAL_ENV, else development) |
+| `--seed` | Seed after migrating (default) |
+| `--no-seed` | Do not seed |
+
+### `azu db:schema:load [options]`
+
+Load schema from file
+
+| Option | Description |
+| --- | --- |
+| `-e NAME, --env NAME` | Environment (default: CRYSTAL_ENV, else development) |
+| `-f FILE, --file FILE` | Schema file (default: src/db/schema.cr) |
+| `--force` | Load into a database that already has tables |
+
+### `azu db:data:migrate [options]`
+
+Run pending data migrations
+
+| Option | Description |
+| --- | --- |
+| `-e NAME, --env NAME` | Environment (default: CRYSTAL_ENV, else development) |
+| `-v VERSION, --version VERSION` | Run up to this version |
+| `-s N, --steps N` | Run only the next N data migrations |
+| `--verbose` | Show the database and each step |
+| `--dry-run` | Show what would run; change nothing |
+
+### `azu db:migrations:verify [options]`
+
+Verify all migrations can be applied and rolled back
+
+| Option | Description |
+| --- | --- |
+| `-e NAME, --env NAME` | Environment (default: CRYSTAL_ENV, else development) |
+| `--no-rollback` | Do not roll each migration back and forth |
+| `--verbose` | Show the database and each step |
+
+### `azu db:validate [options]`
+
+Validate database configuration and connectivity
+
+| Option | Description |
+| --- | --- |
+| `-e NAME, --env NAME` | Environment (default: CRYSTAL_ENV, else development) |
+| `--no-connection` | Skip the connection check |
+| `--no-permissions` | Skip the permissions check |
+| `--no-migrations` | Skip the migration checks |
+
+## Jobs (JoobQ)
+
+### `azu joobq [options]`
+
+Manage JoobQ queues, workflow executions and dead letters
+
+| Option | Description |
+| --- | --- |
+| `--boot PATH` | The file that configures JoobQ (default: src/initializers/joobq.cr) |
+
+### `azu jobs:worker [options]`
+
+Start job workers to process queued jobs
+
+| Option | Description |
+| --- | --- |
+| `--redis URL` | Redis URL override (prefer REDIS_URL for credentials) |
+| `--boot FILE` | Application boot file; must not start a server |
+| `-e NAME, --env NAME` | Configuration environment |
+| `-v, --verbose` | Show diagnostics |
+| `-w N, --workers N` | Workers per queue (1..1000); otherwise preserve configuration |
+| `-q LIST, --queues LIST` | Comma-separated queue selection; otherwise all configured queues |
+| `-d, --daemon` | Unsupported: use a service supervisor |
+| `--release` | Compile an optimized worker |
+| `--api` | Enable management API; requires JoobQ tokens |
+| `--shutdown-timeout SECONDS` | Graceful drain timeout (1..3600, default 25) |
+
+### `azu jobs:status [options]`
+
+Show job queue status and statistics
+
+| Option | Description |
+| --- | --- |
+| `--redis URL` | Redis URL override (prefer REDIS_URL for credentials) |
+| `--boot FILE` | Application boot file; must not start a server |
+| `-e NAME, --env NAME` | Configuration environment |
+| `-v, --verbose` | Show diagnostics |
+| `-q NAME, --queue NAME` | Queue name (default: default) |
+
+### `azu jobs:clear [options]`
+
+clear waiting jobs or DLQ entries; preserve active jobs
+
+| Option | Description |
+| --- | --- |
+| `--redis URL` | Redis URL override (prefer REDIS_URL for credentials) |
+| `--boot FILE` | Application boot file; must not start a server |
+| `-e NAME, --env NAME` | Configuration environment |
+| `-v, --verbose` | Show diagnostics |
+| `-q NAME, --queue NAME` | Queue name (default: default) |
+| `-f, --force` | Confirm mutation without prompting |
+| `--dry-run` | Preview without modifying jobs |
+| `--all` | All configured queues |
+| `--failed` | Purge DLQ entries instead of waiting jobs |
+
+### `azu jobs:retry [options]`
+
+retry failed jobs through atomic JoobQ DLQ redrive
+
+| Option | Description |
+| --- | --- |
+| `--redis URL` | Redis URL override (prefer REDIS_URL for credentials) |
+| `--boot FILE` | Application boot file; must not start a server |
+| `-e NAME, --env NAME` | Configuration environment |
+| `-v, --verbose` | Show diagnostics |
+| `-q NAME, --queue NAME` | Queue name (default: default) |
+| `-f, --force` | Confirm mutation without prompting |
+| `--dry-run` | Preview without modifying jobs |
+| `--all` | Retry selected queue's DLQ (maximum 1000) |
+| `-l N, --limit N` | Maximum jobs (1..1000, default 1) |
+
+### `azu jobs:ui [options]`
+
+Start JoobQUI web interface
+
+| Option | Description |
+| --- | --- |
+| `--redis URL` | Redis URL override (prefer REDIS_URL for credentials) |
+| `--boot FILE` | Application boot file; must not start a server |
+| `-e NAME, --env NAME` | Configuration environment |
+| `-v, --verbose` | Show diagnostics |
+| `-p PORT, --port PORT` | HTTP port |
+| `-h HOST, --host HOST` | Bind address |
+| `--path DIRECTORY` | JoobQUI checkout with installed dependencies |
+
+### `azu jobs:pause [options]`
+
+Pause claims for a queue across workers
+
+| Option | Description |
+| --- | --- |
+| `--redis URL` | Redis URL override (prefer REDIS_URL for credentials) |
+| `--boot FILE` | Application boot file; must not start a server |
+| `-e NAME, --env NAME` | Configuration environment |
+| `-v, --verbose` | Show diagnostics |
+| `-q NAME, --queue NAME` | Queue name (default: default) |
+| `-f, --force` | Confirm mutation without prompting |
+| `--dry-run` | Preview without modifying jobs |
+
+### `azu jobs:resume [options]`
+
+Resume claims for a paused queue
+
+| Option | Description |
+| --- | --- |
+| `--redis URL` | Redis URL override (prefer REDIS_URL for credentials) |
+| `--boot FILE` | Application boot file; must not start a server |
+| `-e NAME, --env NAME` | Configuration environment |
+| `-v, --verbose` | Show diagnostics |
+| `-q NAME, --queue NAME` | Queue name (default: default) |
+| `-f, --force` | Confirm mutation without prompting |
+| `--dry-run` | Preview without modifying jobs |
+
+### `azu jobs:dlq [options]`
+
+List DLQ job identifiers without exposing payloads
+
+| Option | Description |
+| --- | --- |
+| `--redis URL` | Redis URL override (prefer REDIS_URL for credentials) |
+| `--boot FILE` | Application boot file; must not start a server |
+| `-e NAME, --env NAME` | Configuration environment |
+| `-v, --verbose` | Show diagnostics |
+| `-q NAME, --queue NAME` | Queue name (default: default) |
+| `--limit N` | Page size (1..1000) |
+| `--offset N` | Zero-based offset |
+
+## Sessions
+
+### `azu session:setup [options]`
+
+Setup session management for the application
+
+| Option | Description |
+| --- | --- |
+| `-b TYPE, --backend TYPE` | cookie (default), redis or memory |
+| `-f, --force` | Replace an existing src/initializers/session.cr |
+| `-y, --yes` | Same as --force |
+
+```bash
+azu session:setup
+azu session:setup --backend redis
+```
+
+### `azu session:clear [options]`
+
+Clear all application sessions
+
+| Option | Description |
+| --- | --- |
+| `-b TYPE, --backend TYPE` | cookie, redis or memory (default: read from the session initializer) |
+| `-f, --force` | Do not ask first |
+| `-y, --yes` | Same as --force |
+
+## OpenAPI
+
+### `azu openapi:generate <spec_path> [options]`
+
+Generate code from OpenAPI specification
+
+| Option | Description |
+| --- | --- |
+| `--spec PATH` | The OpenAPI specification (same as the argument) |
+| `--force` | Overwrite existing files |
+| `--models-only` | Generate only models, from the component schemas |
+| `--endpoints-only` | Generate only endpoints, requests and responses, from the paths |
+
+```bash
+azu openapi:generate openapi.yaml
+azu openapi:generate api-spec.json --force
+azu openapi:generate openapi.yaml --models-only
+```
+
+### `azu openapi:export [options]`
+
+Export the OpenAPI document of the application
+
+| Option | Description |
+| --- | --- |
+| `--output PATH` | Output file (default: openapi.yaml) |
+| `--format FORMAT` | yaml or json (default: from the file extension, else yaml) |
+| `--project NAME` | API title (default: the shard name) |
+| `--version VERSION` | API version (default: 1.0.0) |
+
+```bash
+azu openapi:export
+azu openapi:export --output docs/openapi.json
+azu openapi:export --project "Blog API" --version 2.0.0
+```
+
+## Scripts and agents
+
+### `azu mcp [setup [CONFIG] | serve | check | approve PLAN | approve-remote | bridge] [azu-mcp options]`
+
+Configure or run the native Azu Toolkit MCP server
+
+```bash
+azu mcp setup
+azu mcp serve --config ~/.config/azu-mcp/config.yml
+azu mcp check --config CONFIG
+```
+
+### `azu commands [options]`
+
+List every command with its options (--json: for scripts and agents)
+
+| Option | Description |
+| --- | --- |
+| `--format FORMAT` | text (default), markdown (the block of CLI_REFERENCE.md) or man (docs/man/azu.1) |
+
+```bash
+azu commands
+azu commands --json
+azu commands --format man > docs/man/azu.1
+```
+
+### `azu context [options]`
+
+Describe the project: versions, database, models, routes, jobs, environment names
+
+```bash
+azu context
+azu context --json
+```
+
+### `azu agents:init [options]`
+
+Write AGENTS.md and CLAUDE.md so AI agents know how to work in this project
+
+| Option | Description |
+| --- | --- |
+| `--mcp` | Also write .mcp.json, which registers the Azu MCP server (azu-mcp) |
+| `--dry-run` | Show which files it would write; write nothing |
+| `-f, --force` | Replace files that exist |
+
+```bash
+azu agents:init
+azu agents:init --mcp
+azu agents:init --dry-run
 ```
 
 ## Other
 
+### `azu version [options]`
+
+Show Azu CLI version information
+
+### `azu help [command]`
+
+Show help information for Azu CLI
+
 ```bash
-azu completion bash|zsh|fish   # shell completion script
-azu version
-azu help [new|generate|db|serve|dev|routes|console|doctor|test|jobs|session]
+azu help
+azu help generate
+azu commands --json
 ```
+
+### `azu completion [bash|zsh|fish]`
+
+Print a shell completion script (bash, zsh, fish)
+
+| Option | Description |
+| --- | --- |
+| `-s SHELL, --shell SHELL` | bash, zsh or fish (default: from $SHELL) |
+
+<!-- END GENERATED -->
 
 ## Common Workflows
 

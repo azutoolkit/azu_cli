@@ -7,9 +7,19 @@ module AzuCLI::Commands
       super("joobq", "Manage JoobQ queues, workflow executions and dead letters")
     end
 
+    @boot = "src/initializers/joobq.cr"
+
+    def supports_json? : Bool
+      false
+    end
+
+    protected def options(parser : OptionParser) : Nil
+      parser.on("--boot PATH", "The file that configures JoobQ (default: #{@boot})") { |value| @boot = value }
+    end
+
     def execute : Result
-      return show_help if has_option?("help")
-      boot = value_option("boot").presence || "src/initializers/joobq.cr"
+      return usage_error("azu joobq takes no arguments (got #{positional.join(" ")})") unless positional.empty?
+      boot = @boot
       return error("JoobQ boot file not found: #{boot}. Use --boot PATH (configure stores, do not start workers).") unless File.file?(boot)
       terminal = AzuCLI::UI::Terminal.detect
       unless terminal.tty? && STDIN.tty? && terminal.interactive?
@@ -38,11 +48,12 @@ module AzuCLI::Commands
       error("JoobQ dashboard failed: #{ex.message}")
     end
 
-    def show_help : Result
-      stdout.puts "Usage: azu joobq [--boot PATH]"
-      stdout.puts "The boot file configures JoobQ and optional workflow/history adapters without starting workers."
-      stdout.puts "1–3 tabs; Tab switches pane; arrows/PgUp/PgDn scroll; r then y replays a selected dead letter."
-      success
+    protected def help_notes : String
+      <<-HELP
+      The boot file configures JoobQ and optional workflow/history adapters without starting workers.
+      1-3 tabs; Tab switches pane; arrows/PgUp/PgDn scroll; r then y replays a selected dead letter.
+      Needs an interactive terminal; `azu jobs:status --json` is the same data for a script.
+      HELP
     end
   end
 end

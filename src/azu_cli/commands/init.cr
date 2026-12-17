@@ -8,8 +8,12 @@ module AzuCLI
         super("init", "Initialize Azu in existing project")
       end
 
+      protected def usage_arguments : String
+        ""
+      end
+
       def execute : Result
-        parse_args(get_args)
+        return usage_error("azu init takes no arguments (got #{positional.join(" ")})") unless positional.empty?
 
         Logger.info("Initializing Azu in current project...")
 
@@ -58,18 +62,15 @@ module AzuCLI
         end
       end
 
-      def show_help
-        puts "Usage: azu init [options]"
-        puts
-        puts "Initialize Azu in an existing Crystal project."
-        puts
-        puts "This command will:"
-        puts "  - Create the directories Azu generators write to (src/models, src/endpoints, ...)"
-        puts
-        puts "It takes no options and does not edit shard.yml."
-        puts
-        puts "Example:"
-        puts "  azu init"
+      protected def help_notes : String
+        <<-HELP
+        Creates the directories the generators write to (src/models, src/endpoints, ...) in an existing
+        Crystal project (a directory with a shard.yml). It does not edit shard.yml.
+        HELP
+      end
+
+      def examples : Array(String)
+        ["azu init"]
       end
     end
   end

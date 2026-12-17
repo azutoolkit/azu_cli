@@ -40,7 +40,35 @@ fi
 "$AZU_BIN" generate seed Audit --env test
 "$AZU_BIN" generate component Counter count:int32 today:date
 "$AZU_BIN" generate validator AuditRecord --record Audit
+# Every middleware type is compiled, and driven below.
 "$AZU_BIN" generate middleware Trace --type logging
+"$AZU_BIN" generate middleware Api --type authentication
+"$AZU_BIN" generate middleware Gate --type authorization
+"$AZU_BIN" generate middleware Origins --type cors
+"$AZU_BIN" generate middleware Limit --type rate_limiting
+"$AZU_BIN" generate middleware Plain --type custom
+refused() {
+  status=0
+  "$AZU_BIN" generate "$@" >/dev/null 2>&1 || status=$?
+  if [ "$status" != 2 ]; then
+    echo "azu generate $* must be a usage error (exit code 2), was $status" >&2
+    exit 1
+  fi
+}
+refused middleware Trace --type loging
+refused middleware bad_name
+refused component '../Evil'
+refused validator Audit --record 'User; exit'
+refused mailer Notify 'Welcome-Back'
+refused migration BackfillThings name:string
+if [ -n "$(find src -name '*vil*' -o -name '*loging*')" ]; then
+  echo "a refused generator wrote files" >&2
+  exit 1
+fi
+# Column and index migrations, and the field types beyond string.
+"$AZU_BIN" generate migration add_slug_to_posts slug:string
+"$AZU_BIN" generate migration add_index_to_posts slug:string
+"$AZU_BIN" generate model Event ref:uuid payload:json day:date note:text happened_at:time
 "$AZU_BIN" generate channel Chat
 "$AZU_BIN" generate job Cleanup id:int64
 # The mailer generator builds on azu/mail. With an azu that has none it must refuse, and write nothing.
@@ -113,7 +141,38 @@ raise "OpenAPI array response" unless JSON.parse(Invoices::InvoicesIndexPage.new
 raise "validator contract" unless AuditRecordValidator.new(Audit.new(code: "example")).valid?.empty?
 component = CounterComponent.new(1, Time.utc)
 component.content
-puts "Generated messages, validator and component passed"
+
+# Every middleware type, mounted in one chain and driven on its own.
+chain = [TraceMiddleware.new, OriginsMiddleware.new(["https://app.example"]), LimitMiddleware.new,
+         ApiMiddleware.new("check-generators-token"), GateMiddleware.new, PlainMiddleware.new] of HTTP::Handler
+HTTP::Server.build_middleware(chain)
+
+def answer(handler : HTTP::Handler, path : String, headers = HTTP::Headers.new, method = "GET")
+  io = IO::Memory.new
+  response = HTTP::Server::Response.new(io)
+  handler.next = ->(context : HTTP::Server::Context) { context.response.print "next"; nil }
+  handler.call(HTTP::Server::Context.new(HTTP::Request.new(method, path, headers), response))
+  response.close
+  {response.status_code, response.headers}
+end
+
+api = ApiMiddleware.new("check-generators-token")
+raise "authentication lets a request without a token through" unless answer(api, "/posts")[0] == 401
+raise "authentication lets a wrong token through" unless answer(api, "/posts", HTTP::Headers{"Authorization" => "Bearer wrong"})[0] == 401
+raise "authentication refuses the right token" unless answer(api, "/posts", HTTP::Headers{"Authorization" => "Bearer check-generators-token"})[0] == 200
+raise "authentication guards /health" unless answer(api, "/health")[0] == 200
+raise "a public path covers names that only start like it" unless answer(api, "/healthy")[0] == 401
+raise "authorization allows before a rule is written" unless answer(GateMiddleware.new, "/posts")[0] == 403
+origins = OriginsMiddleware.new(["https://app.example"])
+raise "cors refuses its origin" unless answer(origins, "/", HTTP::Headers{"Origin" => "https://app.example"})[1]["Access-Control-Allow-Origin"]? == "https://app.example"
+raise "cors allows another origin" if answer(origins, "/", HTTP::Headers{"Origin" => "https://evil.example"})[1].has_key?("Access-Control-Allow-Origin")
+preflight = answer(origins, "/", HTTP::Headers{"Origin" => "https://app.example", "Access-Control-Request-Method" => "POST"}, "OPTIONS")
+raise "cors preflight" unless preflight[0] == 204 && preflight[1].has_key?("Access-Control-Allow-Methods")
+limit = LimitMiddleware.new
+codes = (1..(LimitMiddleware::LIMIT + 1)).map { answer(limit, "/posts")[0] }
+raise "rate limiting" unless codes.count(200) == LimitMiddleware::LIMIT && codes.last == 429
+raise "logging and custom pass the request on" unless answer(TraceMiddleware.new, "/posts")[0] == 200 && answer(PlainMiddleware.new, "/posts")[0] == 200
+puts "Generated messages, validator, component and middleware passed"
 CR
 CRYSTAL_ENV=test crystal run verify_generators.cr --error-trace
 

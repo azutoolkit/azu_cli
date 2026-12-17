@@ -1,7 +1,5 @@
-require "topia"
-
 module AzuCLI
-  # Main CLI class using Topia framework
+  # Main CLI class
   class CLI
     @commands : Hash(String, Commands::Base.class) = {} of String => Commands::Base.class
     @plugins : Array(Plugins::Base) = [] of Plugins::Base
@@ -10,6 +8,11 @@ module AzuCLI
     # The names the CLI answers to (commands and their aliases).
     def command_names : Array(String)
       @commands.keys
+    end
+
+    # Every name and the command class it runs, in registration order.
+    def registry : Hash(String, Commands::Base.class)
+      @commands.dup
     end
 
     def initialize
@@ -85,6 +88,11 @@ module AzuCLI
 
       # Completion command
       register_command("completion", Commands::Completion)
+
+      # Discovery, for scripts and agents
+      register_command("commands", Commands::Catalog)
+      register_command("context", Commands::Context)
+      register_command("agents:init", Commands::AgentsInit)
     end
 
     # Register a command
@@ -101,8 +109,6 @@ module AzuCLI
     # Load built-in plugins
     private def load_builtin_plugins
       @plugins << Plugins::GeneratorPlugin.new
-      @plugins << Plugins::DatabasePlugin.new
-      @plugins << Plugins::DevelopmentPlugin.new
 
       # Call on_load for each plugin
       @plugins.each(&.on_load)
@@ -129,18 +135,27 @@ module AzuCLI
       if command_class = @commands[command_name]?
         execute_command(command_class, command_name, command_args)
       else
-        Logger.error("Unknown command: #{command_name}")
-        Logger.info("Run 'azu help' to see available commands")
-        1
+        Logger.error("Unknown command: #{command_name}. Run 'azu help' (or 'azu commands') to see what exists.")
+        Config::EXIT_INVALID_USAGE
       end
     end
 
     # Execute a command with middleware
     private def execute_command(command_class : Commands::Base.class, command_name : String, args : Array(String)) : Int32
       command = command_class.new
+      target = command.stdout
+      captured : IO::Memory? = nil
 
       begin
         command.parse_args(args)
+        # With --json stdout carries exactly one document: what the command prints is collected first.
+        if command.json?
+          captured = IO::Memory.new
+          command.stdout = captured
+        end
+        if early = command.preflight
+          return finish(early, command, captured, target)
+        end
 
         # Run middleware before command (a plugin may reject the arguments by raising)
         @middleware.each(&.before(command, args))
@@ -153,15 +168,54 @@ module AzuCLI
         @middleware.each(&.after(command, result))
         @plugins.each(&.after_command(command, result))
 
-        # Handle result
-        handle_result(result, command)
+        finish(result, command, captured, target)
       rescue ex : Exception
         # Run middleware on error
         @middleware.each(&.error(command, ex))
         @plugins.each(&.on_error(command, ex))
 
-        Logger.error("Command failed: #{ex.message}")
-        1
+        finish(failure(ex, command), command, captured, target)
+      end
+    end
+
+    # What an exception a command (or a plugin checking its arguments) raised means: one line, and exit code 2
+    # when the arguments were the problem.
+    private def failure(ex : Exception, command : Commands::Base) : Commands::Result
+      case ex
+      when ArgumentError
+        Commands::Result.error("#{ex.message}. Run 'azu #{command.name} --help' for usage.", Config::EXIT_INVALID_USAGE)
+      when File::NotFoundError     then Commands::Result.error("File not found: #{ex.message}")
+      when File::AccessDeniedError then Commands::Result.error("Permission denied: #{ex.message}")
+      else                              Commands::Result.error("Command failed: #{ex.message}")
+      end
+    end
+
+    private def finish(result : Commands::Result, command : Commands::Base, captured : IO::Memory?, target : IO) : Int32
+      code = handle_result(result, command)
+      captured.try { |text| target.puts json_document(result, command, text.to_s, code) }
+      code
+    end
+
+    # The one document of a `--json` run: the command's own when it printed one, else what happened.
+    private def json_document(result : Commands::Result, command : Commands::Base, output : String, code : Int32) : String
+      return output.chomp if command.native_json? && !output.blank?
+
+      JSON.build do |json|
+        json.object do
+          json.field "ok", result.success?
+          json.field "command", command.name
+          json.field "exit_code", code
+          json.field "message", result.message unless result.message.empty?
+          json.field "output", output.chomp unless output.blank?
+          unless result.success?
+            json.field "error" do
+              json.object do
+                json.field "kind", code == Config::EXIT_INVALID_USAGE ? "usage" : "failure"
+                json.field "message", result.error
+              end
+            end
+          end
+        end
       end
     end
 

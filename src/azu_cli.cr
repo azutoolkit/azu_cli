@@ -1,7 +1,6 @@
 require "log"
 require "cadmium_inflector"
 require "teeplate"
-require "topia"
 
 require "./azu_cli/dot_env"
 require "./azu_cli/config"
@@ -31,7 +30,7 @@ module AzuCLI
   VERSION = {{ read_file("#{__DIR__}/../shard.yml").lines.find(&.starts_with?("version:")).split(":")[1].strip }}
 
   # Commands that run outside a project (or print only), so the working directory's `.env` is none of their business.
-  COMMANDS_WITHOUT_DOT_ENV = %w[new init help version completion connect mcp --help -h --version -v]
+  COMMANDS_WITHOUT_DOT_ENV = %w[new init help version completion commands connect mcp --help -h --version -v]
 
   # The environment a command runs in, for choosing `.env.<env>`: `test` for the test command, otherwise the
   # command's own `--env` / `-e` flag (a flag beats the shell), otherwise nil (CRYSTAL_ENV, then development).
@@ -68,7 +67,7 @@ module AzuCLI
     DotEnv.warning_io.puts "warning: DATABASE_URL is set in your environment and wins over .env.test: the specs will use it"
   end
 
-  # Main CLI entry point using Topia
+  # Main CLI entry point
   # `--ui json`, `--ui=json` or AZU_UI=json.
   def self.json_output?(args : Array(String)) : Bool
     return true if ENV["AZU_UI"]? == "json" || args.includes?("--ui=json")
@@ -93,10 +92,6 @@ module AzuCLI
   rescue ex : DotEnv::ParseError
     STDERR.puts "Invalid .env file: #{ex.message}" # the logger is not set up yet when the files load
     exit(Config::EXIT_FAILURE)
-  rescue ex : Topia::Error
-    Logger.error("Topia error: #{ex.message}")
-    Logger.info("Run 'azu --help' to see available options")
-    exit(Config::EXIT_INVALID_USAGE)
   rescue ex : Exception
     Logger.error("Critical error: #{ex.message}")
     Logger.debug("Stack trace: #{ex.backtrace?.try(&.join("\n")) || "No backtrace"}")
@@ -104,4 +99,7 @@ module AzuCLI
   end
 end
 
-AzuCLI.run
+# Not when the specs load this file: they drive `AzuCLI::CLI` themselves.
+{% unless @top_level.has_constant?("Spec") %}
+  AzuCLI.run
+{% end %}

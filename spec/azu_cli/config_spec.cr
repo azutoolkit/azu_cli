@@ -79,7 +79,7 @@ describe AzuCLI::Config do
       # Create the templates directory for validation
       Dir.mkdir_p(config.templates_path) unless Dir.exists?(config.templates_path)
 
-      config.validate!
+      config.validate!.should be_nil
     end
 
     it "raises error for invalid port" do

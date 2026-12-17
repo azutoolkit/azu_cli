@@ -7,7 +7,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 **Azu CLI** is a feature-complete, production-ready command-line interface for the Azu Toolkit - a Rails-like framework for Crystal that provides database management, code generation, hot reloading, and comprehensive development tools.
 
 - **Language**: Crystal 1.22.1 or newer, one floor for the CLI and the generated projects (`crystal: '>= 1.22.1'` in `shard.yml` and the project template; azu 0.5.124+ needs it). CI tests 1.22.1, the primary, and the latest release; the repository and the generated projects are pinned to 1.22.1
-- **CLI Framework**: Topia (https://github.com/azutoolkit/topia)
+- **CLI Framework**: its own (`CLI#registry`, `Commands::Base` with `OptionParser`); no command-line framework is used
 - **Target Frameworks**:
   - Azu Web Framework (https://github.com/azutoolkit/azu)
   - CQL ORM (https://github.com/azutoolkit/cql)
@@ -64,7 +64,14 @@ make install
 make install-man
 
 # Uninstall
-make clean
+make uninstall
+
+# What CI checks: format, ameba and docs, the specs, the end-to-end gates
+# (ameba ~> 1.7.0 on src/; .ameba.yml excludes, per rule, the files that broke it when it was added: shrink it,
+# do not add to it)
+make lint
+make spec
+make e2e
 ```
 
 ## Architecture Overview
@@ -73,7 +80,7 @@ make clean
 
 1. **CLI Framework (src/azu_cli/cli.cr)**
 
-   - Uses Topia for command parsing and routing
+   - A registry of command classes (`CLI#registry`); each command parses its own options (`Commands::Base`)
    - Middleware system for logging, error handling, and configuration
    - Plugin architecture for extensibility
    - Command registration happens in `CLI#setup_commands`
@@ -104,7 +111,7 @@ make clean
 
 4. **Templates (src/azu_cli/templates/)**
 
-   - `project/` - New project scaffolding (`AGENTS.md.ecr`: the guide for coding agents, pointing at `lib/<shard>/docs`; also in `CLI_FILES`)
+   - `project/` - New project scaffolding (`AGENTS.md` is not here: `AgentFiles` writes it from `templates/agents/AGENTS.md.ecr`, which also points at `lib/<shard>/docs`)
    - `scaffold/` - CRUD component generation
    - `auth/` - Authentication system
    - `joobq/` - Background job infrastructure
@@ -120,7 +127,7 @@ make clean
 
 6. **Plugins (src/azu_cli/plugins/)**
    - Internal hook system (`Plugins::Base`: `on_load`, `before_command`, `after_command`, `on_error`)
-   - Built-in plugins: GeneratorPlugin, DatabasePlugin, DevelopmentPlugin; there is no `azu plugin` command and
+   - Built-in plugin: GeneratorPlugin; there is no `azu plugin` command and
      no external plugin installation
 
 ### Key Design Patterns
@@ -135,6 +142,16 @@ make clean
 
 **Type Safety**: Crystal's type system enforced throughout - explicit type annotations for public APIs
 
+### Where the large commands live
+
+A command that outgrew one file reopens its class in a directory of the same name, required from the end of the main
+file: `commands/generate.cr` (options, input checks, routing) with `generate/runners.cr` (one method per generator
+type) and `generate/scaffold.cr`; `commands/new.cr` with `new/prompts.cr` and `new/generation.cr`;
+`commands/database.cr` (connection) with `database/scripts.cr` (the scripts run in the project);
+`dev_server/hud.cr` (state, keys, layout) with `hud/console_panel.cr`, `hud/commands_panel.cr` and `hud/cards.cr`.
+File polling is `dev_server/watcher.cr`: `Watcher` for `azu dev`, `GlobWatcher` (the configured patterns) for
+`azu serve` and `azu test --watch`.
+
 ### Database Integration (CQL ORM)
 
 - Migrations are `CQL::Migration(<version>)` classes in `src/db/migrations/<version>_<name>.cr`; the version is a
@@ -142,7 +159,7 @@ make clean
 - `src/db/schema.cr` declares every table (`Azu::CQL.schema`); the model generator registers a created table there once
 - Supports PostgreSQL, MySQL, SQLite (only SQLite runs without a server: the e2e gate uses it)
 - Models include `CQL::ActiveRecord::Model(Int64)` and bind to the schema with `db_context`
-- Generated projects pin `cql` to exactly 0.0.604 and the drivers to `pg ~> 0.31.0`, `mysql ~> 0.18.0`, `sqlite3 ~> 0.24.0` (all on crystal-db ~> 0.15.0) (`templates/project/shard.yml.ecr`); the e2e gates run them on crystal-db 0.15. `CQL::Postgres::Connection#driver_name` is absent in tag v0.0.562 and present from v0.0.565, which is what the old TODO blamed for holding generated apps at 0.0.541
+- Generated projects depend on azu `~> 1.6`, cql `~> 1.1`, session `~> 1.1` and, with jobs, joobq `Generate::JoobQ::VERSION` (`~> 0.8`: its Redis keys are under `joobq:v1:`, with one processing list per worker process. `jobs:*` and `integrations/jobs_operator.cr` go through the installed JoobQ's store, the dev dashboard's sampler reads both layouts by key name, and `scripts/check_joobq_adapter.sh` and `scripts/check_jobs_commands.py` check them against a real Redis: change a key name only together with those); the drivers are `pg ~> 0.31.0`, `mysql ~> 0.18.0`, `sqlite3 ~> 0.24.0` (`templates/project/shard.yml.ecr` is the one place; the e2e gates compile against it)
 
 ### Code Generation Workflow
 
@@ -282,13 +299,9 @@ end
 
 ### Command Argument Parsing
 
-`Commands::Base#parse_args` handles:
-
-- Long flags: `--option value` or `--option=value`
-- Short flags: `-o value`
-- Boolean flags: `--flag` (no value)
-- Positional arguments stored in `@args`
-- All arguments (including flags) in `@all_args`
+`Commands::Base#parse_args` reads the arguments against the options the command declares in `options(parser)`
+(an `OptionParser`): what is not an option is in `positional`, the arguments as given in `get_args`, and what was
+wrong with them is answered by `preflight`
 
 ### Template Rendering with Teeplate
 
@@ -315,7 +328,7 @@ Generators extend `Teeplate::FileTree`:
 
 ## Testing Approach
 
-- Uses Crystal's built-in spec framework with spec2 extension
+- Uses Crystal's built-in spec framework (`require "spec"`), nothing else
 - Integration tests in `spec/azu_cli/integration/`
 - Test helpers in `spec/support/`
 - Fixtures in `spec/fixtures/`
@@ -330,7 +343,7 @@ Generators extend `Teeplate::FileTree`:
 2. Inherit from `Commands::Base`
 3. Implement `execute : Result` method
 4. Register in `CLI#setup_commands`
-5. Add help text and examples via `show_help`/`show_examples`
+5. Declare the options in `options(parser)`; add `usage_arguments`, `help_notes` and `examples` for the generated help
 
 ### Adding a New Generator
 
@@ -339,7 +352,7 @@ Generators extend `Teeplate::FileTree`:
 3. Set `directory` pointing to templates
 4. Define instance variables for template interpolation
 5. Create ECR templates in `src/azu_cli/templates/`
-6. Register in `Commands::Generate#execute`
+6. Add a `GeneratorSpec` to `GeneratorCatalog::SPECS` and a branch in `Commands::Generate#execute`
 
 ### Modifying Templates
 
@@ -354,6 +367,26 @@ Generators extend `Teeplate::FileTree`:
 - Use `Logger.debug` for debug messages (only shown in debug mode)
 - Use `pp` macro for inspecting values during development
 - Stack traces shown in debug mode on errors
+
+## The command contract (people, scripts and agents)
+
+- A command declares its options once: `declares_options?` true and `options(parser)` (`Commands::Base`). The base adds
+  `--help` (generated from the declaration plus `help_notes` and `examples`; never runs the command), `--ui` and `--json`.
+  An unknown option or a refused value is exit code 2 (`preflight`). Every command does this: there is no hand
+  parser left, and `spec/azu_cli/commands/contract_spec.cr` runs the same three checks on each registered command.
+  A generator is described once in `GeneratorCatalog::SPECS` (`commands/generator_catalog.cr`): the help,
+  `azu commands`, completion and the plugin's check read it; `Generate#execute` still routes by a `case`
+- stdout is the command's data, written to `stdout` (the property), never with a bare `puts`; log lines go to stderr on a
+  pipe and with `--json`. `--json` prints exactly one document: the command's own when `native_json?`, else the CLI's
+  envelope `{ok, command, exit_code, message, output, error}` (`CLI#json_document`). A command that streams or needs a
+  terminal sets `supports_json?` false
+- Never read an answer from stdin without a terminal: use `confirmation(question, assumed)` (exit 2 without `--yes`)
+- `azu commands` (`Commands::Catalog`) is generated from the registry and the declarations; `azu context`
+  (`ProjectContext`) reads the project's files only and prints names of variables, never values. Both documents carry
+  `"v": 1`: add fields, do not rename them. Docs: `docs/command-reference/scripts-and-agents.md`
+- `azu new` and `azu agents:init` write `AGENTS.md` from `templates/agents/AGENTS.md.ecr` (`AgentFiles`) and a
+  `CLAUDE.md` that imports it. Every `azu` command and option that template names must be registered
+  (`spec/azu_cli/agent_files_spec.cr`); when a generated convention changes, change the template too
 
 ## Development commands (`dev`, `routes`, `console`, `doctor`)
 
@@ -452,6 +485,15 @@ Generators extend `Teeplate::FileTree`:
 
 ## Quality rules (from the PR reviews)
 
+- A generator checks its input before it writes: `Commands::Generate#input_error` (names, `--record`, mailer methods,
+  field types) and the generator's own `problem` (`Generate::Middleware.problem`, `Generate::Migration.problem`). A
+  refusal is `usage_error` (exit code 2), also when it happens inside the preview (`GeneratePlan.refusal_code`)
+- Generated security code fails closed and compiles as generated: the middleware types (`templates/middleware/types/`,
+  one ECR file each) deny until configured, read secrets with `Azu::Env.secret`, and never allow `*`. Every type is
+  compiled, mounted and driven by `scripts/check_generators.sh`: a new type or generator goes into that script
+- A generator that needs a shard adds it with `ShardFile.add_dependency` and says to run `shards install`. A JoobQ queue
+  runs one job class
+
 - Validate every name a generator turns into code (identifiers, paths); never interpolate raw input into generated Crystal
 - No hard-coded secrets in generated code: read them with `Azu::Env.secret("NAME")` (the environment value, a random
   one outside production, an error in production; never a per-file copy of that guard) and list a random value in
@@ -459,7 +501,10 @@ Generators extend `Teeplate::FileTree`:
 - Escape template output (`| e` on user values; azu autoescapes `.jinja` files since azu#221, so HTML you build yourself, such as `csrf_tag` or `csrf_metatag`, is printed with `| safe`); redirects after writes are 303
 - Check what a generator would overwrite and refuse (`Auth.conflict`, duplicate migration class names)
 - Specs must be able to fail: write the failing assertion first; do not claim a review that did not happen
-- Do not document commands or flags that are not registered; `azu help` and `CLI_REFERENCE.md` list what exists
+- Do not document commands or flags that are not registered; `azu help` and `CLI_REFERENCE.md` list what exists.
+  The block between the markers of `CLI_REFERENCE.md` and `docs/man/azu.1` are generated (`Commands::Reference`,
+  `azu commands --format markdown|man`): after changing a command's options, description or examples run
+  `make reference`, or `spec/azu_cli/commands/reference_spec.cr` fails. They hold no version and no date
 
 ## End-to-end gates
 
@@ -473,6 +518,11 @@ authentication, CSRF and cookie checks). `E2E_DB=postgresql` only boots (no data
 `scripts/e2e_docker.sh [web|api]` builds the generated `Dockerfile` with the host docker, runs the container, checks
 `/health` and `/`, the production guards (no `CSRF_SECRET` / `SESSION_SECRET` means exit with an error), the non-root
 user, the HEALTHCHECK and the `/data` volume. It needs a docker daemon, so CI does not run it.
+
+`scripts/e2e_browser_app.sh` drives a generated web app in real Chromium (scaffold CRUD, authentication, CSRF, a
+channel with two clients, a 390px viewport, no JavaScript, migrations, a restart). It needs Node, Redis and Python
+Playwright (`CHROMIUM_PATH` names a Chromium of your own). CI runs it as the `browser-app` job, which is not among
+the release's `needs` yet: add it there once it has been green on CI.
 
 Running them locally with Docker (no Crystal on the host):
 

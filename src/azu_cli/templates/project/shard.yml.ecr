@@ -15,14 +15,15 @@ targets:
 <% unless @project_type == "cli" -%>
 
 dependencies:
-  # Supported Azu v1 and CQL v1 releases, exercised by generated-app CI.
+  # The Azu and CQL releases the generated code is compiled and run against by the e2e gates
+  # (scripts/e2e_generated_app.sh, scripts/check_generators.sh): any 1.x from these on.
   azu:
     github: azutoolkit/azu
     version: <%= azu_version %>
 
   cql:
     github: azutoolkit/cql
-    version: ~> 1.0.1
+    version: ~> 1.1
 
   # ~> 1.1, not ~> 1.0.31: the stray v1.0.32 tag is a pull-request merge ref, not a release.
   session:
@@ -33,7 +34,7 @@ dependencies:
   # The generated jobs, worker and initializer are compiled against this release (scripts/e2e_generated_app.sh)
   joobq:
     github: azutoolkit/joobq
-    version: ~> 0.5.1
+    version: <%= AzuCLI::Generate::JoobQ::VERSION %>
 
   redis:
     github: stefanwille/crystal-redis

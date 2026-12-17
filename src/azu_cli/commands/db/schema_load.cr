@@ -12,15 +12,7 @@ module AzuCLI
           super("db:schema:load", "Load schema from file")
         end
 
-        # Override parse_args to also trigger custom parsing
-        def parse_args(args : Array(String))
-          super(args)
-          parse_options
-        end
-
         def execute : Result
-          parse_options
-
           db_name = @database_name || infer_database_name
 
           unless database_exists?(db_name)
@@ -53,22 +45,10 @@ module AzuCLI
           end
         end
 
-        private def parse_options
-          args = get_args
-          args.each_with_index do |arg, index|
-            case arg
-            when "--file", "-f"
-              if file = args[index + 1]?
-                @schema_file = file
-              end
-            when "--force"
-              @force = true
-            when "--env", "-e"
-              if env = args[index + 1]?
-                @environment = env
-              end
-            end
-          end
+        protected def options(parser : OptionParser) : Nil
+          super
+          parser.on("-f FILE", "--file FILE", "Schema file (default: src/db/schema.cr)") { |value| @schema_file = value }
+          parser.on("--force", "Load into a database that already has tables") { @force = true }
         end
 
         # Get default schema file path
@@ -82,7 +62,7 @@ module AzuCLI
 
           script = create_schema_load_script(schema_path)
           begin
-            unless Process.run("crystal", ["run", script], output: STDOUT, error: STDERR).success?
+            unless ScratchFile.guard(script) { Process.run("crystal", ["run", script], output: STDOUT, error: STDERR) }.success?
               raise "schema script failed (use --force to drop and recreate existing tables)"
             end
           ensure
@@ -93,7 +73,7 @@ module AzuCLI
         # Temporary script that evaluates the schema file with the project's initializers loaded
         private def create_schema_load_script(schema_path : String) : String
           schema_name, _ = detect_schema_info
-          script_path = File.join(Dir.current, "tmp_schema_load_#{Time.utc.to_unix}.cr")
+          scratch_prefix = ".azu_schema_load_"
 
           script_content = String.build do |io|
             io << "require \"cql\"\n"
@@ -109,8 +89,7 @@ module AzuCLI
             io << "end\n"
           end
 
-          File.write(script_path, script_content)
-          script_path
+          ScratchFile.create(scratch_prefix, script_content, Dir.current)
         end
 
         # Public test helper to access private method for testing

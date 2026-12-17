@@ -2,8 +2,11 @@ require "../../spec_helper"
 
 describe AzuCLI::Commands::Help do
   it "lists every registered command, and only those" do
-    # The help text is plain `puts` lines, so check the source of the overview.
-    help = File.read("src/azu_cli/commands/help.cr")
+    command = AzuCLI::Commands::Help.new
+    command.stdout = output = IO::Memory.new
+    command.parse_args([] of String)
+    command.execute
+    help = output.to_s
     names = AzuCLI::CLI.new.command_names
     aliases = %w(g server s t help)
 
@@ -13,112 +16,36 @@ describe AzuCLI::Commands::Help do
   end
 
   describe "#execute" do
-    it "displays general help when no command specified" do
-      command = AzuCLI::Commands::Help.new
-      command.parse_args([] of String)
+    {
+      [] of String  => "Usage: azu <command> [options] [arguments]",
+      ["new"]       => "Usage: azu new <project-name> [options]",
+      ["generate"]  => "Usage: azu generate <type> <name>",
+      ["g"]         => "Usage: azu generate <type> <name>",
+      ["db"]        => "Usage: azu db:<command> [options]",
+      ["jobs"]      => "Usage: azu jobs:<command> [options]",
+      ["session"]   => "Usage: azu session:<command> [options]",
+      ["mcp"]       => "Usage: azu mcp",
+      ["db:status"] => "Usage: azu db:status",
+    }.each do |args, usage|
+      it "azu help #{args.join(" ")} prints #{usage.inspect}" do
+        command = AzuCLI::Commands::Help.new
+        command.stdout = output = IO::Memory.new
+        command.parse_args(args)
 
-      result = command.execute
-
-      result.success?.should be_true
-      result.message.should contain("Help information displayed")
+        command.execute.success?.should be_true
+        output.to_s.should contain(usage)
+      end
     end
 
-    it "displays help for new command" do
+    it "answers a command that does not exist with exit code 2 and no help" do
       command = AzuCLI::Commands::Help.new
-      command.parse_args(["new"])
+      command.stdout = output = IO::Memory.new
+      command.parse_args(["no-such-command"])
 
       result = command.execute
-
-      result.success?.should be_true
-      result.message.should contain("Help information displayed")
-    end
-
-    it "displays help for generate command" do
-      command = AzuCLI::Commands::Help.new
-      command.parse_args(["generate"])
-
-      result = command.execute
-
-      result.success?.should be_true
-      result.message.should contain("Help information displayed")
-    end
-
-    it "displays help for g alias" do
-      command = AzuCLI::Commands::Help.new
-      command.parse_args(["g"])
-
-      result = command.execute
-
-      result.success?.should be_true
-      result.message.should contain("Help information displayed")
-    end
-
-    it "displays help for db command" do
-      command = AzuCLI::Commands::Help.new
-      command.parse_args(["db"])
-
-      result = command.execute
-
-      result.success?.should be_true
-      result.message.should contain("Help information displayed")
-    end
-
-    it "displays help for serve command" do
-      command = AzuCLI::Commands::Help.new
-      command.parse_args(["serve"])
-
-      result = command.execute
-
-      result.success?.should be_true
-      result.message.should contain("Help information displayed")
-    end
-
-    it "displays help for test command" do
-      command = AzuCLI::Commands::Help.new
-      command.parse_args(["test"])
-
-      result = command.execute
-
-      result.success?.should be_true
-      result.message.should contain("Help information displayed")
-    end
-
-    it "displays help for jobs command" do
-      command = AzuCLI::Commands::Help.new
-      command.parse_args(["jobs"])
-
-      result = command.execute
-
-      result.success?.should be_true
-      result.message.should contain("Help information displayed")
-    end
-
-    it "displays help for session command" do
-      command = AzuCLI::Commands::Help.new
-      command.parse_args(["session"])
-
-      result = command.execute
-
-      result.success?.should be_true
-      result.message.should contain("Help information displayed")
-    end
-
-    it "handles unknown command gracefully" do
-      command = AzuCLI::Commands::Help.new
-      command.parse_args(["unknown_command"])
-
-      result = command.execute
-
-      result.success?.should be_true
-    end
-  end
-
-  describe "#show_help" do
-    it "displays command name and description" do
-      command = AzuCLI::Commands::Help.new
-
-      # Just ensure it doesn't crash
-      command.show_help
+      result.exit_code.should eq(2)
+      result.error.to_s.should contain("Unknown command: no-such-command")
+      output.to_s.should be_empty
     end
   end
 end

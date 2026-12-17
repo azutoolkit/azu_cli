@@ -15,41 +15,37 @@
 struct <%= job_struct_name %>
   include JoobQ::Job
 
-  # Queue configuration
-  @queue   = "<%= queue %>"
-  # Number of retries on failure
+  @queue = "<%= queue %>"
+  # Attempts after a failure
   @retries = <%= retries %>
   # A job not run within <%= expires %> expires (JoobQ stores the Unix time in milliseconds)
   @expires = <%= expiration_time %>
+<%- if has_parameters? -%>
 
-<% if has_parameters? %>
-  # Job parameters
-<%= property_declarations.map { |declaration| "  #{declaration}" }.join("\n") %>
+<%- property_declarations.each do |declaration| -%>
+  <%= declaration %>
+<%- end -%>
 
   def initialize(<%= constructor_params %>)
   end
+<%- else -%>
 
-<% else %>
   def initialize
   end
+<%- end -%>
 
-<% end %>
-  # Perform the job
-  # This method is called when the job is processed
+  # Runs on a worker. An exception makes JoobQ retry the job (up to @retries times) and then move it to the
+  # dead letters, so there is nothing to rescue here. The arguments are job data: do not log their values.
   def perform
-<%= perform_method_body %>
-  <% if !has_parameters? %>
-    # Job completed successfully
-    Log.info { "<%= job_struct_name %> completed" }
-  <% end %>
-  rescue ex : Exception
-    # Log the error and re-raise for JoobQ's retry mechanism
-    Log.error(exception: ex) { "Failed to process <%= job_struct_name %>" }
-    raise ex
+    Log.info { "<%= job_struct_name %> started" }
+<%- if has_parameters? -%>
+    # TODO: the work, with <%= parameters.keys.join(", ") %>
+<%- else -%>
+    # TODO: the work
+<%- end -%>
   end
 end
 
 # A worker runs it once a queue does; in src/initializers/joobq.cr add
 #   JoobQ::QueueFactory.register_job_type(<%= job_struct_name %>)
 #   JoobQ.config.queue_configs["<%= queue %>"] = {job_class_name: "<%= job_struct_name %>", workers: 2, throttle: nil}
-

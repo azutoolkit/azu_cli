@@ -1,5 +1,4 @@
 require "../database"
-require "cql"
 require "../../validators/migration_validator"
 
 module AzuCLI
@@ -17,15 +16,7 @@ module AzuCLI
           super("db:rollback", "Rollback the last migration(s)")
         end
 
-        # Override parse_args to also trigger custom parsing
-        def parse_args(args : Array(String))
-          super(args)
-          parse_options
-        end
-
         def execute : Result
-          parse_options
-
           db_name = @database_name || infer_database_name
 
           unless database_exists?(db_name)
@@ -44,7 +35,7 @@ module AzuCLI
           unless validator.validate_all
             Logger.error("Migration validation failed:")
             Logger.error(validator.summary)
-            return error("Migration validation failed. Use --force to bypass.")
+            return error("Migration validation failed: fix the migration files listed above.")
           end
 
           # Get applied migrations
@@ -60,8 +51,8 @@ module AzuCLI
           end
 
           # Show data loss warnings
-          unless @force
-            show_rollback_warnings(applied_versions)
+          if refusal = confirm_rollback(applied_versions)
+            return refusal
           end
 
           # Create a temporary migration runner script
@@ -86,30 +77,14 @@ module AzuCLI
           error("Rollback failed: #{ex.message}")
         end
 
-        private def parse_options
-          args = get_args
-          args.each_with_index do |arg, index|
-            case arg
-            when "--steps", "-s"
-              if s = args[index + 1]?.try(&.to_i32?)
-                @steps = s
-              end
-            when "--version", "-v"
-              if v = args[index + 1]?.try(&.to_i64?)
-                @version = v
-              end
-            when "--verbose"
-              @verbose = true
-            when "--dry-run"
-              @dry_run = true
-            when "--force", "-f"
-              @force = true
-            when "--env", "-e"
-              if env = args[index + 1]?
-                @environment = env
-              end
-            end
-          end
+        protected def options(parser : OptionParser) : Nil
+          super
+          parser.on("-s N", "--steps N", "Roll back N migrations (default: 1)") { |value| @steps = positive_integer(value, "--steps") }
+          parser.on("-v VERSION", "--version VERSION", "Roll back to this version") { |value| @version = value.to_i64? || raise ArgumentError.new("Invalid version: #{value}") }
+          parser.on("--verbose", "Show the database and each step") { @verbose = true }
+          parser.on("--dry-run", "Show what would run; change nothing") { @dry_run = true }
+          parser.on("-f", "--force", "Do not ask for confirmation") { @force = true }
+          parser.on("-y", "--yes", "Same as --force") { @force = true }
         end
 
         # Check if migrations directory has migration files
@@ -121,7 +96,7 @@ module AzuCLI
         # Create a temporary migration runner script
         private def create_migration_runner_script(action : String, version : Int64? = nil, steps : Int32? = nil) : String
           project_root = Dir.current
-          script_path = File.join(project_root, "tmp_rollback_#{Time.utc.to_unix}.cr")
+          scratch_prefix = ".azu_rollback_"
 
           script_content = String.build do |io|
             io << migrator_script_header
@@ -148,13 +123,12 @@ module AzuCLI
             end
           end
 
-          File.write(script_path, script_content)
-          script_path
+          ScratchFile.create(scratch_prefix, script_content, Dir.current)
         end
 
         # Execute the migration runner script
         private def execute_runner_script(script_path : String) : Bool
-          run_crystal_script(script_path, "Rollback")
+          ScratchFile.guard(script_path) { run_crystal_script(script_path, "Rollback") }
         end
 
         # Execute dry-run mode
@@ -185,27 +159,17 @@ module AzuCLI
           success("Dry run completed")
         end
 
-        # Show rollback warnings
-        private def show_rollback_warnings(applied_versions : Array(Int64))
-          Logger.warn("⚠️  WARNING: This operation will rollback database migrations")
-          Logger.warn("This may result in data loss or schema changes")
+        # Lists what would be rolled back and asks (not with --force). nil to go on.
+        private def confirm_rollback(applied_versions : Array(Int64)) : Result?
+          return nil if @force
 
-          migrations_to_rollback = if @version
-                                     applied_versions.select { |v| v >= @version.not_nil! }
+          migrations_to_rollback = if target = @version
+                                     applied_versions.select { |v| v >= target }
                                    else
                                      applied_versions.last(@steps)
                                    end
-
-          Logger.info("Migrations to be rolled back:")
-          migrations_to_rollback.each do |version|
-            Logger.info("  - #{version}")
-          end
-
-          print "Are you sure you want to continue? [y/N]: "
-          response = gets
-          unless response && response.downcase.starts_with?("y")
-            raise "Rollback cancelled by user"
-          end
+          Logger.warn("Rolling back may lose data. Migrations to roll back: #{migrations_to_rollback.join(", ")}")
+          confirmation("Roll back #{migrations_to_rollback.size} migration(s)?", false)
         end
 
         # Public test helper to access private method for testing

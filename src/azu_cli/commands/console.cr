@@ -8,8 +8,6 @@ module AzuCLI
     # official Docker images and some packages are built without it. When it is missing the command
     # says so and exits with 2 instead of pretending.
     class Console < Base
-      OPTIONS = [] of String
-
       # How the command reaches the outside world; replaced in specs.
       abstract class Environment
         abstract def interpreter? : Bool
@@ -40,11 +38,16 @@ module AzuCLI
         super("console", "Open Crystal's interpreter with the application loaded")
       end
 
+      def supports_json? : Bool
+        false
+      end
+
+      protected def usage_arguments : String
+        ""
+      end
+
       def execute : Result
-        return show_help_result if has_option?("help")
-        if option = unknown_option(OPTIONS)
-          return usage_error("Unknown option #{option}. Run 'azu console --help'")
-        end
+        return usage_error("azu console takes no arguments (got #{positional.join(" ")})") unless positional.empty?
 
         app_file = "./src/#{Utils.project_name}.cr"
         return Result.error("#{app_file} not found: run 'azu console' in the root of an Azu project") unless File.exists?(app_file)
@@ -80,40 +83,27 @@ module AzuCLI
         Result.error("this Crystal has no interpreter (crystal i), so 'azu console' cannot open a REPL", AzuCLI::Config::EXIT_INVALID_USAGE)
       end
 
-      private def show_help_result : Result
-        show_help
-        success
-      end
+      protected def help_notes : String
+        <<-HELP
+        Loads the application (its server is not started) in Crystal's interpreter, `crystal i`, and stops
+        at a prompt where you can run Crystal code against it. `exit` leaves. Loading the application runs the
+        top-level code of src/<project>.cr (initializers, .env loading, database connections), and what you
+        type runs against whatever the environment points at: do not use it against production by accident.
 
-      def show_help
-        stdout.puts <<-HELP
-          Usage: azu console
+        This is the interpreter, not a Rails-style console. Its limits:
+          * It needs a Crystal built with the interpreter (`crystal i --help` must work). The official
+            Docker images are built without it; this command then exits with 2 and says so.
+          * Code that links native libraries (SQLite, OpenSSL) runs only if the shared libraries are installed.
+          * The interpreter is slower than compiled code and does not support every Crystal feature.
+          * Nothing is reloaded: restart the console after changing code.
 
-          Loads the application (its server is not started) in Crystal's interpreter, `crystal i`, and stops
-          at a prompt where you can run Crystal code against it. `exit` leaves. Loading the application runs the
-          top-level code of src/<project>.cr (initializers, .env loading, database connections), and what you
-          type runs against whatever the environment points at: do not use it against production by accident.
-
-          This is the interpreter, not a Rails-style console. Its limits:
-            * It needs a Crystal built with the interpreter (`crystal i --help` must work). The official
-              Docker images are built without it; this command then exits with 2 and says so.
-            * Code that links native libraries (SQLite, OpenSSL) runs only if the shared libraries are installed.
-            * The interpreter is slower than compiled code and does not support every Crystal feature.
-            * Nothing is reloaded: restart the console after changing code.
-
-          Options:
-            --help   Show this help
-
-          Exit codes: 0 the session ended, 1 the interpreter failed (its own status is in the message), 2 the interpreter is
-          not available or invalid usage.
+        Exit codes: 0 the session ended, 1 the interpreter failed (its own status is in the message), 2 the interpreter is
+        not available or invalid usage.
         HELP
-        stdout.puts
-        stdout.puts "Examples:"
-        show_examples
       end
 
-      def show_examples
-        stdout.puts "  azu console"
+      def examples : Array(String)
+        ["azu console"]
       end
     end
   end

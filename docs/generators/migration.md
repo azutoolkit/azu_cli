@@ -60,6 +60,14 @@ azu g migration add_index_to_posts slug:string
 One `create_index` per attribute, named `<column>_idx`.
 {% endtab %}
 
+{% tab title="Any other name" %}
+```bash
+azu g migration BackfillSlugs
+```
+
+A name that matches none of the prefixes gives a migration with an empty `up` and `down`, named after it (`BackfillSlugs` in `<version>_backfill_slugs.cr`). The generator does not guess a table from such a name, so `name:type` arguments with it are refused (exit code 2).
+{% endtab %}
+
 {% tab title="Roll back" %}
 ```bash
 azu db:rollback --steps 1      # undo the newest migration
@@ -164,15 +172,11 @@ Name each migration for one change, and put indexes in their own `add_index_to_<
 {% endhint %}
 
 {% hint style="info" %}
-**Pro tip:** the generator refuses a second `create_posts` while a migration with the class `CreatePosts` exists. Name a new table migration after the table it creates, and check the list before you generate.
+**Pro tip:** the generator refuses a second migration whose class exists already (`CreatePosts`, `AddSlugToPosts`): two classes of one name do not compile. Check the list before you generate.
 {% endhint %}
 
 {% hint style="warning" %}
 `index` and `unique` on an `add_` migration are ignored. `slug:string:index` writes a plain `add_column :slug, String`. Add the index with `azu g migration add_index_to_posts slug:string`.
-{% endhint %}
-
-{% hint style="warning" %}
-Types are not checked here. `name:bogus` writes `text :name`. Check the type against the [scaffold table](scaffold.md) before you run it.
 {% endhint %}
 
 {% hint style="danger" %}

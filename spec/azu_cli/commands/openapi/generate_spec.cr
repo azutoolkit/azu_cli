@@ -73,11 +73,10 @@ describe AzuCLI::Commands::OpenAPI::Generate do
   end
 
   describe "#show_help" do
-    it "displays help information" do
-      command = AzuCLI::Commands::OpenAPI::Generate.new
-
-      # Just ensure it doesn't crash
-      command.show_help
+    it "names the command and its options in the generated help" do
+      text = AzuCLI::Commands::OpenAPI::Generate.new.help_text
+      text.should contain("Usage: azu openapi:generate")
+      text.should contain("--help")
     end
   end
 end

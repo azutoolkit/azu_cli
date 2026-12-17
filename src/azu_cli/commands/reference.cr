@@ -1,0 +1,139 @@
+require "./catalog"
+require "./generator_catalog"
+
+module AzuCLI
+  module Commands
+    # The command reference in the two forms that are committed: the block between the markers of
+    # `CLI_REFERENCE.md` and the man page `docs/man/azu.1`. Both are written from the registry and the options the
+    # commands declare (`azu commands --format markdown|man`, `make reference`), and a spec fails when a committed
+    # file differs, so neither can name a command or an option that does not exist. Nothing here may change from
+    # one build to the next: no version, no date.
+    module Reference
+      BEGIN_MARK = "<!-- BEGIN GENERATED: azu commands --format markdown (make reference) -->"
+      END_MARK   = "<!-- END GENERATED -->"
+
+      # The options every command has; the reference says so once instead of on every command.
+      SHARED = %w[--ui --help --json]
+
+      # A command not named here is listed under "Other", so a new one needs no change to appear.
+      GROUPS = {
+        "Project"            => %w[new init serve dev routes console config doctor test connect],
+        "Generators"         => %w[generate undo],
+        "Scripts and agents" => %w[commands context agents:init mcp],
+      }
+      PREFIXES = {"db" => "Database", "jobs" => "Jobs (JoobQ)", "joobq" => "Jobs (JoobQ)", "session" => "Sessions", "openapi" => "OpenAPI"}
+      ORDER    = ["Project", "Generators", "Database", "Jobs (JoobQ)", "Sessions", "OpenAPI", "Scripts and agents", "Other"]
+
+      def self.group(name : String) : String
+        GROUPS.each { |title, names| return title if names.includes?(name) }
+        PREFIXES[name.split(':').first]? || "Other"
+      end
+
+      def self.grouped(entries : Array(Catalog::Entry)) : Array({String, Array(Catalog::Entry)})
+        by_group = entries.group_by { |entry| group(entry.name) }
+        ORDER.compact_map { |title| by_group[title]?.try { |list| {title, list} } }
+      end
+
+      private def self.own_options(entry : Catalog::Entry) : Array(Option)
+        entry.options.reject { |option| option.names.any? { |name| SHARED.includes?(name) } }
+      end
+
+      private def self.flags(option : Option) : String
+        value = option.value
+        option.names.map { |name| value ? "#{name} #{value}" : name }.join(", ")
+      end
+
+      private def self.cell(text : String) : String
+        text.gsub('|', "\\|").gsub('\n', ' ')
+      end
+
+      def self.markdown(entries : Array(Catalog::Entry) = Catalog.entries) : String
+        String.build do |io|
+          io << BEGIN_MARK << "\n\n"
+          io << "Every command takes `--help` (usage, options, notes and examples; it never runs the command) and\n"
+          io << "`--ui MODE` (`rich`, `plain` or `json`). With `--json` a command prints exactly one JSON document on stdout;\n"
+          io << "these stream or need a terminal and do not take it: " << entries.reject(&.json).map { |entry| "`#{entry.name}`" }.join(", ") << ".\n\n"
+          io << "Exit codes: " << Catalog::EXIT_CODES.map { |code, meaning| "`#{code}` #{meaning}" }.join("; ") << ".\n"
+          grouped(entries).each do |title, list|
+            io << "\n## " << title << "\n"
+            list.each { |entry| markdown_entry(io, entry) }
+            markdown_generators(io) if title == "Generators"
+          end
+          io << "\n" << END_MARK << "\n"
+        end
+      end
+
+      private def self.markdown_entry(io : IO, entry : Catalog::Entry) : Nil
+        io << "\n### `" << entry.usage << "`\n\n" << entry.description
+        io << " (alias: " << entry.aliases.map { |name| "`#{name}`" }.join(", ") << ")" unless entry.aliases.empty?
+        io << "\n"
+        options = own_options(entry)
+        unless options.empty?
+          io << "\n| Option | Description |\n| --- | --- |\n"
+          options.each { |option| io << "| `" << cell(flags(option)) << "` | " << cell(option.description) << " |\n" }
+        end
+        return if entry.examples.empty?
+        io << "\n```bash\n"
+        entry.examples.each { |example| io << example << "\n" }
+        io << "```\n"
+      end
+
+      private def self.markdown_generators(io : IO) : Nil
+        io << "\n### Generator types\n\n| `azu generate ...` | Writes | Example |\n| --- | --- | --- |\n"
+        GeneratorCatalog::SPECS.each do |spec|
+          names = spec.aliases.empty? ? "" : " (#{spec.aliases.join(", ")})"
+          io << "| `" << cell(spec.signature) << "`" << names << " | " << cell(spec.summary) << " | `" << cell(spec.example) << "` |\n"
+        end
+        io << "\nField types: " << Generate::SCAFFOLD_TYPES.map { |type| "`#{type}`" }.join(", ") << ".\n"
+      end
+
+      # roff text: a backslash, a hyphen and a leading dot or quote would be read as markup.
+      private def self.roff(text : String) : String
+        text.gsub('\\', "\\e").gsub('-', "\\-").gsub(/^(?=[.'])/m, "\\&")
+      end
+
+      def self.man(entries : Array(Catalog::Entry) = Catalog.entries) : String
+        String.build do |io|
+          io << ".\\\" Generated by `azu commands --format man` (make reference). Do not edit.\n"
+          io << ".TH AZU 1 \"\" \"Azu CLI\" \"User Commands\"\n"
+          io << ".SH NAME\nazu \\- command line interface of the Azu Toolkit\n"
+          io << ".SH SYNOPSIS\n.B azu\n.I command\n[\\fIoptions\\fR] [\\fIarguments\\fR]\n"
+          io << ".SH DESCRIPTION\nCreates Azu projects, generates code, runs the development server, manages the database (CQL) and background jobs (JoobQ).\n"
+          io << "Every command takes \\fB\\-\\-help\\fR and \\fB\\-\\-ui\\fR \\fIMODE\\fR (rich, plain or json). With \\fB\\-\\-json\\fR a command prints exactly one JSON document on standard output; these do not take it: "
+          io << roff(entries.reject(&.json).map(&.name).join(", ")) << ".\n"
+          io << ".SH COMMANDS\n"
+          grouped(entries).each do |title, list|
+            io << ".SS " << roff(title) << "\n"
+            list.each { |entry| man_entry(io, entry) }
+          end
+          io << ".SH GENERATORS\n"
+          GeneratorCatalog::SPECS.each do |spec|
+            io << ".TP\n\\fBazu generate " << roff(spec.signature) << "\\fR\n" << roff(spec.summary) << "\n"
+          end
+          io << ".SH EXIT STATUS\n"
+          Catalog::EXIT_CODES.each { |code, meaning| io << ".TP\n.B " << code << "\n" << roff(meaning) << "\n" }
+          io << ".SH SEE ALSO\n\\fBazu help\\fR, \\fBazu commands \\-\\-json\\fR, \\fBazu\\fR \\fIcommand\\fR \\fB\\-\\-help\\fR\n"
+        end
+      end
+
+      private def self.man_entry(io : IO, entry : Catalog::Entry) : Nil
+        io << ".TP\n\\fB" << roff(entry.usage) << "\\fR\n" << roff(entry.description)
+        io << " Alias: " << roff(entry.aliases.join(", ")) << "." unless entry.aliases.empty?
+        io << "\n"
+        options = own_options(entry)
+        return if options.empty?
+        io << ".RS\n"
+        options.each { |option| io << ".TP\n\\fB" << roff(flags(option)) << "\\fR\n" << roff(option.description) << "\n" }
+        io << ".RE\n"
+      end
+
+      # *document* with the block between the markers replaced by the generated one.
+      def self.merge(document : String, block : String = markdown) : String?
+        start = document.index(BEGIN_MARK)
+        finish = document.index(END_MARK)
+        return nil unless start && finish && finish > start
+        document[0...start] + block.chomp + document[(finish + END_MARK.size)..]
+      end
+    end
+  end
+end

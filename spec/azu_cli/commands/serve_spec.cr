@@ -157,12 +157,61 @@ describe AzuCLI::Commands::Serve do
     end
   end
 
-  describe "#show_help" do
-    it "displays help information" do
+  describe "options" do
+    it "reads the port, host, environment and switches" do
       command = AzuCLI::Commands::Serve.new
+      command.parse_args(["-p", "5001", "-h", "0.0.0.0", "--env", "staging", "--no-watch", "-v"])
 
-      # Just ensure it doesn't crash
-      command.show_help
+      command.preflight.should be_nil
+      command.port.should eq(5001)
+      command.host.should eq("0.0.0.0")
+      command.environment.should eq("staging")
+      command.watch.should be_false
+      command.verbose.should be_true
+    end
+
+    it "answers --help without starting anything" do
+      output = IO::Memory.new
+      command = AzuCLI::Commands::Serve.new
+      command.stdout = output
+      command.parse_args(["--help"])
+
+      command.preflight.should_not be_nil
+      output.to_s.should contain("Usage: azu serve")
+      output.to_s.should contain("--no-watch")
+    end
+
+    it "refuses a port that is not a number and an unknown option" do
+      {["--port", "http"], ["--nowatch"]}.each do |args|
+        command = AzuCLI::Commands::Serve.new
+        command.parse_args(args)
+
+        command.preflight.should_not be_nil
+        command.preflight.not_nil!.exit_code.should eq(2)
+      end
+    end
+  end
+
+  describe AzuCLI::Commands::Serve::StderrTail do
+    it "reads a stream larger than a pipe buffer to its end and keeps the last lines" do
+      reader, writer = IO.pipe
+      tail = AzuCLI::Commands::Serve::StderrTail.follow(reader)
+      written = Channel(Nil).new
+      spawn do
+        5000.times { |i| writer.puts "line #{i} #{"x" * 40}" }
+        writer.close
+        written.send(nil)
+      end
+
+      select
+      when written.receive
+      when timeout(5.seconds)
+        fail "the writer blocked: nothing drains the stream"
+      end
+      Fiber.yield
+      sleep 50.milliseconds
+      tail.text.lines.size.should eq(10)
+      tail.text.lines.last.should start_with("line 4999")
     end
   end
 end

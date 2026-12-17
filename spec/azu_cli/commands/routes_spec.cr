@@ -103,7 +103,7 @@ describe AzuCLI::Commands::Routes do
   it "documents exactly the options it accepts" do
     _, help = run_command(AzuCLI::Commands::Routes.new, ["--help"])
 
-    AzuCLI::Commands::Routes::OPTIONS.each { |option| help.should contain("--#{option}") }
+    %w[format method path json ui].each { |option| help.should contain("--#{option}") }
   end
 
   it "is registered with the CLI and answers with the exit code of its result" do

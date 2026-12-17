@@ -12,7 +12,6 @@ module AzuCLI
   module Commands
     # Runs the app and keeps it current: rebuilds (non-release) when sources change and restarts the app.
     class Dev < Base
-      OPTIONS             = ["port", "host", "env", "debounce", "interval", "ui", "snapshot"]
       DEFAULT_PORT        = AzuCLI::Config::Ports::DEV_SERVER
       DEFAULT_DEBOUNCE_MS = 300
       DEFAULT_INTERVAL_MS = 250
@@ -45,8 +44,29 @@ module AzuCLI
         super("dev", "Run the app, rebuilding and restarting it when the code changes")
       end
 
+      # The options as given, by long name.
+      @given = {} of String => String
+
+      def supports_json? : Bool
+        false
+      end
+
+      protected def options(parser : OptionParser) : Nil
+        parser.on("--port PORT", "PORT for the app (default: your environment or .env, else the app's 4000)") { |value| @given["port"] = value }
+        parser.on("--host HOST", "HOST for the app (default: your environment or .env, else the app's)") { |value| @given["host"] = value }
+        parser.on("--env NAME", "CRYSTAL_ENV for the app (default: your environment or .env, else development)") { |value| @given["env"] = value }
+        parser.on("--debounce MS", "Quiet time before a change is acted on (default #{DEFAULT_DEBOUNCE_MS})") { |value| @given["debounce"] = value }
+        parser.on("--interval MS", "Polling interval (default #{DEFAULT_INTERVAL_MS})") { |value| @given["interval"] = value }
+        parser.on("--snapshot PATH", "Export telemetry atomically in a private directory for MCP") { |value| @given["snapshot"] = value }
+      end
+
+      def parse_args(args : Array(String))
+        @given.clear
+        super
+      end
+
       def execute : Result
-        return show_help_result if has_option?("help")
+        return usage_error("azu dev takes no arguments (got #{positional.join(" ")})") unless positional.empty?
         if failure = read_options
           return usage_error(failure)
         end
@@ -55,8 +75,8 @@ module AzuCLI
         target = Utils.binary_name
         attach_child(target)
         attach_vite
-        if has_option?("snapshot")
-          exporter = AzuCLI::DevServer::SnapshotExport.new(get_option("snapshot"))
+        if @given.has_key?("snapshot")
+          exporter = AzuCLI::DevServer::SnapshotExport.new(@given["snapshot"])
           receiver = AzuCLI::DevServer::TelemetryServer.new
           @telemetry = receiver
           @child.try { |child| child.env["AZU_TELEMETRY_SOCKET"] = receiver.path }
@@ -221,11 +241,7 @@ module AzuCLI
 
       # nil when the options are fine, else why not.
       def read_options : String?
-        if option = unknown_option(OPTIONS)
-          return "Unknown option #{option}. Run 'azu dev --help'"
-        end
-
-        if has_option?("port")
+        if @given.has_key?("port")
           port = positive("port", DEFAULT_PORT)
           return "--port must be a number between 1 and 65535" unless port && port <= 65535
           @port = port
@@ -237,20 +253,19 @@ module AzuCLI
         return "--interval must be a positive number of milliseconds" unless interval
         @debounce = debounce.milliseconds
         @interval = interval.milliseconds
-        if has_option?("ui")
-          mode = get_option("ui")
+        if mode = value_option("ui")
           return "--ui must be rich, mission or plain" unless {"rich", "mission", "plain"}.includes?(mode)
           @ui_mode = mode
         end
-        @host = get_option("host") if has_option?("host")
-        @environment = get_option("env") if has_option?("env")
+        @host = @given["host"] if @given.has_key?("host")
+        @environment = @given["env"] if @given.has_key?("env")
         nil
       end
 
       private def positive(name : String, default : Int32) : Int32?
-        return default unless has_option?(name)
+        return default unless @given.has_key?(name)
 
-        value = get_option(name).to_i?
+        value = @given[name].to_i?
         value && value > 0 ? value : nil
       end
 
@@ -409,54 +424,34 @@ module AzuCLI
         end
       end
 
-      private def show_help_result : Result
-        show_help
-        success
-      end
+      protected def help_notes : String
+        <<-HELP
+        Builds the app (shards build, not a release build), runs it and watches for changes:
 
-      def show_help
-        stdout.puts <<-HELP
-          Usage: azu dev [options]
+          src/**, config/**, shard.yml, shard.lock   build, then restart. A failed build keeps the previous app
+                                                       running and prints the compiler's errors.
+          public/templates/**                         no build, no restart: templates are read from disk and the
+                                                       running app reloads them when template hot reload is on
+                                                       (default in development).
+          .env, .env.local, .env.<env>                restart without a build.
 
-          Builds the app (shards build, not a release build), runs it and watches for changes:
+        Changes are collected until the files have been quiet for the debounce time. Files are polled
+        (modification time and size); there is no file system event watcher. Ctrl-C or SIGTERM stops the
+        app (and a build in progress) before the command exits. The app's output goes to the terminal as the app
+        writes it. If the command itself is killed with SIGKILL nothing can stop the app: it keeps the port until you
+        end it (its pid is printed when it starts).
 
-            src/**, config/**, shard.yml, shard.lock   build, then restart. A failed build keeps the previous app
-                                                         running and prints the compiler's errors.
-            public/templates/**                         no build, no restart: templates are read from disk and the
-                                                         running app reloads them when template hot reload is on
-                                                         (default in development).
-            .env, .env.local, .env.<env>                restart without a build.
+        --ui is rich (the workspace HUD, the default on a terminal), mission (an alias for rich) or plain (lines).
 
-          Changes are collected until the files have been quiet for the debounce time. Files are polled
-          (modification time and size); there is no file system event watcher. Ctrl-C or SIGTERM stops the
-          app (and a build in progress) before the command exits. The app's output goes to the terminal as the app
-          writes it. If the command itself is killed with SIGKILL nothing can stop the app: it keeps the port until you
-          end it (its pid is printed when it starts).
-
-          Options:
-            --port PORT        PORT for the app (default: your environment or .env, else the app's 4000)
-            --host HOST        HOST for the app (default: your environment or .env, else the app's)
-            --env NAME         CRYSTAL_ENV for the app (default: your environment or .env, else development)
-            --debounce MS      Quiet time before a change is acted on (default #{DEFAULT_DEBOUNCE_MS})
-            --interval MS      Polling interval (default #{DEFAULT_INTERVAL_MS})
-            --ui MODE          rich: workspace HUD (default), mission: alias for rich, plain: lines
-            --snapshot PATH    Export telemetry atomically in a private directory for MCP
-            --help             Show this help
-
-          Exit codes: 0 stopped by Ctrl-C or SIGTERM, 1 not an Azu project, 2 invalid usage.
-          'azu serve' is the older command that builds with --production and also watches templates.
-          Mission HUD: g generates code, : composes a local command, Enter reviews, y executes.
-          Use 'azu connect --help' for a read-only production HUD over verified SSH.
+        Exit codes: 0 stopped by Ctrl-C or SIGTERM, 1 not an Azu project, 2 invalid usage.
+        'azu serve' is the older command that builds with --production and also watches templates.
+        Mission HUD: g generates code, : composes a local command, Enter reviews, y executes.
+        Use 'azu connect --help' for a read-only production HUD over verified SSH.
         HELP
-        stdout.puts
-        stdout.puts "Examples:"
-        show_examples
       end
 
-      def show_examples
-        stdout.puts "  azu dev"
-        stdout.puts "  azu dev --port 3000"
-        stdout.puts "  azu dev --debounce 800"
+      def examples : Array(String)
+        ["azu dev", "azu dev --port 3000", "azu dev --debounce 800"]
       end
     end
   end

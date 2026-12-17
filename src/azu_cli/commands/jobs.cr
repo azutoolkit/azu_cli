@@ -10,39 +10,33 @@ module AzuCLI::Commands::Jobs
     property queue : String = ENV["JOOBQ_QUEUE"]? || "default"
     property verbose : Bool = false
     property boot : String = "src/initializers/joobq.cr"
-    property json : Bool = false
     property dry_run : Bool = false
     property force : Bool = false
     @explicit_queue = false
     @redis_override = false
-    @parse_error : String?
-    @help = false
     @environment : String?
-    @parser : OptionParser?
     ADAPTER = {{ read_file("#{__DIR__}/../integrations/jobs_operator.cr") }}
 
-    def parse_args(args : Array(String))
-      super(args)
-      @parse_error = nil
-      parser = OptionParser.new do |p|
-        p.banner = "Usage: azu #{name} [options]"
-        p.on("--redis URL", "Redis URL override (prefer REDIS_URL for credentials)") { |v| @redis_url = v; @redis_override = true }
-        p.on("--boot FILE", "Application boot file; must not start a server") { |v| @boot = v }
-        p.on("-e NAME", "--env NAME", "Configuration environment") { |v| @environment = v }
-        p.on("--json", "Print machine-readable results") { @json = true } unless {"jobs:worker", "jobs:ui"}.includes?(name)
-        p.on("-v", "--verbose", "Show diagnostics") { @verbose = true }
-        if name == "jobs:ui"
-          p.on("--help", "Show command help") { @help = true }
-        else
-          p.on("-h", "--help", "Show command help") { @help = true }
-        end
-        command_options(p)
-        p.unknown_args { |before, after| raise OptionParser::InvalidOption.new((before + after).join(" ")) unless before.empty? && after.empty? }
-      end
-      @parser = parser
-      parser.parse(args.dup)
-    rescue ex : OptionParser::Exception | ArgumentError
-      @parse_error = ex.message
+    def native_json? : Bool
+      true
+    end
+
+    # A worker and the web interface run until stopped: they have no document to print.
+    def supports_json? : Bool
+      !{"jobs:worker", "jobs:ui"}.includes?(name)
+    end
+
+    # jobs:ui uses -h for the host.
+    protected def short_help? : Bool
+      name != "jobs:ui"
+    end
+
+    protected def options(parser : OptionParser) : Nil
+      parser.on("--redis URL", "Redis URL override (prefer REDIS_URL for credentials)") { |v| @redis_url = v; @redis_override = true }
+      parser.on("--boot FILE", "Application boot file; must not start a server") { |v| @boot = v }
+      parser.on("-e NAME", "--env NAME", "Configuration environment") { |v| @environment = v }
+      parser.on("-v", "--verbose", "Show diagnostics") { @verbose = true }
+      command_options(parser)
     end
 
     protected def command_options(p : OptionParser)
@@ -65,13 +59,11 @@ module AzuCLI::Commands::Jobs
     end
 
     protected def check : Result?
-      if @help
-        stdout.puts @parser
-        return success
+      # Also when `execute` is called without the CLI: a refused option must never reach the queue.
+      if early = preflight
+        return early
       end
-      if message = @parse_error
-        return usage_error(message)
-      end
+      return usage_error("Unexpected argument: #{positional.join(" ")}") unless positional.empty?
       return usage_error("Queue name must not be empty") if @queue.strip.empty?
       uri = URI.parse(@redis_url)
       return usage_error("Redis URL must use redis:// or rediss:// with a host") unless {"redis", "rediss"}.includes?(uri.scheme) && uri.host.presence

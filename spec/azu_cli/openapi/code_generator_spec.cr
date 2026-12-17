@@ -255,26 +255,4 @@ describe AzuCLI::OpenAPI::CodeGenerator do
       FileUtils.rm_rf(temp_dir)
     end
   end
-
-  describe "#extract_resource_name" do
-    it "extracts resource name from path" do
-      # Create minimal spec file for parser
-      spec_content = <<-YAML
-      openapi: 3.1.0
-      info:
-        title: Test API
-        version: 1.0.0
-      paths: {}
-      YAML
-      File.write("spec/fixtures/test_spec.yaml", spec_content)
-
-      generator = AzuCLI::OpenAPI::CodeGenerator.new("spec/fixtures/test_spec.yaml", false)
-
-      # Test different path patterns by creating actual operations and checking generated files
-      # This tests the behavior indirectly through the generate_endpoints method
-
-      # Cleanup
-      File.delete("spec/fixtures/test_spec.yaml")
-    end
-  end
 end

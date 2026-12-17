@@ -36,6 +36,7 @@ describe "diagnostic tabs" do
       frame = DUI::Frame.new(80, 20, DUI::StyleTable.new(DUI::Theme.new(DUI::ColorDepth::None)))
       sql.draw(frame, frame.area)
       errors.draw(frame, frame.area)
+      frame.to_text.lines.size.should eq(20)
     end
   end
 

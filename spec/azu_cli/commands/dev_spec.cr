@@ -69,7 +69,8 @@ describe AzuCLI::Commands::Dev do
     it "documents exactly the options it accepts, and what is watched" do
       _, help = run_command(AzuCLI::Commands::Dev.new, ["--help"])
 
-      AzuCLI::Commands::Dev::OPTIONS.each { |option| help.should contain("--#{option}") }
+      %w[port host env debounce interval ui snapshot].each { |option| help.should contain("--#{option}") }
+      AzuCLI::Commands::Dev.new.declared_options.flat_map(&.names).should_not contain("--json")
       help.should contain("public/templates/**")
       help.should contain("no build")
       help.should contain("keeps the previous app")

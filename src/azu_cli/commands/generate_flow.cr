@@ -31,7 +31,7 @@ module AzuCLI
         {"joobq", "JoobQ setup", ""},
       ]
 
-      PREVIEW_FLAGS = {"--dry-run", "--yes", "--check"}
+      PREVIEW_FLAGS = {"--dry-run", "--yes", "--check", "--json"}
 
       # Takes --ui out of the arguments (its value would otherwise read as an attribute).
       private def without_ui_flags(args : Array(String)) : Array(String)
@@ -60,11 +60,13 @@ module AzuCLI
           return usage_error("--ui must be rich or plain")
         end
 
-        ui = UI::Reporter.build(@ui_mode, stdout)
-        interactive = interactive?(ui)
+        # With --json stdout carries the plan as data: what the reporter would print is dropped.
+        ui = json? ? UI::Reporter.build("plain", IO::Memory.new) : UI::Reporter.build(@ui_mode, stdout)
+        interactive = !json? && interactive?(ui)
         args = original_args.reject { |arg| PREVIEW_FLAGS.includes?(arg) }
         type = args.find { |arg| !arg.starts_with?("-") } || ""
         if type.empty?
+          return usage_error("A generator type is required with --json: azu generate <type> <name> --json") if json?
           return nil unless interactive
           chosen = run_menu(ui)
           return Result.error("Cancelled: nothing was written") unless chosen
@@ -72,7 +74,8 @@ module AzuCLI
           type = chosen.first
         end
         return nil if type == "validate"
-        return nil unless @dry_run || @check || interactive
+        # --yes on a pipe goes through the plan too, so what a script or an agent generated can be undone.
+        return nil unless @dry_run || @check || @yes || json? || interactive
 
         run_plan(args, ui, interactive)
       end
@@ -90,7 +93,12 @@ module AzuCLI
       private def run_plan(args : Array(String), ui : UI::Reporter, interactive : Bool) : Result
         built = GeneratePlan.build(args)
         if built.is_a?(String)
-          built.lines.map(&.gsub(/\e\[[0-9;]*m/, "")).reject(&.blank?).last(12).each { |line| ui.note(line) }
+          lines = built.lines.map(&.gsub(/\e\[[0-9;]*m/, "")).reject(&.blank?).last(12)
+          reason = lines.last?.to_s.lchop("ERROR: ")
+          # A refused name, type or option is the caller's mistake: one line and exit code 2, as without a preview.
+          return usage_error(reason) if GeneratePlan.refusal_code == 2
+          lines.each { |line| ui.note(line) }
+          return Result.error("The generator stopped: nothing was written. #{reason}") if json?
           return Result.error("The generator stopped: nothing was written")
         end
 
@@ -98,6 +106,7 @@ module AzuCLI
         begin
           if plan.empty?
             ui.note("Nothing to write: every file it generates is already there and the same")
+            stdout.puts plan_document(plan, written: false) if json?
             return success("Nothing to write")
           end
           title = args.reject(&.starts_with?("-")).first(2).join(' ')
@@ -106,15 +115,28 @@ module AzuCLI
           else
             failure = @check ? check(plan, ui) : nil
             show_plan(plan, ui, diffs: @dry_run)
-            return success("Dry run: nothing was written") if @dry_run
-            return Result.error("The project does not compile with these files: nothing was written") if failure
+            if failure
+              return Result.error("The project does not compile with these files: nothing was written. #{failure.lines.find(&.starts_with?("Error:"))}")
+            end
+            if @dry_run
+              stdout.puts plan_document(plan, written: false) if json?
+              return success("Dry run: nothing was written")
+            end
           end
           plan.apply("azu generate #{args.join(' ')}")
           written(plan, ui)
+          stdout.puts plan_document(plan, written: true) if json?
           success("Generated #{title}")
         ensure
           plan.cleanup
         end
+      end
+
+      # The plan as data: every file with whether it is new or changed. `undo` is the command that reverts a
+      # written plan (null when nothing was written).
+      private def plan_document(plan : GeneratePlan, written : Bool) : String
+        files = plan.entries.map { |entry| {path: entry.path, change: entry.kind.new? ? "new" : "changed", lines: entry.lines} }
+        {dry_run: @dry_run, written: written, files: files, undo: written ? "azu undo" : nil}.to_json
       end
 
       # The file browser; true when the person chose to write. The type-check runs while they look.

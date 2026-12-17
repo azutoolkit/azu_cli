@@ -14,8 +14,10 @@ require "cql"
 # Migration to add index to <%= table_name %> table
 <% elsif migration_type == "remove_index" -%>
 # Migration to remove index from <%= table_name %> table
-<% else -%>
+<% elsif migration_type == "update_table" -%>
 # Migration for <%= table_name %> table
+<% else -%>
+# Migration <%= migration_class_name %>
 <% end -%>
 # Generated at <%= Time.utc %>
 class <%= migration_class_name %> < CQL::Migration(<%= timestamp.to_i64 %>_i64)
@@ -61,11 +63,16 @@ class <%= migration_class_name %> < CQL::Migration(<%= timestamp.to_i64 %>_i64)
       drop_index :<%= col %>_idx
 <% end -%>
     end
-<% else -%>
-    # Add your migration code here
+<% elsif migration_type == "update_table" -%>
     schema.alter :<%= table_name %> do
       # Your changes here
     end
+<% else -%>
+    # Write the change here, for example:
+    #
+    #   schema.alter :posts do
+    #     add_column :slug, String, null: true
+    #   end
 <% end -%>
   end
 
@@ -109,8 +116,10 @@ class <%= migration_class_name %> < CQL::Migration(<%= timestamp.to_i64 %>_i64)
       create_index :<%= col %>_idx, [:<%= col %>]
 <% end -%>
     end
-<% else -%>
+<% elsif migration_type == "update_table" -%>
     # Add your rollback code here
+<% else -%>
+    # Undo it here.
 <% end -%>
   end
 end

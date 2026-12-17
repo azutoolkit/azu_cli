@@ -30,6 +30,6 @@ module CommandHelpers
     output = IO::Memory.new
     command.stdout = output
     command.parse_args(args)
-    {command.execute, output.to_s}
+    {command.preflight || command.execute, output.to_s}
   end
 end

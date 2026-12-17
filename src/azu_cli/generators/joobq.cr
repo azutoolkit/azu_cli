@@ -8,6 +8,10 @@ module AzuCLI
     class JoobQ < Teeplate::FileTree
       directory "#{__DIR__}/../templates/joobq"
 
+      # The release the generated jobs, worker and initializer are compiled against (the project
+      # template's shard.yml uses it too).
+      VERSION = "~> 0.8"
+
       property project_name : String
       property redis_url : String
       property default_queue : String
@@ -34,9 +38,21 @@ module AzuCLI
         "Invalid Redis URL. Use redis://host:port or rediss://host:port."
       end
 
+      # A project that has a worker keeps it, with or without --force: the project's own `src/worker.cr`
+      # requires the whole app, and the one in this template would replace it with a worker that loads only the jobs.
+      property? keep_worker : Bool = false
+
       # Teeplate renders these: the example job only when asked for
       def rendered_file_entries
-        file_entries.reject { |entry| !@create_example_job && entry.path.to_s.ends_with?("example_job.cr") }
+        file_entries.reject do |entry|
+          path = entry.path.to_s
+          (!@create_example_job && path.ends_with?("example_job.cr")) || (keep_worker? && path == "src/worker.cr")
+        end
+      end
+
+      # The files this generator can write, as paths in the project.
+      def target_paths : Array(String)
+        rendered_file_entries.map(&.path.to_s.rchop(".ecr"))
       end
 
       # Generate configuration file path

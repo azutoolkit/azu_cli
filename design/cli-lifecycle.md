@@ -97,7 +97,7 @@ Don't document or register a flag or command you didn't implement. `azu help` an
 
 `Plugins::Base` defines `on_load` (once at start), `before_command(cmd, args)`, `after_command(cmd, result)` and
 `on_error(cmd, error)`. A plugin can reject arguments by raising in `before_command`. `on_unload` is defined but never
-called. Registered in `CLI#load_builtin_plugins`: `GeneratorPlugin`, `DatabasePlugin`, `DevelopmentPlugin`.
+called. Registered in `CLI#load_builtin_plugins`: `GeneratorPlugin`.
 
 More: [Generator system](generator-system.md) and [Template engine](template-engine.md).
 

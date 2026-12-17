@@ -2,7 +2,6 @@ require "spec"
 require "log"
 require "cadmium_inflector"
 require "teeplate"
-require "topia"
 
 # Set test environment BEFORE loading any AzuCLI code
 ENV["AZU_ENV"] = "test"

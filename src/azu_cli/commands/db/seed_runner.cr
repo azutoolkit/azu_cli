@@ -1,204 +1,85 @@
-require "../database"
-require "db"
-
 module AzuCLI
   module Commands
     module DB
-      # Manages seed file execution with dependency tracking
-      class SeedRunner < Database
-        property environment : String
-        property seeds_dir : String
-        property executed_seeds : Array(String)
+      # The seed files of a project and the scripts that run them.
+      #
+      # A seed is Crystal the project compiles with its own shards: the script loads the initializers, the schema
+      # and the models first, so a seed can use them, then requires each seed that has not run and records it in
+      # `seed_versions`. Order: `src/db/seed.cr` (when it holds code), `src/db/seeds/<environment>/*.cr`, then
+      # `src/db/seeds/shared/*.cr`, each directory by file name.
+      class Seeds
+        TABLE  = "seed_versions"
+        MARKER = "SEEDED "
+        # A seed's name is its file name: it is written into SQL and Crystal, so nothing else is accepted.
+        NAME = /\A[A-Za-z0-9_][A-Za-z0-9_.\-]*\z/
 
-        def initialize(@environment : String = "development", @seeds_dir : String = "./src/db/seeds")
-          super("seed:runner", "Seed file runner with dependency management")
-          @executed_seeds = [] of String
+        record Entry, name : String, path : String
+
+        getter environment : String
+
+        def initialize(@environment : String, @root : String = ".")
         end
 
-        def execute : Result
-          # This class is used internally by other commands
-          # The main execution logic is in the run_seeds method
-          success("Seed runner initialized")
+        def entries : Array(Entry)
+          paths = [] of String
+          legacy = File.join(@root, "src/db/seed.cr")
+          paths << legacy if File.file?(legacy) && Seeds.code?(File.read(legacy))
+          {@environment, "shared"}.each do |directory|
+            paths.concat(Dir.glob(File.join(@root, "src/db/seeds", directory, "*.cr")).sort!)
+          end
+          paths.compact_map { |path| Seeds.entry(path) }.uniq!(&.name)
         end
 
-        # Run seeds for the specified environment
-        def run_seeds(files : Array(String)? = nil) : Bool
-          ensure_seed_versions_table
-          load_executed_seeds
+        # The entry of a file, or nil when its name cannot be a seed's.
+        def self.entry(path : String) : Entry?
+          name = File.basename(path, ".cr")
+          name.matches?(NAME) ? Entry.new(name, path) : nil
+        end
 
-          seed_files = files || find_seed_files
+        # Whether a file holds anything but comments and blank lines.
+        def self.code?(source : String) : Bool
+          source.each_line.any? { |line| !line.blank? && !line.lstrip.starts_with?('#') }
+        end
 
-          if seed_files.empty?
-            Logger.info("No seed files found for environment: #{@environment}")
-            return true
+        # After `header` (which loads the project and names its schema `AZU_SEED_SCHEMA`): prints one
+        # `SEEDED <name>` line for each seed that has run.
+        def self.status_script(header : String) : String
+          <<-CRYSTAL
+          #{header}
+          #{table_statement}
+          AZU_SEED_SCHEMA.exec_query do |connection|
+            connection.query_each("SELECT seed_name FROM #{TABLE}") { |rows| puts "#{MARKER}\#{rows.read(String)}" }
           end
 
-          Logger.info("Running #{seed_files.size} seed files for environment: #{@environment}")
+          CRYSTAL
+        end
 
-          success = true
-          seed_files.each do |file|
-            unless run_seed_file(file)
-              success = false
-              break
+        # After `header`: runs each entry in order and records it. A seed that raises ends the script, so the
+        # seeds before it stay recorded and the ones after it stay pending.
+        def self.run_script(header : String, entries : Array(Entry)) : String
+          String.build do |io|
+            io << header << '\n' << table_statement << '\n'
+            entries.each do |entry|
+              io << "require #{relative(entry.path).inspect}\n"
+              io << "AZU_SEED_SCHEMA.exec(\"DELETE FROM #{TABLE} WHERE seed_name = '#{entry.name}'\")\n"
+              io << "AZU_SEED_SCHEMA.exec(\"INSERT INTO #{TABLE} (seed_name, executed_at) VALUES ('#{entry.name}', '\#{Time.utc.to_rfc3339}')\")\n"
+              io << "puts \"#{MARKER}#{entry.name}\"\n"
             end
           end
-
-          success
         end
 
-        # Run a specific seed file
-        def run_seed_file(file : String) : Bool
-          filename = File.basename(file, ".cr")
-
-          if @executed_seeds.includes?(filename)
-            Logger.info("Skipping already executed seed: #{filename}")
-            return true
-          end
-
-          Logger.info("Running seed: #{filename}")
-
-          begin
-            # Set environment variable for seed file to use
-            ENV["DATABASE_URL"] = database_connection_url
-            ENV["AZU_ENV"] = @environment
-
-            # Execute the seed file
-            output = IO::Memory.new
-            error = IO::Memory.new
-
-            status = Process.run(
-              "crystal",
-              ["run", file],
-              output: output,
-              error: error
-            )
-
-            if status.success?
-              Logger.info("✓ Seed completed: #{filename}")
-              mark_seed_as_executed(filename)
-              true
-            else
-              Logger.error("✗ Seed failed: #{filename}")
-              Logger.error("Error: #{error}")
-              false
-            end
-          rescue ex
-            Logger.error("✗ Seed execution failed: #{filename}")
-            Logger.error("Exception: #{ex.message}")
-            false
-          end
+        # The names in the `SEEDED <name>` lines of a script's output.
+        def self.seeded(output : String) : Array(String)
+          output.lines.compact_map { |line| line.starts_with?(MARKER) ? line.lchop(MARKER).strip : nil }
         end
 
-        # Find seed files for the current environment
-        def find_seed_files : Array(String)
-          files = [] of String
-
-          # Look for environment-specific seeds
-          env_dir = File.join(@seeds_dir, @environment)
-          if Dir.exists?(env_dir)
-            files.concat(Dir.glob("#{env_dir}/*.cr").sort)
-          end
-
-          # Look for shared seeds
-          shared_dir = File.join(@seeds_dir, "shared")
-          if Dir.exists?(shared_dir)
-            files.concat(Dir.glob("#{shared_dir}/*.cr").sort)
-          end
-
-          files
+        private def self.table_statement : String
+          %(AZU_SEED_SCHEMA.exec("CREATE TABLE IF NOT EXISTS #{TABLE} (seed_name VARCHAR(255) NOT NULL PRIMARY KEY, executed_at VARCHAR(40) NOT NULL)"))
         end
 
-        # Load executed seeds from database
-        private def load_executed_seeds
-          @executed_seeds.clear
-
-          begin
-            query_database("SELECT seed_name FROM seed_versions ORDER BY executed_at") do |rs|
-              rs.each do
-                @executed_seeds << rs.read(String)
-              end
-            end
-          rescue
-            # Table might not exist yet, that's okay
-            @executed_seeds = [] of String
-          end
-        end
-
-        # Mark seed as executed in database
-        private def mark_seed_as_executed(seed_name : String)
-          execute_on_database(
-            "INSERT INTO seed_versions (seed_name, executed_at) VALUES ('#{seed_name}', '#{Time.utc}')"
-          )
-          @executed_seeds << seed_name
-        rescue ex
-          Logger.warn("Failed to mark seed as executed: #{ex.message}")
-        end
-
-        # Ensure seed_versions table exists
-        private def ensure_seed_versions_table
-          execute_on_database(<<-SQL)
-              CREATE TABLE IF NOT EXISTS seed_versions (
-                id SERIAL PRIMARY KEY,
-                seed_name VARCHAR(255) NOT NULL UNIQUE,
-                executed_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
-              )
-            SQL
-
-        rescue ex
-          Logger.warn("Failed to create seed_versions table: #{ex.message}")
-        end
-
-        # Get seed status
-        def get_seed_status : Hash(String, String)
-          status = {} of String => String
-
-          find_seed_files.each do |file|
-            filename = File.basename(file, ".cr")
-            if @executed_seeds.includes?(filename)
-              status[filename] = "executed"
-            else
-              status[filename] = "pending"
-            end
-          end
-
-          status
-        end
-
-        # Force re-run a specific seed
-        def force_run_seed(file : String) : Bool
-          filename = File.basename(file, ".cr")
-
-          # Remove from executed seeds if it exists
-          @executed_seeds.delete(filename)
-
-          # Remove from database
-          begin
-            execute_on_database("DELETE FROM seed_versions WHERE seed_name = '#{filename}'")
-          rescue
-            # Ignore errors
-          end
-
-          # Run the seed
-          run_seed_file(file)
-        end
-
-        # List available seeds
-        def list_seeds
-          seed_files = find_seed_files
-
-          if seed_files.empty?
-            Logger.info("No seed files found for environment: #{@environment}")
-            return
-          end
-
-          Logger.info("Available seed files for environment: #{@environment}")
-          Logger.info("=" * 50)
-
-          seed_files.each do |file|
-            filename = File.basename(file, ".cr")
-            status = @executed_seeds.includes?(filename) ? "✓ executed" : "⏱ pending"
-            Logger.info("#{status} #{filename}")
-          end
+        # A require path relative to the project root, where the script lives.
+        private def self.relative(path : String) : String
+          path.starts_with?("./") || path.starts_with?('/') ? path : "./#{path}"
         end
       end
     end

@@ -47,7 +47,7 @@ describe AzuCLI::Commands::Doctor do
         output.should contain("ok    crystal")
         output.should contain("warn  database")
         output.should contain("hint: set DATABASE_URL")
-        output.lines.last.should eq "8 ok, 1 warnings, 0 failures"
+        output.lines.last.should eq "9 ok, 1 warnings, 0 failures"
       end
     end
   end
@@ -72,7 +72,7 @@ describe AzuCLI::Commands::Doctor do
 
         result.exit_code.should eq 1
         checks = json["checks"].as_a
-        checks.map(&.["id"].as_s).should eq %w(crystal shards dependencies database env secrets port docker gitignore)
+        checks.map(&.["id"].as_s).should eq %w(crystal shards dependencies database env secrets port docker gitignore agents)
         checks.each { |check| %w(ok warn fail).should contain(check["status"].as_s) }
         dependencies = checks.find! { |check| check["id"] == "dependencies" }
         dependencies["status"].as_s.should eq "fail"
@@ -88,8 +88,9 @@ describe AzuCLI::Commands::Doctor do
     result.exit_code.should eq 2
 
     _, help = run_command(AzuCLI::Commands::Doctor.new, ["--help"])
-    AzuCLI::Commands::Doctor::OPTIONS.each { |option| help.should contain("--#{option}") }
-    %w(crystal shards dependencies database env secrets port docker gitignore).each { |id| help.should contain(id) }
+    AzuCLI::Commands::Doctor.new.declared_options.each { |option| help.should contain(option.names.last) }
+    help.should contain("--json")
+    %w(crystal shards dependencies database env secrets port docker gitignore agents).each { |id| help.should contain(id) }
   end
 
   it "keeps the CLI's own log lines off stdout" do
@@ -115,7 +116,7 @@ describe "AzuCLI::Commands::Doctor on a terminal" do
         output.should be_empty
         text = card.to_s
         text.should contain "╭─ Doctor"
-        text.should contain "8 ok · 1 warn · 0 fail"
+        text.should contain "9 ok · 1 warn · 0 fail"
         text.should contain "│ ✔ crystal"
         text.should contain "│ ▲ database"
         text.should contain "▸ set DATABASE_URL"

@@ -50,7 +50,7 @@ module AzuCLI
       # The registered commands the panel leaves out (aliases aside): they need names, files or choices typed with
       # them, or they keep running or own the terminal.
       LEFT_OUT = {"new", "init", "help", "mcp", "generate", "undo", "session:setup", "openapi:generate",
-                  "serve", "dev", "connect", "console", "joobq", "jobs:worker", "jobs:ui"}
+                  "serve", "dev", "connect", "console", "joobq", "jobs:worker", "jobs:ui", "commands", "context", "agents:init"}
 
       # Every other command: they run to an end without a terminal. Commands that would ask "are you sure?" get
       # --force: `y` here is that answer. The jobs commands are listed in JoobQ projects (config/jobs.yml).

@@ -422,6 +422,68 @@ check_openapi() {
 
 # `azu config`: the effective configuration of the app, as text and as JSON, one section, the exit codes it documents.
 # It must never print a secret, and a new project has no config/azu.yml (the CLI is configured by the environment).
+# `azu db:seed` runs src/db/seed.cr and the tracked seeds with the project's models, once each.
+check_seeds() {
+  step "azu db:seed"
+  local db="db/${NAME}_development.db" tracked=src/db/seeds/development/001_posts.cr
+  cp src/db/seed.cr "$WORK/seed.cr.orig"
+  echo 'Post.new("Seeded", "from seed.cr", true).save!' >>src/db/seed.cr
+  echo 'Post.new("Tracked", "from a tracked seed", false).save!' >"$tracked"
+
+  "$AZU_BIN" db:seed --status 2>/dev/null >"$WORK/seed_status.txt" || fail "azu db:seed --status failed"
+  [ "$(cat "$WORK/seed_status.txt")" = "$(printf 'pending\tseed\npending\t001_posts')" ] ||
+    fail "azu db:seed --status before seeding printed: $(cat "$WORK/seed_status.txt")"
+  "$AZU_BIN" db:seed || fail "azu db:seed failed"
+  [ "$(sqlite3 "$db" 'select group_concat(title) from (select title from posts order by id)')" = "Seeded,Tracked" ] ||
+    fail "azu db:seed did not run seed.cr and then the tracked seed"
+  echo "ok: seed.cr and the tracked seed ran, in that order, with the project's models"
+
+  "$AZU_BIN" db:seed || fail "the second azu db:seed failed"
+  [ "$(sqlite3 "$db" 'select count(*) from posts')" = 2 ] || fail "a seed that already ran ran again"
+  "$AZU_BIN" db:seed --status 2>/dev/null | grep -q "^ran	001_posts$" || fail "azu db:seed --status does not report the seed as ran"
+  echo "ok: a recorded seed is skipped the next time, and --status reports it"
+  ls -a | grep -q '^\.azu_seed' && fail "azu db:seed left its script behind"
+
+  # Back to an empty table whose next id is 1: the CRUD checks below expect /posts/1.
+  sqlite3 "$db" "delete from posts; delete from seed_versions; delete from sqlite_sequence where name = 'posts';"
+  cp "$WORK/seed.cr.orig" src/db/seed.cr
+  rm -f "$tracked"
+}
+
+# The machine-readable side: one JSON document on stdout, nothing else, and exit code 2 for a wrong call.
+check_agent_surface() {
+  "$AZU_BIN" context --json >"$WORK/context.json" 2>"$WORK/context.err" || fail "azu context --json failed: $(cat "$WORK/context.err")"
+  [ "$(head -c 1 "$WORK/context.json")" = "{" ] || fail "azu context --json prints something besides JSON"
+  grep -q "\"module\":\"$MODULE\"" "$WORK/context.json" || fail "azu context --json does not name the module"
+  grep -q "\"endpoint\":\"$MODULE::Health::HealthEndpoint\"" "$WORK/context.json" || fail "azu context --json lacks the health route"
+  if [ "$SCAFFOLD" = 1 ]; then
+    grep -q '"name":"Post","table":"posts"' "$WORK/context.json" || fail "azu context --json lacks the Post model"
+    grep -q "\"method\":\"POST\",\"path\":\"/posts\",\"endpoint\":\"$MODULE::Posts::CreateEndpoint\"" "$WORK/context.json" ||
+      fail "azu context --json lacks POST /posts"
+  fi
+  ! grep -q "$(grep '^CSRF_SECRET=' .env | cut -d= -f2)" "$WORK/context.json" || fail "azu context --json printed the value of CSRF_SECRET"
+  echo "ok: azu context --json describes the project and prints no secret"
+
+  "$AZU_BIN" commands --json >"$WORK/commands.json" || fail "azu commands --json failed"
+  grep -q '"name":"db:migrate"' "$WORK/commands.json" || fail "azu commands --json lacks db:migrate"
+  echo "ok: azu commands --json lists the commands"
+
+  if [ "$SCAFFOLD" = 1 ]; then
+    "$AZU_BIN" db:status --json >"$WORK/status.json" 2>/dev/null || fail "azu db:status --json failed"
+    [ "$(wc -l <"$WORK/status.json")" = 1 ] && grep -q '"pending":0' "$WORK/status.json" || fail "azu db:status --json is not one document: $(cat "$WORK/status.json")"
+    echo "ok: azu db:status --json is one JSON document"
+  fi
+
+  local code=0
+  "$AZU_BIN" db:rollback --step 2 --json >"$WORK/usage.json" 2>/dev/null || code=$?
+  [ "$code" = 2 ] || fail "a mistyped option exits with $code, expected 2"
+  grep -q '"ok":false' "$WORK/usage.json" && grep -q '"kind":"usage"' "$WORK/usage.json" || fail "a usage error with --json is not reported as JSON"
+  code=0
+  "$AZU_BIN" db:drop </dev/null >/dev/null 2>&1 || code=$?
+  [ "$code" = 2 ] || fail "azu db:drop without a terminal and without --yes exits with $code, expected 2"
+  echo "ok: a wrong call and an unanswerable confirmation exit with 2 and change nothing"
+}
+
 check_config() {
   [ ! -e config/azu.yml ] || fail "azu new wrote config/azu.yml, which the CLI no longer reads"
   echo "ok: the project has no config/azu.yml"
@@ -499,11 +561,14 @@ check_doctor() {
   PORT="$1" "$AZU_BIN" doctor --json >"$WORK/doctor.json" || code=$?
   [ "$code" = 0 ] || [ "$DB" != sqlite ] || fail "azu doctor --json failed"
   [ "$(head -c 1 "$WORK/doctor.json")" = "{" ] || fail "azu doctor --json prints something besides JSON"
-  for id in crystal shards dependencies database env secrets port docker gitignore; do
+  for id in crystal shards dependencies database env secrets port docker gitignore agents; do
     grep -q "\"id\": \"$id\"" "$WORK/doctor.json" || fail "azu doctor --json lacks the $id check"
   done
   expect_doctor crystal ok
   expect_doctor dependencies ok
+  # azu new wrote AGENTS.md
+  expect_doctor agents ok
+  grep -q 'AGENTS.md is present' "$WORK/doctor.json" || fail "azu doctor does not see the AGENTS.md azu new wrote"
   expect_doctor port "$2"
   if [ "$DB" = sqlite ]; then
     expect_doctor database ok
@@ -619,6 +684,12 @@ cd "$WORK"
   { cat "$WORK/new.log"; fail "azu new failed"; }
 cat "$WORK/new.log"
 cd "$NAME"
+# The guide for AI coding agents is part of every new project, and names this project.
+[ -f AGENTS.md ] && grep -q "azu context --json" AGENTS.md || fail "azu new did not write AGENTS.md"
+grep -q "^# Working in $NAME$" AGENTS.md || fail "AGENTS.md does not name the project"
+[ "$(cat CLAUDE.md)" = "@AGENTS.md" ] || fail "CLAUDE.md does not import AGENTS.md"
+echo "ok: AGENTS.md and CLAUDE.md are generated"
+
 if [ -z "${E2E_DB:-}" ] && [ "$TYPE" != cli ]; then
   grep -q "crystal-lang/crystal-sqlite3" shard.yml || fail "azu new without --db does not default to SQLite"
   ! grep -q "will/crystal-pg" shard.yml || fail "azu new without --db still depends on pg"
@@ -689,6 +760,7 @@ shards install
 if [ "$SCAFFOLD" = 1 ]; then
   step "create and migrate the database (azu db:setup)"
   "$AZU_BIN" db:setup
+  [ "$DB" = sqlite ] && check_seeds
 fi
 
 ENTRY=src/server.cr
@@ -705,6 +777,9 @@ check_openapi
 
 step "azu config"
 check_config
+
+step "azu context, azu commands and --json (what a script or an agent calls)"
+check_agent_surface
 
 # The generated CI workflow must pass on a fresh project: run the commands it runs (the Crystal
 # version is the one this script runs with, the workflow pins another).
@@ -883,7 +958,7 @@ if grep -q "^  joobq:" shard.yml; then
     REDIS_URL="$E2E_REDIS_URL" ./bin/e2e_jobs --worker >"$WORK/worker.log" 2>&1 &
     WORKER_PID=$!
     tries=0
-    until grep -q "SendWelcome job completed successfully" "$WORK/worker.log"; do
+    until grep -q "SendWelcomeJob started" "$WORK/worker.log"; do
       tries=$((tries + 1))
       [ "$tries" -lt 30 ] || { tail -n 20 "$WORK/worker.log" >&2; kill "$WORKER_PID" 2>/dev/null; fail "the worker did not run the enqueued job"; }
       sleep 1

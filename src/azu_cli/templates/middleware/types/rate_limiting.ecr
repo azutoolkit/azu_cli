@@ -1,0 +1,47 @@
+# Answers 429 to a client that makes more than LIMIT requests in one PERIOD.
+#
+# The counters live in this process: several processes each count on their own, and a restart
+# forgets them. Behind a proxy every request comes from the proxy's address: use
+# Azu::Handler::Throttle there (it reads `config.trusted_proxies` and has a Redis store).
+class <%= class_name %>
+  include HTTP::Handler
+
+  LIMIT  = 100
+  PERIOD = 1.minute
+
+  PUBLIC_PATHS = <%= paths_literal %>
+
+  def initialize
+    @counts = Hash(String, Int32).new(0)
+    @window_ends = Time.instant + PERIOD
+    @mutex = Mutex.new
+  end
+
+  def call(context : HTTP::Server::Context)
+    return call_next(context) if public_path?(context.request.path)
+    return call_next(context) if admit?(client(context.request))
+
+    context.response.status = HTTP::Status::TOO_MANY_REQUESTS
+    context.response.headers["Retry-After"] = PERIOD.total_seconds.to_i.to_s
+    context.response.content_type = "application/json"
+    context.response.print({error: "Too many requests"}.to_json)
+  end
+
+  # Counts the request. Every counter is dropped when the period ends, so the table cannot grow
+  # without bound.
+  private def admit?(client : String) : Bool
+    @mutex.synchronize do
+      now = Time.instant
+      if now >= @window_ends
+        @counts.clear
+        @window_ends = now + PERIOD
+      end
+      (@counts[client] += 1) <= LIMIT
+    end
+  end
+
+  private def client(request : HTTP::Request) : String
+    request.remote_address.as?(Socket::IPAddress).try(&.address) || "unknown"
+  end
+<%= public_paths_method -%>
+end

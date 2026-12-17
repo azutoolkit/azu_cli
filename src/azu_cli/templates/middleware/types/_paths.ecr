@@ -1,0 +1,6 @@
+
+  # A path is public when it is one of PUBLIC_PATHS or below one ("/assets" covers "/assets/app.css",
+  # not "/assets-private").
+  private def public_path?(path : String) : Bool
+    PUBLIC_PATHS.any? { |public| path == public || path.starts_with?(public.rchop("/") + "/") }
+  end

@@ -32,22 +32,42 @@ ensure
   server.try(&.close)
 end
 
+# SCAN finding no per-process processing list.
+private NO_OWNERS = "*2\r\n$1\r\n0\r\n*0\r\n"
+
 describe AzuCLI::DevServer::JobsSampler do
-  it "reads actual JoobQ keys, indexed DLQ counts and cumulative completions" do
-    jobs_redis([":3\r\n", ":1\r\n", "$1\r\n2\r\n", "$2\r\n42\r\n"]) do |url, commands|
+  it "reads JoobQ 0.8's keys, one processing list per worker process included" do
+    owner = "joobq:v1:processing:mailers:host-1"
+    scan = "*2\r\n$1\r\n0\r\n*1\r\n$#{owner.bytesize}\r\n#{owner}\r\n"
+    replies = [scan, ":3\r\n", ":0\r\n", ":1\r\n", ":0\r\n", "$1\r\n2\r\n", "$-1\r\n", "$2\r\n42\r\n", "$-1\r\n", ":4\r\n"]
+    jobs_redis(replies) do |url, commands|
       sample = AzuCLI::DevServer::JobsSampler.new(["mailers"], url).sample
       sample.error.should be_nil
       queue = sample.queues.first
-      {queue.pending, queue.processing, queue.failed, queue.completed}.should eq({3, 1, 2, 42})
-      commands.receive.should eq([
-        ["LLEN", "mailers"], ["LLEN", "joobq:processing:mailers"],
-        ["HGET", "joobq:dead_letter:counts", "mailers"], ["HGET", "joobq:stats:completed", "mailers"],
+      {queue.pending, queue.processing, queue.failed, queue.completed}.should eq({3, 5, 2, 42})
+      seen = commands.receive
+      seen.first.first(4).should eq(["SCAN", "0", "MATCH", "joobq:v1:processing:mailers:*"])
+      seen[1..].should eq([
+        ["LLEN", "joobq:v1:queue:mailers"], ["LLEN", "mailers"],
+        ["LLEN", "joobq:v1:processing:mailers"], ["LLEN", "joobq:processing:mailers"],
+        ["HGET", "joobq:v1:dead_letter:counts", "mailers"], ["HGET", "joobq:dead_letter:counts", "mailers"],
+        ["HGET", "joobq:v1:stats:completed", "mailers"], ["HGET", "joobq:stats:completed", "mailers"],
+        ["LLEN", owner],
       ])
     end
   end
 
+  it "still reads the keys of JoobQ before 0.8" do
+    replies = [NO_OWNERS, ":0\r\n", ":3\r\n", ":0\r\n", ":1\r\n", "$-1\r\n", "$1\r\n2\r\n", "$-1\r\n", "$2\r\n42\r\n"]
+    jobs_redis(replies) do |url, commands|
+      queue = AzuCLI::DevServer::JobsSampler.new(["mailers"], url).sample.queues.first
+      {queue.pending, queue.processing, queue.failed, queue.completed}.should eq({3, 1, 2, 42})
+      commands.receive
+    end
+  end
+
   it "reports zero for queues with no stored counters" do
-    jobs_redis([":0\r\n", ":0\r\n", "$-1\r\n", "$-1\r\n"]) do |url, commands|
+    jobs_redis([NO_OWNERS] + [":0\r\n"] * 4 + ["$-1\r\n"] * 4) do |url, commands|
       sample = AzuCLI::DevServer::JobsSampler.new(["default"], url).sample
       sample.error.should be_nil
       sample.queues.first.completed.should eq(0)
@@ -57,7 +77,7 @@ describe AzuCLI::DevServer::JobsSampler do
   end
 
   it "reports a failed Redis sample instead of presenting zero activity" do
-    jobs_redis(["-WRONGTYPE unexpected value\r\n", ":0\r\n", "$-1\r\n", "$-1\r\n"]) do |url, commands|
+    jobs_redis([NO_OWNERS, "-WRONGTYPE unexpected value\r\n"] + [":0\r\n"] * 3 + ["$-1\r\n"] * 4) do |url, commands|
       sample = AzuCLI::DevServer::JobsSampler.new(["default"], url).sample
       sample.queues.should be_empty
       sample.error.to_s.should contain("metrics unavailable")

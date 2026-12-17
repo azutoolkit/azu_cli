@@ -1,5 +1,4 @@
 require "../database"
-require "cql"
 
 module AzuCLI
   module Commands
@@ -15,15 +14,7 @@ module AzuCLI
           super("db:data:migrate", "Run pending data migrations")
         end
 
-        # Override parse_args to also trigger custom parsing
-        def parse_args(args : Array(String))
-          super(args)
-          parse_options
-        end
-
         def execute : Result
-          parse_options
-
           db_name = @database_name || infer_database_name
 
           unless database_exists?(db_name)
@@ -64,28 +55,12 @@ module AzuCLI
           error("Data migration command failed: #{ex.message}")
         end
 
-        private def parse_options
-          args = get_args
-          args.each_with_index do |arg, index|
-            case arg
-            when "--version", "-v"
-              if v = args[index + 1]?.try(&.to_i64?)
-                @version = v
-              end
-            when "--steps", "-s"
-              if s = args[index + 1]?.try(&.to_i32?)
-                @steps = s
-              end
-            when "--verbose"
-              @verbose = true
-            when "--dry-run"
-              @dry_run = true
-            when "--env", "-e"
-              if env = args[index + 1]?
-                @environment = env
-              end
-            end
-          end
+        protected def options(parser : OptionParser) : Nil
+          super
+          parser.on("-v VERSION", "--version VERSION", "Run up to this version") { |value| @version = value.to_i64? || raise ArgumentError.new("Invalid version: #{value}") }
+          parser.on("-s N", "--steps N", "Run only the next N data migrations") { |value| @steps = positive_integer(value, "--steps") }
+          parser.on("--verbose", "Show the database and each step") { @verbose = true }
+          parser.on("--dry-run", "Show what would run; change nothing") { @dry_run = true }
         end
 
         # Check if data migrations directory has migration files
@@ -107,7 +82,7 @@ module AzuCLI
         # Create a temporary data migration runner script
         private def create_data_migration_runner_script(action : String, version : Int64? = nil, steps : Int32? = nil) : String
           project_root = Dir.current
-          script_path = File.join(project_root, "tmp_data_migrate_#{Time.utc.to_unix}.cr")
+          scratch_prefix = ".azu_data_migrate_"
 
           script_content = String.build do |io|
             io << migrator_script_header("./src/db/data_migrations/*")
@@ -134,13 +109,12 @@ module AzuCLI
             end
           end
 
-          File.write(script_path, script_content)
-          script_path
+          ScratchFile.create(scratch_prefix, script_content, Dir.current)
         end
 
         # Execute the data migration runner script
         private def execute_runner_script(script_path : String) : Bool
-          run_crystal_script(script_path, "Data migrate")
+          ScratchFile.guard(script_path) { run_crystal_script(script_path, "Data migrate") }
         end
 
         # Execute dry-run mode
