@@ -7,8 +7,8 @@ channels, session authentication, jobs and more), manages the CQL database and r
 
 ## Features
 
-- **Project generator** - `azu new` creates a web, API or CLI project; `--docker` adds a multi-stage Dockerfile, `--ci` a GitHub Actions workflow
-- **Generators** - models, endpoints, scaffolds (CRUD), migrations, services, requests, pages, channels, session authentication, jobs and more
+- **Project generator** - `azu new` creates a web, API or CLI project; `--docker` adds a multi-stage Dockerfile, `--ci` a GitHub Actions workflow, `--frontend vite|inertia-react|inertia-vue|inertia-svelte` a Vite or Inertia frontend
+- **Generators** - models, endpoints, scaffolds (CRUD), migrations, services, requests, pages, channels, session authentication (with social sign-in: `--social github,google`), mailers, feature flags, jobs and more
 - **Database commands** - create, migrate, rollback, seed, reset, status (CQL migrations)
 - **Development server** - `azu dev` rebuilds (not a release build) and restarts when sources change; `azu serve` is the older `--production` variant
 - **Diagnostics** - `azu routes` lists the routes, `azu doctor` checks the environment, `azu console` opens Crystal's interpreter with the app loaded
@@ -73,6 +73,7 @@ Generated web apps use **daisyUI + Tailwind CSS**, with ready-to-run local style
 ```bash
 azu new my_app --docker               # Dockerfile + .dockerignore (production image, non-root, /health check)
 azu new my_app --no-ci                # skip the GitHub Actions workflow
+azu new my_app --frontend inertia-react   # Vite + Inertia 3 (needs Node 22+ and azu ~> 1.6)
 ```
 
 `scripts/e2e_generated_app.sh` (CI) and `scripts/e2e_docker.sh` (needs a docker daemon) build and boot generated projects.

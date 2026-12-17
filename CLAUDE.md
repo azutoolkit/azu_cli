@@ -105,12 +105,13 @@ make e2e
      - Scaffolds (complete CRUD)
      - Authentication (session cookie, web projects)
      - Jobs (JoobQ background jobs)
+     - Mailers (`Generate::Mailer`, a plain class, not Teeplate: `Azu::Mailer` + Jinja templates per email + `src/initializers/mail.cr`) and feature flags (`Generate::Feature`, a line in `src/initializers/features.cr`). Both need an azu with `azu/mail` / `azu/features`: `Commands::Generate` refuses when `lib/azu` lacks the module (`scripts/check_generators.sh` checks both sides; `CHECK_AZU_BRANCH=<ref>` pins the project's azu)
      - Channels (WebSocket)
      - Migrations
 
 4. **Templates (src/azu_cli/templates/)**
 
-   - `project/` - New project scaffolding
+   - `project/` - New project scaffolding (`AGENTS.md` is not here: `AgentFiles` writes it from `templates/agents/AGENTS.md.ecr`, which also points at `lib/<shard>/docs`)
    - `scaffold/` - CRUD component generation
    - `auth/` - Authentication system
    - `joobq/` - Background job infrastructure
@@ -429,7 +430,7 @@ Generators extend `Teeplate::FileTree`:
   multi-line input, `Editor.complete?` decides Enter). Ctrl-O is `Action::Handoff`: `Program` closes its key reader
   (a dup of the terminal), restores the terminal, runs `crystal i`, and takes the terminal back
 - `azu dev`'s dashboard (`dev_server/hud.cr`) gets build/app/log events from `Commands::Dev` and telemetry from the app
-  over `AZU_TELEMETRY_SOCKET` (azu's `Dev::Telemetry`, JSON lines, `"v": 1`; unknown fields ignored)
+  over `AZU_TELEMETRY_SOCKET` (azu's `Dev::Telemetry`, JSON lines, `"v": 1`; unknown fields ignored). The Mailers and Features views (`MailersTab`, `FeaturesTab` in `dev_server/diagnostic_tabs.cr`) read the snapshot's `dashboard.mailers` and `dashboard.flags`; a new view goes in `MissionControl::Tab`, `NAVIGATION` and `SHORTCUTS`
 - `azu generate` on a terminal (or with `--dry-run`/`--check`) runs itself in a shadow copy (`GeneratePlan`,
   `AZU_GENERATE_SHADOW=1` marks the inner run) and writes exactly what the preview showed; `azu undo` uses the records in
   `$XDG_STATE_HOME/azu`
@@ -459,6 +460,8 @@ Generators extend `Teeplate::FileTree`:
 
 ## Delivery files of generated projects
 
+- `azu new --frontend` (`Generate::Frontend`, `generators/frontend.cr`; `tailwind` is the default and changes nothing): `vite` and `inertia-react|vue|svelte` write the node side (package.json, vite.config.js, entry, Inertia pages, `public/templates/app.jinja`) from that class, and the project templates branch on `vite?` / `inertia?` (app requires, `Azu::Inertia::Handler`, layout `vite_tags`, `INERTIA_SECRET`, Dockerfile node stage, CI asset build). `Project#rendered_file_entries` drops what the frontend replaces. These projects require azu `Project::VITE_AZU_VERSION`; Inertia is version 3 (page in a JSON script element; CSRF header set in `router.on("before")` because the cookie is HttpOnly). `azu dev` starts `node_modules/.bin/vite` (`Commands::Dev#attach_vite`). The package versions are pinned in `Frontend`: check them with a real `npm install && npm run build` and a browser when they move
+- `azu generate scaffold --inertia` (`Generate::InertiaScaffold`, `generators/inertia_scaffold.cr`, a plain class): the web scaffold's model, services, requests and write endpoints, plus Inertia read endpoints, `<Ns>::{Record,Index,Show,New,Edit}Props` and page components per framework (`InertiaScaffold.framework` reads the adapter from package.json). The pages are drawn from `frontend/pages/<Ns>/fields.js`; props are always named `records`/`record` (a resource name can be a JavaScript reserved word). A delete sends `{id}` in its JSON body: with a JSON body the request contract does not read the path's id. Check a change with the browser (all three frameworks) and `scripts/e2e_frontend_app.sh`, which drives the scaffold's CRUD
 - `azu new --docker` writes a multi-stage `Dockerfile` and `.dockerignore`; `--ci` (default `GitHub Actions`) writes
   `.github/workflows/ci.yml`. Both use `Generate::Project::CRYSTAL_VERSION` (also `.tool-versions`) and the package
   lists in `Generate::Project#build_packages` / `#runtime_packages`; change a Crystal version in one place
@@ -473,6 +476,13 @@ Generators extend `Teeplate::FileTree`:
 - The app requires `./db/schema` only: `src/db/seed.cr` would run on every boot (`azu db:migrate` requires the migrations itself)
 - The `Dockerfile` template starts with `FROM`, without a `# syntax=` line: that line makes BuildKit pull its frontend from the network
 
+## Social sign-in (`azu generate auth --social`)
+
+- `Generate::SocialAuth` (`generators/social_auth.cr`, a plain class): `src/services/social_auth.cr` (identity -> user, the sign-in, and `Authly.configure` at the end of the file), two endpoints that hand the request to `Authly::SocialAuthHandler`, an `Identity` model, the `authly` dependency (`AUTHLY_VERSION`), `.env.example`/`.env` and the sign-in page's buttons. With authentication already generated it adds only this
+- Authly is configured in the service file, not an initializer: `azu db:migrate` loads `src/initializers/**` without the models the resolver names
+- The callback answers a page with a meta refresh, not a redirect: the provider's redirect is cross-site, and a `SameSite=Strict` session cookie set there is not sent along a redirect
+- An identity is never joined to an existing user by email; Apple is not offered (cross-site `POST` callback). Each provider's variables are listed in `.env.example` uncommented, so the CLI's `DotEnv` applies them
+
 ## Quality rules (from the PR reviews)
 
 - A generator checks its input before it writes: `Commands::Generate#input_error` (names, `--record`, mailer methods,
@@ -481,8 +491,8 @@ Generators extend `Teeplate::FileTree`:
 - Generated security code fails closed and compiles as generated: the middleware types (`templates/middleware/types/`,
   one ECR file each) deny until configured, read secrets with `Azu::Env.secret`, and never allow `*`. Every type is
   compiled, mounted and driven by `scripts/check_generators.sh`: a new type or generator goes into that script
-- A generator that needs a shard adds it with `ShardFile.add_dependency` and says to run `shards install`; one that needs
-  a queue registers it (`Generate::Mailer#register_queue`). A JoobQ queue runs one job class
+- A generator that needs a shard adds it with `ShardFile.add_dependency` and says to run `shards install`. A JoobQ queue
+  runs one job class
 
 - Validate every name a generator turns into code (identifiers, paths); never interpolate raw input into generated Crystal
 - No hard-coded secrets in generated code: read them with `Azu::Env.secret("NAME")` (the environment value, a random
@@ -497,6 +507,8 @@ Generators extend `Teeplate::FileTree`:
   `make reference`, or `spec/azu_cli/commands/reference_spec.cr` fails. They hold no version and no date
 
 ## End-to-end gates
+
+`scripts/e2e_frontend_app.sh [vite|inertia-react|inertia-vue|inertia-svelte]` generates a `--frontend` project, builds its assets with the real Vite, boots it and asks for the welcome page as a browser and as the Inertia client do (needs node 22+; `E2E_AZU_BRANCH` until the azu release with `azu/vite` exists); an Inertia project also gets `generate scaffold --inertia` and its CRUD is driven with curl. CI runs it per frontend in the `frontend-app` job, which pins azu to master until an azu 1.6 tag exists and skips (with a notice) while neither has `azu/vite`.
 
 `scripts/e2e_generated_app.sh [web|api]` generates a project with the built `azu` binary, installs its shards,
 compiles it, boots it and drives it with curl (scaffold CRUD, a Chat channel with two WebSocket clients, session

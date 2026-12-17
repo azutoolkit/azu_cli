@@ -58,6 +58,21 @@ azu undo                                                                     # r
 `azu commands --json` lists the generator types (`generators`) and the field types (`field_types`). Fields are
 `name:type`, with `user:references` for a foreign key. After a generator that adds a table, run `azu db:migrate`.
 
+<%- unless @kind == "cli" -%>
+## Documentation for the installed versions
+
+After `shards install` the documentation of each library, at the version this project uses, is on disk.
+Read it there instead of answering from memory: these libraries change between releases.
+
+| Library | Start at | For |
+| --- | --- | --- |
+| Azu | `lib/azu/docs/SUMMARY.md` | endpoints, request contracts, responses, templates, channels, handlers |
+| CQL | `lib/cql/docs/SUMMARY.md` | models, queries, migrations, schema |
+| JoobQ | `lib/joobq/docs/SUMMARY.md` | background jobs, queues, the worker (when the project has jobs) |
+
+`lib/` is installed code: read it, never edit it.
+
+<%- end -%>
 ## Where things are
 
 | Path | Holds |

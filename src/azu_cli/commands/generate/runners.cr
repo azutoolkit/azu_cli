@@ -372,24 +372,52 @@ module AzuCLI
       end
 
       private def generate_mailer : Result
-        methods = @actions.empty? ? ["welcome"] : @actions
-        async = !@skip_components.includes?("job")
-        generator = Generators::Mailer.new(name: @generator_name, methods: methods, async: async)
+        Logger.info("Generating mailer")
 
-        if async && !File.exists?(Generators::Mailer::JOOBQ_INITIALIZER)
-          return usage_error("A mailer delivers `*_later` mail through JoobQ and this project has no #{Generators::Mailer::JOOBQ_INITIALIZER}. Run 'azu generate joobq' first, or pass --skip job for a mailer that only delivers at once.")
-        end
-        added = !ShardFile.dependency?("carbon")
-        unless ShardFile.add_dependency("carbon", "luckyframework/carbon", Generators::Mailer::CARBON_VERSION)
-          return error("The mailer needs the carbon shard and shard.yml has no `dependencies:` block to add it to. Add carbon (github: luckyframework/carbon, version: #{Generators::Mailer::CARBON_VERSION}) and run the generator again.")
+        if Dir.exists?("lib/azu") && !File.exists?("lib/azu/src/azu/mail/mail.cr")
+          return error("This project's azu has no `azu/mail`: update azu (`shards update azu`) and generate the mailer again")
         end
 
-        render_generator(generator, Generators::Mailer::OUTPUT_DIR)
-        generator.register_queue if async
+        generator = Generators::Mailer.new(@generator_name, @actions, async: File.exists?("src/initializers/joobq.cr"))
+        written = generator.render(Generators::Mailer::OUTPUT_DIR, force: @force)
+        written.each { |path| Logger.info("  #{path}") }
+        list_mail_settings
+        success("Generated mailer #{generator.camel_case_name} successfully")
+      rescue ex : ArgumentError
+        error(ex.message.to_s)
+      end
 
-        Logger.info("Added carbon #{Generators::Mailer::CARBON_VERSION} to shard.yml: run 'shards install'") if added
-        Logger.info("Registered #{generator.job_class_name} and its queue '#{generator.queue_name}' in #{Generators::Mailer::JOOBQ_INITIALIZER}") if async
-        success("Generated mailer #{generator.camel_case_name}Mailer")
+      private def generate_feature : Result
+        Logger.info("Generating feature flag")
+
+        if Dir.exists?("lib/azu") && !File.exists?("lib/azu/src/azu/features/features.cr")
+          return error("This project's azu has no `azu/features`: update azu (`shards update azu`) and generate the flag again")
+        end
+
+        percentage = @options["percentage"]?.try { |value| value.to_i? || return error("--percentage takes a number from 0 to 100, not #{value}") }
+        generator = Generators::Feature.new(@generator_name, percentage)
+        path = generator.render(".")
+        Logger.info("  #{path}: #{generator.definition}")
+        Logger.info("  Turn it on with Azu::Features.enable(:#{generator.name}), or #{generator.variable}=true in the environment")
+        success("Generated feature flag #{generator.name} successfully")
+      rescue ex : ArgumentError
+        error(ex.message.to_s)
+      end
+
+      MAIL_SETTINGS = <<-ENV
+
+        # Mail (azu/mail). Unset: mail is logged in development; a production boot is refused.
+        # MAIL_URL=smtp://user:password@smtp.example.com:587
+        # MAIL_FROM="App <noreply@example.com>"
+
+        ENV
+
+      # `.env.example` is the list of settings the app reads: the mail ones join it once.
+      private def list_mail_settings : Nil
+        path = ".env.example"
+        return unless File.exists?(path)
+        return if File.read(path).includes?("MAIL_URL")
+        File.write(path, File.read(path).rstrip + "\n" + MAIL_SETTINGS)
       end
 
       private def generate_channel : Result
@@ -421,6 +449,10 @@ module AzuCLI
           return error("Unsupported strategy '#{strategy}': the generated authentication uses a session cookie only.") unless strategy == "session"
         end
 
+        social = social_auth_generator
+        return social if social.is_a?(Result)
+        return add_social_sign_in(social) if social && authentication_generated?
+
         if conflict = Generators::Auth.conflict
           return error(conflict)
         end
@@ -428,9 +460,38 @@ module AzuCLI
         render_generator(Generators::Auth.new, Generators::Auth::OUTPUT_DIR)
 
         Logger.success("✓ Authentication generated: /register, /login, /logout and /account")
+        return add_social_sign_in(social) if social
         Logger.info("Next steps: azu db:migrate; azu serve (SESSION_SECRET is in the git-ignored .env)")
 
         success("Generated authentication successfully")
+      end
+
+      # The generator for `--social`, nil without the option, or the reason it cannot run.
+      private def social_auth_generator : Generators::SocialAuth | Result | Nil
+        value = @options["social"]? || return
+        if Dir.exists?("lib/authly") && !File.exists?("lib/authly/src/authly/social/jwks_cache.cr")
+          return error("This project's authly does not verify social ID tokens: update it (`shards update authly`, #{Generators::SocialAuth::AUTHLY_VERSION}) and run again")
+        end
+        if conflict = Generators::SocialAuth.conflict
+          return error(conflict)
+        end
+        Generators::SocialAuth.new(Generators::SocialAuth.parse(value), Utils.project_module_name)
+      rescue ex : ArgumentError
+        error(ex.message.to_s)
+      end
+
+      # `azu generate auth` ran here before: `--social` then adds only the social sign-in.
+      private def authentication_generated? : Bool
+        File.exists?("src/models/user.cr") && File.exists?("src/initializers/session.cr") &&
+          File.read("src/initializers/session.cr").starts_with?(Generators::Auth::INITIALIZER_MARKER)
+      end
+
+      private def add_social_sign_in(generator : Generators::SocialAuth) : Result
+        generator.render(".").each { |path| Logger.info("  #{path}") }
+        Logger.success("✓ Social sign-in generated: /auth/:provider and /auth/:provider/callback (#{generator.providers.join(", ")})")
+        names = generator.providers.flat_map { |provider| generator.variables(provider).to_a }
+        Logger.info("Next steps: shards install; azu db:migrate; set #{names.join(", ")} (see .env.example) and register APP_URL/auth/<provider>/callback with each provider")
+        success("Generated social sign-in successfully")
       end
 
       private def generate_api_resource : Result

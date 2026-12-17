@@ -9,7 +9,11 @@
   <title>{% block title %}{{ project_title | default("Azu") }}{% endblock %}</title>
   <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
   <script src="/assets/theme.js"></script>
+<% if vite? -%>
+  {{ vite_tags("<%= frontend.layout_entry %>") }}
+<% else -%>
   <link rel="stylesheet" href="/assets/app.css">
+<% end -%>
   <script src="/assets/app.js" defer></script>
 </head>
 <body class="min-h-screen bg-base-200 text-base-content antialiased">

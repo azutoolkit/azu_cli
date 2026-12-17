@@ -26,9 +26,12 @@ describe MC do
       screen.tab.should eq expected[index]
     end
     screen.update(MCUI::Key.new(MCUI::KeyCode::AltRight))
+    screen.tab.should eq MC::Tab::Features
+    screen.update(MCUI::Key.new(MCUI::KeyCode::AltRight))
     screen.tab.should eq MC::Tab::Dashboard
     screen.update(MCUI::Key.new(MCUI::KeyCode::AltLeft))
-    screen.tab.should eq MC::Tab::Mailers
+    screen.tab.should eq MC::Tab::Features
+    screen.update(MCUI::Key.new(MCUI::KeyCode::Char, 'm'))
     screen.update(MCUI::Key.new(MCUI::KeyCode::Char, '/'))
     "123?cm".each_char { |char| screen.update(MCUI::Key.new(MCUI::KeyCode::Char, char)) }
     screen.query.should eq "123?cm"
@@ -58,8 +61,8 @@ describe MC do
     screen = mission
     expected = {MC::Tab::Commands, MC::Tab::Console, MC::Tab::Build, MC::Tab::Config,
                 MC::Tab::Generators, MC::Tab::Serve, MC::Tab::Server, MC::Tab::Doctor,
-                MC::Tab::Components, MC::Tab::Mailers}
-    MC::NAVIGATION.to_a.last(10).should eq expected.to_a
+                MC::Tab::Components, MC::Tab::Mailers, MC::Tab::Features}
+    MC::NAVIGATION.to_a.last(11).should eq expected.to_a
     [{200, 60}, {140, 45}, {100, 30}, {80, 24}].each do |width, height|
       screen.update(MCUI::Key.new(MCUI::KeyCode::Char, 'x'))
       expected.each_with_index do |section, index|
@@ -374,5 +377,51 @@ describe MCUI::Highlight do
     tokens.find(&.text.==("WARN")).not_nil!.style.fg.should eq MCUI::Token::Amber
     tokens.find(&.text.==("200")).not_nil!.style.fg.should eq MCUI::Token::Green
     tokens.find(&.text.==("4.8ms")).not_nil!.style.fg.should eq MCUI::Token::Cyan
+  end
+
+  it "shows the app's mail deliveries and feature flags, and says when the app sends neither" do
+    screen = mission
+    screen.update(MCUI::Key.new(MCUI::KeyCode::Char, 'F'))
+    screen.tab.should eq MC::Tab::Features
+    mission_frame(screen).to_text.should contain "Application adapter not supplied"
+
+    snapshot = {v: 1, at: "2026-01-01T10:00:06Z", dashboard: {
+      process:  {pid: 7, started_at: "2026-01-01T09:00:00Z"},
+      features: {mailers: "enabled", flags: "enabled"},
+      mailers:  {registered: [{name: "WelcomeMailer", preview: "Hello"}], delivered: 1, failed: 1,
+                recent: [{at: "2026-01-01T10:00:05Z", name: "ResetMailer#reset", outcome: "failed", transport: "smtp",
+                          recipients: 1, ms: 30.5, error: "Azu::Mail::DeliveryError"},
+                         {at: "2026-01-01T10:00:00Z", name: "WelcomeMailer#welcome", outcome: "delivered", transport: "smtp",
+                          recipients: 3, ms: 12.0, error: nil},
+                         {at: "2026-01-01T09:59:00Z", name: "ByHand", outcome: "delivered"}]},
+      flags: {total: 2, on: 1, list: [
+        {name: "new_checkout", active: false, source: "rollout", default: false, percentage: 25, scoped: 2, description: "The new flow"},
+        {name: "beta", active: true, source: "default", default: true, percentage: nil, scoped: 0, description: nil},
+      ]},
+    }}
+    screen.update(MCE::Telemetry.new(JSON.parse(snapshot.to_json)))
+
+    text = mission_frame(screen, 220, 50).to_text
+    text.should contain "Features · enabled"
+    text.should contain "off new_checkout · rollout · 25% · 2 scoped"
+    text.should contain "on  beta · default"
+    text.should contain "Decided by: rollout"
+    text.should contain "The new flow"
+
+    screen.update(MCUI::Key.new(MCUI::KeyCode::Char, 'm'))
+    text = mission_frame(screen, 220, 50).to_text
+    text.should contain "Mailers · enabled"
+    text.should contain "failed    ResetMailer#reset · smtp · 1 to · 30.5 ms"
+    text.should contain "delivered WelcomeMailer#welcome · smtp · 3 to"
+    text.should contain "delivered ByHand"
+    text.should contain "preview   WelcomeMailer"
+    text.should contain "Error: Azu::Mail::DeliveryError"
+    text.index!("ResetMailer#reset").should be < text.index!("WelcomeMailer#welcome")
+  end
+
+  it "reads a malformed mail or flag row as missing fields" do
+    data = JSON.parse(%({"recent": [3, {"name": 5}], "registered": ["x"], "list": [null, {"active": "yes"}]}))
+    AzuCLI::DevServer::MailersTab.items(data).size.should eq 1
+    AzuCLI::DevServer::FeaturesTab.items(data).map(&.label).should eq ["?   — · —"]
   end
 end

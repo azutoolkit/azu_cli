@@ -77,6 +77,7 @@ Options, for every generator:
 | `--ui MODE` | `rich` (the preview) or `plain` | `rich` on a terminal |
 | `--skip-tests` | `model`: do not generate the migration | off |
 | `--skip COMPONENTS` | `scaffold`: comma-separated components to leave out (`model`, `endpoint`, `request`, `response`, `template`, `migration`, `page`, `service`) | none |
+| `--inertia` | `scaffold`, in an Inertia project: Inertia endpoints, typed props and page components instead of Jinja pages | off |
 | `--api-only`, `--web-only` | Generate API components (JSON responses) or web components (HTML pages) | detected from the project |
 | `--type TYPE` | Generator-specific: `middleware` type, `validator` kind | none |
 | `--record RECORD` | `validator`: the model the validator is for | none |

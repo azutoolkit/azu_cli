@@ -52,6 +52,7 @@
 * [Authentication](generators/auth.md)
 * [Channel](generators/channel.md)
 * [Mailer](generators/mailer.md)
+* [Feature flag](generators/feature.md)
 * [JoobQ](generators/joobq.md)
 * [API Resource](generators/api-resource.md)
 

@@ -49,6 +49,9 @@ CI setup ("GitHub Actions" or "None") [default: GitHub Actions]
 \fB\-\-no\-ci\fR
 Skip the CI workflow
 .TP
+\fB\-\-frontend FRONTEND\fR
+Frontend (tailwind, vite, inertia\-react, inertia\-vue, inertia\-svelte; web projects) [default: tailwind]
+.TP
 \fB\-\-docker\fR
 Generate a Dockerfile and .dockerignore (web and api projects)
 .TP
@@ -202,8 +205,17 @@ JoobQ workers per queue
 \fB\-\-no\-example\fR
 Skip the JoobQ example job and queue
 .TP
+\fB\-\-social PROVIDERS\fR
+Authentication: social sign\-in (github,google,microsoft,discord)
+.TP
+\fB\-\-percentage N\fR
+Feature flag: on for N% of the scopes asked about
+.TP
 \fB\-\-spark\fR
 Generate a database\-backed live CRUD scaffold
+.TP
+\fB\-\-inertia\fR
+Generate a scaffold whose pages are Inertia page components
 .TP
 \fB\-\-page\fR
 Include a runnable demo page for a Spark component
@@ -814,7 +826,7 @@ bash, zsh or fish (default: from $SHELL)
 .RE
 .SH GENERATORS
 .TP
-\fBazu generate scaffold <name> [attr:type] [\-\-spark]\fR
+\fBazu generate scaffold <name> [attr:type] [\-\-spark|\-\-inertia]\fR
 CRUD: model, migration, endpoints, services, requests, pages, templates
 .TP
 \fBazu generate model <name> [attr:type]\fR
@@ -868,8 +880,11 @@ HTTP handler; the security types deny until configured
 \fBazu generate validator <name> [\-\-record RECORD]\fR
 Custom validator class
 .TP
-\fBazu generate mailer <name> [methods]\fR
-Mailer with a job that delivers it
+\fBazu generate mailer <name> [emails]\fR
+Azu::Mailer with a method and Jinja templates per email
+.TP
+\fBazu generate feature <name> [\-\-percentage N]\fR
+Feature flag defined in src/initializers/features.cr
 .TP
 \fBazu generate job <name> [param:type]\fR
 JoobQ background job
@@ -877,7 +892,7 @@ JoobQ background job
 \fBazu generate joobq [\-\-redis URL] [\-\-queue NAME] [\-\-workers N] [\-\-no\-example]\fR
 JoobQ setup: initializer, configuration, worker
 .TP
-\fBazu generate auth [\-\-strategy session]\fR
+\fBazu generate auth [\-\-strategy session] [\-\-social PROVIDERS]\fR
 Sign up, sign in, sign out and a protected page (web projects)
 .TP
 \fBazu generate validate\fR

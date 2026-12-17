@@ -21,7 +21,8 @@ module AzuCLI
             git_init: @git_init,
             include_example: @include_example,
             include_joobq: @include_joobq,
-            env: "development"
+            env: "development",
+            frontend: @frontend
           )
 
           # Generate the project in the target directory
@@ -29,6 +30,7 @@ module AzuCLI
           # readable; it is opened up afterwards like any project directory.
           Dir.mkdir_p(@project_name, 0o700)
           generator.render(@project_name, force: false, interactive: false, list: false, color: true)
+          generator.render_frontend(@project_name)
           AzuCLI::AgentFiles.new(@project_name, @module_name, @project_type).write(@project_name) if @agent_files
           File.chmod(@project_name, 0o755)
 

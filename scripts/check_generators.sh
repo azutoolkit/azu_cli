@@ -12,6 +12,12 @@ cd "$WORK"
 cd generator_matrix
 # A pristine project must compile before generators populate optional directories.
 crystal build src/server.cr --no-codegen --error-trace
+# CHECK_AZU_BRANCH pins the project's azu to a branch, to check generators against an azu that is not released yet.
+if [ -n "${CHECK_AZU_BRANCH:-}" ]; then
+  awk -v ref="$CHECK_AZU_BRANCH" '/^    github: azutoolkit\/azu$/ { print; print "    branch: " ref; skip = 1; next } skip && /^    version:/ { skip = 0; next } { skip = 0; print }' shard.yml >shard.yml.new && mv shard.yml.new shard.yml
+  grep -q "branch: $CHECK_AZU_BRANCH" shard.yml || { echo "could not pin azu to $CHECK_AZU_BRANCH" >&2; exit 1; }
+fi
+shards install
 "$AZU_BIN" generate joobq --force
 "$AZU_BIN" session:setup --force
 "$AZU_BIN" generate scaffold Post title:string body:text
@@ -58,12 +64,14 @@ fi
 "$AZU_BIN" generate model Event ref:uuid payload:json day:date note:text happened_at:time
 "$AZU_BIN" generate channel Chat
 "$AZU_BIN" generate job Cleanup id:int64
-"$AZU_BIN" generate mailer Notification welcome
-"$AZU_BIN" generate mailer Synchronous welcome --skip job
-# The mailer generator adds carbon itself and registers its job's queue.
-grep -q "^  carbon:" shard.yml || { echo "generate mailer did not add carbon to shard.yml" >&2; exit 1; }
-grep -q "register_job_type(NotificationMailerJob)" src/initializers/joobq.cr || { echo "generate mailer did not register its job" >&2; exit 1; }
-shards install
+# The mailer generator builds on azu/mail. With an azu that has none it must refuse, and write nothing.
+if [ -f lib/azu/src/azu/mail/mail.cr ]; then
+  "$AZU_BIN" generate mailer Notification welcome password_reset
+else
+  if "$AZU_BIN" generate mailer Notification welcome >mailer.out 2>&1; then echo "the mailer generator accepted an azu without azu/mail" >&2; exit 1; fi
+  grep -q "shards update azu" mailer.out || { echo "the mailer generator did not say how to get azu/mail" >&2; cat mailer.out >&2; exit 1; }
+  [ ! -e src/mailers/notification_mailer.cr ] || { echo "the refused mailer generator wrote files" >&2; exit 1; }
+fi
 "$AZU_BIN" generate api_resource Product name:string
 "$AZU_BIN" openapi:generate "$ROOT/spec/fixtures/generators/openapi.yaml"
 # Auth requires its own session payload; session:setup is checked separately first.
@@ -104,18 +112,19 @@ end
 raise "OpenAPI object response" unless Invoices::InvoicesShowPage.new(name: "Example").render_json.includes?("Example")
 raise "OpenAPI created response" unless Invoices::InvoicesCreatePage.new(name: "Created").render_json.includes?("Created")
 raise "OpenAPI array response" unless JSON.parse(Invoices::InvoicesIndexPage.new([invoice]).render_json).as_a.size == 1
-message = NotificationMailer.new.welcome(to: Carbon::Address.new("Recipient", "recipient@example.test"), name: "Test")
-raise "wrong sender" unless message.from.address == (ENV["MAILER_FROM_EMAIL"]? || "noreply@example.com")
-message.deliver
-raise "message not delivered" unless Carbon::DevAdapter.delivered?(message)
-NotificationMailerJob.new("welcome", "second@example.test", {"name" => "Second"}).perform
-raise "job not delivered" unless Carbon::DevAdapter.delivered_emails.size == 2
-SynchronousMailer.preview("welcome").deliver
-raise "sync mailer not delivered" unless Carbon::DevAdapter.delivered_emails.size == 3
+{% if @top_level.has_constant?("NotificationMailer") %}
+  Azu::Mail.clear_deliveries
+  message = NotificationMailer.new.password_reset("recipient@example.test")
+  raise "wrong subject" unless message.subject == "Password reset"
+  raise "no html body" unless message.html.to_s.includes?("recipient@example.test")
+  raise "no text body" unless message.text.to_s.starts_with?("Password reset")
+  message.from = Azu::Mail::Address.parse("App <noreply@example.test>")
+  message.deliver
+  raise "message not delivered" unless Azu::Mail.deliveries.size == 1
+{% end %}
 raise "validator contract" unless AuditRecordValidator.new(Audit.new(code: "example")).valid?.empty?
 component = CounterComponent.new(1, Time.utc)
 component.content
-raise "mailer queue not registered" unless JoobQ.config.queue_configs["notification_mailer"]?.try(&.[:job_class_name]) == "NotificationMailerJob"
 
 # Every middleware type, mounted in one chain and driven on its own.
 chain = [TraceMiddleware.new, OriginsMiddleware.new(["https://app.example"]), LimitMiddleware.new,
@@ -147,7 +156,7 @@ limit = LimitMiddleware.new
 codes = (1..(LimitMiddleware::LIMIT + 1)).map { answer(limit, "/posts")[0] }
 raise "rate limiting" unless codes.count(200) == LimitMiddleware::LIMIT && codes.last == 429
 raise "logging and custom pass the request on" unless answer(TraceMiddleware.new, "/posts")[0] == 200 && answer(PlainMiddleware.new, "/posts")[0] == 200
-puts "Generated messages, delivery job, validator, component and middleware passed"
+puts "Generated messages, validator, component and middleware passed"
 CR
 CRYSTAL_ENV=test crystal run verify_generators.cr --error-trace
 

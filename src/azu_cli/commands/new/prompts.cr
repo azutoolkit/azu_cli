@@ -133,6 +133,7 @@ module AzuCLI
           {"Type", @project_type},
           {"Tests", @test_framework},
           {"CI", @ci_setup},
+          {"Frontend", @frontend},
           {"Docker", @docker_support ? "yes" : "no"},
           {"Git", @git_init ? "init + first commit" : "no"},
           {"Example", @include_example ? "yes" : "no"},

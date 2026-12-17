@@ -109,7 +109,7 @@ module AzuCLI
         stdout.puts
         stdout.puts "Generator Types:"
         stdout.puts "  model, endpoint, service, request, response, page, migration, data:migration, seed"
-        stdout.puts "  scaffold, component, spark, spark:scaffold, middleware, validator, job, mailer, channel, auth, template, api_resource"
+        stdout.puts "  scaffold, component, spark, spark:scaffold, middleware, validator, job, mailer, feature, channel, auth, template, api_resource"
         stdout.puts
         stdout.puts "Examples:"
         stdout.puts "  azu new my-app"

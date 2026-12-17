@@ -53,6 +53,7 @@ It refuses to run when a `User` model, `src/initializers/session.cr`, the auth e
 | Option | Meaning | Default |
 | --- | --- | --- |
 | `--strategy session` | The only accepted strategy. Any other value is refused | `session` |
+| `--social PROVIDERS` | Adds social sign-in for a comma-separated list of `github`, `google`, `microsoft`, `discord`, see [Social sign-in](#social-sign-in) | off |
 | `--dry-run` | List the files, write nothing | off |
 | `--yes` | Write without asking (a terminal still shows the preview) | off |
 
@@ -235,6 +236,40 @@ Sign-in and sign-up count attempts in `Blog::AuthThrottle` (`src/services/auth_t
 - Not generated: JWT or OAuth, roles and permissions, password reset, email confirmation.
 
 </details>
+
+## Social sign-in
+
+```bash
+azu generate auth --social github,google
+```
+
+Run it with the first `azu generate auth`, or later in a project that already has authentication: then it
+adds only the social part. The OAuth flow is [Authly](https://github.com/azutoolkit/authly)'s (signed state,
+PKCE, verified ID tokens, the flow bound to the browser that started it); the command writes the wiring.
+
+| Written or changed | What it is |
+|---|---|
+| `src/services/social_auth.cr` | Which user an identity signs in as, the sign-in, and Authly's configuration |
+| `src/endpoints/social/` | `GET /auth/:provider` and `GET /auth/:provider/callback` |
+| `src/models/identity.cr` and its migration | A user's `(provider, uid)`, unique |
+| `shard.yml` | The `authly` dependency (`~> 2.0`): run `shards install` |
+| `.env.example`, `.env` | `APP_URL`, `SOCIAL_AUTH_SECRET` and each provider's `<PROVIDER>_CLIENT_ID` and `_CLIENT_SECRET` |
+| The sign-in page | A "Continue with ..." button per provider |
+
+A provider is on once its client id and secret are set. Register `APP_URL/auth/<provider>/callback` as the
+redirect address with the provider.
+
+Who signs in as whom:
+
+- An identity seen before signs in as its user.
+- A new identity with a verified email that no user has creates a user.
+- A new identity whose email belongs to a user is sent back to the sign-in page. It is not joined to that
+  account: whoever controls the address at the provider would own it.
+
+{% hint style="info" %}
+Sign in with Apple is not offered: Apple answers with a cross-site `POST`, which the CSRF handler and the
+session cookie (`SameSite=Strict`) both refuse.
+{% endhint %}
 
 ## Do's and don'ts
 

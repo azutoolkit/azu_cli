@@ -27,7 +27,7 @@ module AzuCLI
 
     module GeneratorCatalog
       SPECS = [
-        GeneratorSpec.new("scaffold", "[attr:type] [--spark]", "CRUD: model, migration, endpoints, services, requests, pages, templates",
+        GeneratorSpec.new("scaffold", "[attr:type] [--spark|--inertia]", "CRUD: model, migration, endpoints, services, requests, pages, templates",
           "azu generate scaffold Post title:string content:text published:bool"),
         GeneratorSpec.new("model", "[attr:type]", "CQL model with its migration",
           "azu generate model User name:string email:string age:int32"),
@@ -64,13 +64,15 @@ module AzuCLI
           "azu generate middleware ApiGuard --type authentication"),
         GeneratorSpec.new("validator", "[--record RECORD]", "Custom validator class",
           "azu generate validator EmailValidator --record User"),
-        GeneratorSpec.new("mailer", "[methods]", "Mailer with a job that delivers it",
-          "azu generate mailer UserMailer welcome password_reset"),
+        GeneratorSpec.new("mailer", "[emails]", "Azu::Mailer with a method and Jinja templates per email",
+          "azu generate mailer User welcome password_reset"),
+        GeneratorSpec.new("feature", "[--percentage N]", "Feature flag defined in src/initializers/features.cr",
+          "azu generate feature new_checkout --percentage 10"),
         GeneratorSpec.new("job", "[param:type]", "JoobQ background job",
           "azu generate job EmailNotification user_id:int32 template:string"),
         GeneratorSpec.new("joobq", "[--redis URL] [--queue NAME] [--workers N] [--no-example]", "JoobQ setup: initializer, configuration, worker",
           "azu generate joobq", takes_name: false),
-        GeneratorSpec.new("auth", "[--strategy session]", "Sign up, sign in, sign out and a protected page (web projects)",
+        GeneratorSpec.new("auth", "[--strategy session] [--social PROVIDERS]", "Sign up, sign in, sign out and a protected page (web projects)",
           "azu generate auth", aliases: ["authentication"], takes_name: false),
         GeneratorSpec.new("validate", "", "Check the Jinja templates of the project; writes nothing",
           "azu generate validate", takes_name: false),

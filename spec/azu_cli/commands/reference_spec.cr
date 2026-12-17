@@ -21,7 +21,7 @@ describe AzuCLI::Commands::Reference do
       markdown.scan("### `#{entry.usage}`\n").size.should eq(1), entry.name
     end
     markdown.should contain("| `-s N, --steps N` |")
-    markdown.should contain("| `scaffold <name> [attr:type] [--spark]` |")
+    markdown.should contain("| `scaffold <name> [attr:type] [--spark\\|--inertia]` |")
     markdown.should_not contain("| `--help` |")
   end
 

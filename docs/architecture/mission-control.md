@@ -54,7 +54,7 @@ Supported session backends are `cookie`, `redis`, and `memory`. Applications wit
 
 ### Mailers
 
-Generated Carbon mailers report successful delivery or failure and register static example text. Existing mailers can use the same optional seam:
+Mail sent through `azu/mail` reports each delivery or failure by itself (the mailer's name and the outcome, never an address or a body). Other mailers can use the same optional seam:
 
 ```crystal
 Azu::Dev::IntegrationEvents.mailer("WelcomeMailer", "Welcome to the example app")

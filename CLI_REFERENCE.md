@@ -32,6 +32,7 @@ Create a new Azu project
 | `--test TEST` | Test framework (spec, minitest) [default: spec] |
 | `--ci CI` | CI setup ("GitHub Actions" or "None") [default: GitHub Actions] |
 | `--no-ci` | Skip the CI workflow |
+| `--frontend FRONTEND` | Frontend (tailwind, vite, inertia-react, inertia-vue, inertia-svelte; web projects) [default: tailwind] |
 | `--docker` | Generate a Dockerfile and .dockerignore (web and api projects) |
 | `--no-docker` | Skip Docker support |
 | `--git` | Initialize Git repository [default] |
@@ -45,6 +46,7 @@ Create a new Azu project
 
 ```bash
 azu new blog
+azu new shop --frontend inertia-react --yes
 azu new shop_api --type api --db postgresql --yes
 azu new tool --type cli --no-git --yes --json
 ```
@@ -178,7 +180,10 @@ Generate code from templates (alias: `g`)
 | `--queue NAME` | JoobQ queue name |
 | `--workers N` | JoobQ workers per queue |
 | `--no-example` | Skip the JoobQ example job and queue |
+| `--social PROVIDERS` | Authentication: social sign-in (github,google,microsoft,discord) |
+| `--percentage N` | Feature flag: on for N% of the scopes asked about |
 | `--spark` | Generate a database-backed live CRUD scaffold |
+| `--inertia` | Generate a scaffold whose pages are Inertia page components |
 | `--page` | Include a runnable demo page for a Spark component |
 | `--api-only` | Generate API-only components |
 | `--web-only` | Generate web-only components |
@@ -218,7 +223,7 @@ azu undo --list
 
 | `azu generate ...` | Writes | Example |
 | --- | --- | --- |
-| `scaffold <name> [attr:type] [--spark]` | CRUD: model, migration, endpoints, services, requests, pages, templates | `azu generate scaffold Post title:string content:text published:bool` |
+| `scaffold <name> [attr:type] [--spark\|--inertia]` | CRUD: model, migration, endpoints, services, requests, pages, templates | `azu generate scaffold Post title:string content:text published:bool` |
 | `model <name> [attr:type]` | CQL model with its migration | `azu generate model User name:string email:string age:int32` |
 | `endpoint <name> [actions]` | Endpoints for the actions (index show new create edit update destroy) | `azu generate endpoint Users index show` |
 | `service <name> [method:return_type]` | Service class for business logic | `azu generate service UserService create:User update:User` |
@@ -236,10 +241,11 @@ azu undo --list
 | `channel <name>` | WebSocket channel served at /<name> | `azu generate channel Chat` |
 | `middleware <name> [--type authentication\|authorization\|logging\|cors\|rate_limiting\|custom]` | HTTP handler; the security types deny until configured | `azu generate middleware ApiGuard --type authentication` |
 | `validator <name> [--record RECORD]` | Custom validator class | `azu generate validator EmailValidator --record User` |
-| `mailer <name> [methods]` | Mailer with a job that delivers it | `azu generate mailer UserMailer welcome password_reset` |
+| `mailer <name> [emails]` | Azu::Mailer with a method and Jinja templates per email | `azu generate mailer User welcome password_reset` |
+| `feature <name> [--percentage N]` | Feature flag defined in src/initializers/features.cr | `azu generate feature new_checkout --percentage 10` |
 | `job <name> [param:type]` | JoobQ background job | `azu generate job EmailNotification user_id:int32 template:string` |
 | `joobq [--redis URL] [--queue NAME] [--workers N] [--no-example]` | JoobQ setup: initializer, configuration, worker | `azu generate joobq` |
-| `auth [--strategy session]` (authentication) | Sign up, sign in, sign out and a protected page (web projects) | `azu generate auth` |
+| `auth [--strategy session] [--social PROVIDERS]` (authentication) | Sign up, sign in, sign out and a protected page (web projects) | `azu generate auth` |
 | `validate` | Check the Jinja templates of the project; writes nothing | `azu generate validate` |
 
 Field types: `string`, `text`, `int32`, `integer`, `int64`, `float32`, `float64`, `float`, `bool`, `boolean`, `time`, `datetime`, `date`, `json`, `uuid`, `email`, `url`, `references`, `belongs_to`.

@@ -18,11 +18,18 @@ module AzuCLI
         validation_result = validate_scaffold_parameters
         return validation_result unless validation_result.success?
 
+        inertia = inertia_scaffold
+        return inertia if inertia.is_a?(Result)
+
         generated = scaffold_steps.compact_map do |component, (generators, output_dir)|
           next if should_skip_component?(component)
 
           generators.each { |generator| render_generator(generator, output_dir) }
           component
+        end
+        if inertia
+          inertia.render(".").each { |path| Logger.info("  #{path}") }
+          generated << "inertia pages (#{inertia.framework})"
         end
 
         Logger.info("✅ Scaffold generation completed")
@@ -33,6 +40,20 @@ module AzuCLI
         success("Generated scaffold #{@generator_name} successfully")
       rescue ex : Exception
         error("Scaffold generation failed: #{ex.message}")
+      end
+
+      # `--inertia`: the generator of the Inertia read side, an error when this project cannot take it, nil without the flag.
+      private def inertia_scaffold : Generators::InertiaScaffold | Result | Nil
+        return unless @inertia
+        return error("--inertia and --spark are two different scaffolds: choose one") if @spark
+        return error("Inertia scaffolds need a web project") if @api_only || !ProjectDetector.new.web_project?
+        return error("--skip is not supported for Inertia scaffolds: its pages need every layer") unless @skip_components.empty?
+        framework = Generators::InertiaScaffold.framework || return error("This is not an Inertia project (no azu/inertia, frontend/pages or @inertiajs package): create one with `azu new NAME --frontend inertia-react|inertia-vue|inertia-svelte`")
+        generator = Generators::InertiaScaffold.new(@generator_name, @attributes, framework)
+        generator.conflict.try { |message| return error(message) }
+        generator
+      rescue ex : ArgumentError
+        error(ex.message.to_s)
       end
 
       # The generators of each scaffold component with the directory they render into. The model
@@ -46,9 +67,14 @@ module AzuCLI
           steps["migration"] = {[Generators::Migration.new("create_#{Generators::Resource.plural(@generator_name)}", @attributes, table: Generators::Resource.plural(@generator_name)).as(Teeplate::FileTree)], Generators::Migration::OUTPUT_DIR}
         end
         endpoint_actions = @spark ? scaffold_actions.reject("index") : scaffold_actions
+        # The Inertia scaffold writes the reading endpoints and their pages itself.
+        endpoint_actions = Generators::InertiaScaffold::WRITES if @inertia
         steps["endpoint"] = {generators_for(endpoint_actions) { |action| Generators::Endpoint.new(@generator_name, action, type) }, Generators::Endpoint::OUTPUT_DIR}
         steps["service"] = {generators_for(Generators::Service::ACTIONS) { |action| Generators::Service.new(@generator_name, action, @attributes, broadcast: @spark) }, Generators::Service::OUTPUT_DIR}
         steps["request"] = {generators_for(scaffold_actions) { |action| Generators::Request.new(@generator_name, action, @attributes) }, Generators::Request::OUTPUT_DIR}
+
+        # The Inertia scaffold has no Jinja pages: its page components come from `inertia_scaffold`.
+        return steps if @inertia
 
         if @api_only
           steps["response"] = {generators_for(Generators::Response::ACTIONS) { |action| Generators::Response.new(@generator_name, action, @attributes) }, Generators::Response::OUTPUT_DIR}

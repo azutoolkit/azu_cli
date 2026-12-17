@@ -24,6 +24,7 @@ module AzuCLI
       property skip_components : Array(String) = [] of String
       property parse_error : String? = nil
       property spark : Bool = false
+      property inertia : Bool = false
       property demo_page : Bool = false
 
       def initialize
@@ -121,6 +122,9 @@ module AzuCLI
         if @spark && @generator_type != "scaffold"
           return error("--spark is supported by scaffold; use generate spark for a live component")
         end
+        if @inertia && @generator_type != "scaffold"
+          return error("--inertia is supported by scaffold")
+        end
         if @demo_page && !{"spark", "spark:component"}.includes?(@generator_type)
           return error("--page is supported by generate spark")
         end
@@ -175,6 +179,8 @@ module AzuCLI
           generate_scaffold
         when "mailer"
           generate_mailer
+        when "feature"
+          generate_feature
         when "channel"
           generate_channel
         when "auth", "authentication"
@@ -199,8 +205,11 @@ module AzuCLI
         parser.on("--queue NAME", "JoobQ queue name") { |v| @options["queue"] = v }
         parser.on("--workers N", "JoobQ workers per queue") { |v| @options["workers"] = v }
         parser.on("--no-example", "Skip the JoobQ example job and queue") { @options["no-example"] = "true" }
+        parser.on("--social PROVIDERS", "Authentication: social sign-in (github,google,microsoft,discord)") { |v| @options["social"] = v }
+        parser.on("--percentage N", "Feature flag: on for N% of the scopes asked about") { |v| @options["percentage"] = v }
 
         parser.on("--spark", "Generate a database-backed live CRUD scaffold") { @spark = true }
+        parser.on("--inertia", "Generate a scaffold whose pages are Inertia page components") { @inertia = true }
         parser.on("--page", "Include a runnable demo page for a Spark component") { @demo_page = true }
         parser.on("--api-only", "Generate API-only components") { @api_only = true }
         parser.on("--web-only", "Generate web-only components") { @web_only = true }

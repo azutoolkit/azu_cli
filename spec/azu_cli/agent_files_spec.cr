@@ -65,6 +65,14 @@ describe AzuCLI::AgentFiles do
     expect_raises(ArgumentError) { AzuCLI::AgentFiles.new("blog", "Blog", "desktop") }
   end
 
+  it "points a web and an api project at the installed libraries' docs, and a cli project at none" do
+    %w[web api].each do |kind|
+      guide = AzuCLI::AgentFiles.new("blog", "Blog", kind).agents_md
+      %w[lib/azu/docs/SUMMARY.md lib/cql/docs/SUMMARY.md lib/joobq/docs/SUMMARY.md].each { |path| guide.should contain(path) }
+    end
+    AzuCLI::AgentFiles.new("tool", "Tool", "cli").agents_md.should_not contain("lib/azu")
+  end
+
   it "keeps a file that exists unless forced" do
     in_tmp_project do |dir|
       File.write(File.join(dir, "AGENTS.md"), "mine\n")

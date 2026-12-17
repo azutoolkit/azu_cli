@@ -374,58 +374,39 @@ describe AzuCLI::Commands::Generate do
       end
     end
 
-    it "generates a mailer and its job, adds carbon and registers the queue" do
+    it "generates a mailer with a template pair per email" do
       TestHelpers::TestSetup.with_temp_project do |temp_project|
         temp_project.create_shard_yml
         temp_project.create_src_dir
-        Dir.mkdir_p("src/initializers")
-        File.write("src/initializers/joobq.cr", "require \"joobq\"\n")
 
         command = AzuCLI::Commands::Generate.new
-        command.parse_args(["mailer", "UserMailer"])
+        command.parse_args(["mailer", "UserMailer", "welcome"])
 
         TestHelpers::TestSetup.with_captured_output do |_|
           command.execute.success?.should be_true
         end
-        File.exists?("src/mailers/user_mailer.cr").should be_true
-        File.read("src/jobs/user_mailer_job.cr").should contain(%(@queue = "user_mailer"))
-        File.read("src/initializers/joobq.cr").should contain("register_job_type(UserMailerJob)")
-        AzuCLI::ShardFile.dependency?("carbon").should be_true
+        File.read("src/mailers/user_mailer.cr").should contain("def welcome(to : String) : Azu::Mail::Message")
+        File.exists?("public/templates/mailers/user/welcome.html.jinja").should be_true
+        File.exists?("public/templates/mailers/user/welcome.text.jinja").should be_true
+        Dir.exists?("src/jobs").should be_false
       end
     end
 
-    it "refuses an async mailer in a project without JoobQ, and writes nothing" do
+    it "refuses a mailer in a project whose azu has no azu/mail, and writes nothing" do
       TestHelpers::TestSetup.with_temp_project do |temp_project|
         temp_project.create_shard_yml
         temp_project.create_src_dir
-        shard = File.read("shard.yml")
+        Dir.mkdir_p("lib/azu/src/azu")
 
         command = AzuCLI::Commands::Generate.new
         command.parse_args(["mailer", "UserMailer"])
 
         TestHelpers::TestSetup.with_captured_output do |_|
           result = command.execute
-          result.exit_code.should eq(2)
-          result.error.to_s.should contain("azu generate joobq")
+          result.success?.should be_false
+          result.error.to_s.should contain("shards update azu")
         end
         Dir.exists?("src/mailers").should be_false
-        File.read("shard.yml").should eq(shard)
-      end
-    end
-
-    it "generates a mailer without a job with --skip job" do
-      TestHelpers::TestSetup.with_temp_project do |temp_project|
-        temp_project.create_shard_yml
-        temp_project.create_src_dir
-
-        command = AzuCLI::Commands::Generate.new
-        command.parse_args(["mailer", "Plain", "--skip", "job"])
-
-        TestHelpers::TestSetup.with_captured_output do |_|
-          command.execute.success?.should be_true
-        end
-        File.exists?("src/mailers/plain_mailer.cr").should be_true
-        Dir.glob("src/jobs/*").should be_empty
       end
     end
 

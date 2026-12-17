@@ -1,116 +1,95 @@
 ---
-description: Generate a Carbon message factory and an optional JoobQ delivery job with typed, serializable parameters.
+description: Generate an Azu::Mailer with one method and a pair of Jinja templates per email.
 ---
 
 # Mailer
 
+`azu generate mailer` writes a mailer on azu's `azu/mail`: a class with one method per email, an HTML and a
+text template for each, and the initializer that loads mail.
+
 ## Overview & visual demo
 
-Generate a Carbon message factory and optional JoobQ delivery job. The factory builds messages, Carbon handles transport, and the optional development hooks expose static previews and delivery outcomes in Mailers.
-
-<figure><img src="../assets/terminal-ui/10-generate-menu.png" alt="The generator picker includes the mailer generator"><figcaption><p>Select mailer or use the command directly.</p></figcaption></figure>
+<figure><img src="../assets/terminal-ui/12-generate-written.png" alt="azu generate after writing: the written files with line counts"><figcaption><p>After Enter, <code>azu g</code> lists the files it wrote and their line counts.</p></figcaption></figure>
 
 ```mermaid
 flowchart LR
-  A[UserMailer factory] --> B[Concrete Message]
-  B --> C[Configured Carbon adapter]
-  A --> D[Serializable delivery job]
-  D --> A
+  A["azu g mailer User welcome"] --> B["src/mailers/user_mailer.cr"]
+  A --> C["public/templates/mailers/user/welcome.html.jinja and .text.jinja"]
+  A --> D["src/initializers/mail.cr (once)"]
+  B --> E["UserMailer.new.welcome(to).deliver"]
+  E --> F["MAIL_URL: SMTP, or the log in development"]
 ```
+
+{% hint style="warning" %}
+The mailer needs an azu release that has `azu/mail`. With an older azu installed in `lib/`, the command stops,
+says so and writes nothing: update azu (`shards update azu`) and run it again.
+{% endhint %}
 
 ## Quickstart & command syntax
 
 ```bash
 azu g mailer User welcome password_reset
-azu g mailer Receipt receipt --skip job
 ```
 
-The generator adds `carbon` to `shard.yml` when the project does not have it (the file's other lines are kept); run `shards install` afterwards:
+| Argument or option | Meaning | Default |
+|---|---|---|
+| `name` | What the mailer mails about: `User` and `UserMailer` both give `UserMailer` | required |
+| `emails` | One method each: lower case letters, digits and underscores | `welcome` |
+| `--force` | Replace a mailer and templates that exist | off |
 
-```yaml
-dependencies:
-  carbon:
-    github: luckyframework/carbon
-    version: ~> 0.6.1
-```
-
-Asynchronous delivery (`*_later`) goes through JoobQ, so the project needs `src/initializers/joobq.cr`: without it the generator stops with exit code 2 and tells you to run `azu generate joobq` first or pass `--skip job`. With it, the generator appends the registration of the job and of its queue to that file:
+Send a message:
 
 ```crystal
-JoobQ::QueueFactory.register_job_type(UserMailerJob)
-JoobQ.config.queue_configs["user_mailer"] = {job_class_name: "UserMailerJob", workers: 1, throttle: nil}
+UserMailer.new.welcome("ada@example.com").deliver
 ```
 
-A JoobQ queue runs one job class, so every mailer has a queue of its own, named `<name>_mailer`.
+| Environment | Without `MAIL_URL` |
+|---|---|
+| development | the subject and recipients are written to the log |
+| test | messages are kept in memory: `Azu::Mail.deliveries` |
+| production, staging | the app refuses to start |
 
-| Argument/flag | Effect |
-| --- | --- |
-| `<name>` | Domain name such as `User`; the generator appends `Mailer` |
-| `[methods]` | One factory method per name; default `welcome` |
-| `--skip job` | Generate synchronous delivery only |
-| `--dry-run`, `--check`, `--yes`, `--force` | Shared preview, compilation and overwrite controls |
-
-```crystal
-message = UserMailer.new.welcome(
-  to: Carbon::Address.new("Recipient", "user@example.com"),
-  params: {"name" => "Ada"}
-)
-message.deliver
-UserMailer.new.welcome_later(to: Carbon::Address.new("user@example.com"), name: "Ada")
-```
-
-Named keyword values are converted to `Hash(String, String)` before enqueueing. The job stores the raw email address, not its formatted display name. It reconstructs the same message factory call with `params: @params`.
-
-### Delivery configuration
-
-Each factory contains an abstract `Delivery < Carbon::Email` configuration base and a concrete `Message < Delivery`. Configure the base from the application initializer:
-
-```crystal
-require "../mailers/user_mailer"
-UserMailer::Delivery.configure do |settings|
-  settings.adapter = Carbon::DevAdapter.new
-end
-```
-
-The generated development default uses Carbon's in-memory adapter. In production, supply an installed transport adapter explicitly; the generator does not silently discard production email through the development adapter. `MAILER_FROM_EMAIL` and `MAILER_FROM_NAME` configure the sender.
+Set `MAIL_URL=smtp://user:password@host:587` (or `smtps://`) and `MAIL_FROM="App <noreply@example.com>"` to
+deliver. In a project with JoobQ, `src/initializers/mail.cr` has the two lines to uncomment for
+`deliver_later`.
 
 ## Realistic output
 
 ```text
 src/mailers/user_mailer.cr
-src/jobs/user_mailer_job.cr
+public/templates/mailers/user/welcome.html.jinja
+public/templates/mailers/user/welcome.text.jinja
+public/templates/mailers/user/password_reset.html.jinja
+public/templates/mailers/user/password_reset.text.jinja
+src/initializers/mail.cr          once; later mailers leave it alone
+.env.example                      MAIL_URL and MAIL_FROM, commented, once
 ```
 
-*Files produced by `azu g mailer User welcome password_reset`; the second file defines `UserMailerJob`.*
-
+{% code title="src/mailers/user_mailer.cr" %}
 ```crystal
-abstract class Delivery < Carbon::Email
-end
-
-class Message < Delivery
-  getter to : Array(Carbon::Address)
-  getter from : Carbon::Address
-  getter subject : String
-  getter text_body : String
-  getter html_body : String
-
-  def initialize(@to, @from, @subject, @text_body, @html_body)
+class UserMailer < Azu::Mailer
+  def welcome(to : String) : Azu::Mail::Message
+    mail to: to, subject: "Welcome", template: "mailers/user/welcome", data: {email: to}
   end
 end
 ```
+{% endcode %}
 
-*The generated factory's nested delivery and message classes. The concrete class satisfies Carbon's abstract contract.*
+Add parameters to a method and pass them in `data:`; the templates read them by name. The HTML template is
+escaped like a page.
 
 ## Do's and don'ts
 
 {% hint style="success" %}
-Keep message composition in the factory, delivery configuration in initializers, and retry scheduling in the job. The generated application loads synchronous mailers even when no delivery job is generated.
+Do write both templates. A message with an HTML and a text body is read by every mail client.
 {% endhint %}
 
-{% hint style="warning" %}
-Replace the starter `render_text` and `render_html` bodies before sending customer email. Configure a real production adapter; generating the files does not configure an email service. The preview method returns a message for development tooling and does not mount an HTTP route.
+{% hint style="danger" %}
+Don't put SMTP credentials in a file you commit. `MAIL_URL` belongs in the environment or the git-ignored
+`.env`.
 {% endhint %}
 
-{% hint style="info" %}
-`User` and `UserMailer` both give `UserMailer`. `--force` replaces existing files; customize generated mailers after generating them.
-{% endhint %}
+## See also
+
+- [Mail reference](https://github.com/azutoolkit/azu/blob/master/docs/reference/api/mail.md)
+- [JoobQ](joobq.md)

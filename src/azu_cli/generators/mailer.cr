@@ -1,80 +1,126 @@
-require "teeplate"
-
 module AzuCLI
   module Generate
-    # Mailer generator for email functionality using Carbon
-    # Carbon: https://github.com/luckyframework/carbon
-    class Mailer < Teeplate::FileTree
-      directory "#{__DIR__}/../templates/mailer"
-      OUTPUT_DIR = "."
+    # `azu generate mailer User welcome password_reset`: an `Azu::Mailer` (azu's `require "azu/mail"`), one
+    # method and one pair of Jinja templates per email, and the initializer that loads mail.
+    #
+    #   src/mailers/user_mailer.cr
+    #   public/templates/mailers/user/welcome.html.jinja
+    #   public/templates/mailers/user/welcome.text.jinja
+    #   src/initializers/mail.cr
+    class Mailer
+      OUTPUT_DIR  = "."
+      INITIALIZER = "src/initializers/mail.cr"
+      NAME        = /\A[A-Za-z][A-Za-z0-9_]*\z/
+      ACTION      = /\A[a-z][a-z0-9_]*\z/
+      # Methods an `Azu::Mailer` already has, and Crystal keywords a method cannot be named.
+      RESERVED = %w(mail initialize default default_from default_reply_to class def end if unless else elsif case when
+        while until do begin rescue ensure return next break yield self super nil true false in of then require
+        include extend module struct enum alias macro fun lib union abstract private protected typeof sizeof select)
 
-      property name : String
-      property methods : Array(String)
-      property snake_case_name : String
-      property camel_case_name : String
-      property async : Bool
+      getter name : String
+      getter methods : Array(String)
+      getter snake_case_name : String
+      getter camel_case_name : String
+      getter? async : Bool
 
-      def initialize(@name : String, @methods : Array(String) = [] of String, @async : Bool = true)
-        # "UserMailer" and "User" both give UserMailer, not UserMailerMailer.
-        base = @name.rchop("Mailer").presence || @name
-        @snake_case_name = base.underscore
-        @camel_case_name = base.camelcase
-        @methods = ["welcome"] if @methods.empty?
+      # *name* is `User` or `UserMailer`; *async* adds the `deliver_later` notes (the project has JoobQ).
+      def initialize(name : String, methods : Array(String) = [] of String, @async : Bool = true)
+        raise ArgumentError.new("#{name.inspect} is not a mailer name: letters, digits and underscores, starting with a letter") unless name.matches?(NAME)
+        base = name.underscore.chomp("_mailer").chomp("mailer").presence || raise ArgumentError.new("Name the mailer after what it mails about, for example `User`")
+        @name = name
+        @snake_case_name = "#{base}_mailer"
+        @camel_case_name = @snake_case_name.camelcase
+        @methods = methods.empty? ? ["welcome"] : methods.uniq
+        @methods.each do |method|
+          raise ArgumentError.new("#{method.inspect} is not an email name: lower case letters, digits and underscores, starting with a letter") unless method.matches?(ACTION)
+          raise ArgumentError.new("#{method} cannot be an email name: it is a Crystal keyword or a method every mailer has") if RESERVED.includes?(method)
+        end
       end
 
-      # "password_reset" is mailed as "Password Reset".
-      def subject_for(method_name : String) : String
-        method_name.split("_").map(&.capitalize).join(" ")
+      # The folder of this mailer's templates below `public/templates`.
+      def template_folder : String
+        "mailers/#{snake_case_name.chomp("_mailer")}"
       end
 
-      # Teeplate renders these (it never calls a `filter`). Without async delivery (`--skip job`) nothing
-      # enqueues the mailer job, so its file is not written.
-      def rendered_file_entries
-        file_entries.reject { |entry| !@async && entry.path.to_s.starts_with?("src/jobs/") }
+      def subject(method : String) : String
+        method.split('_').join(' ').capitalize
       end
 
-      # Check if async delivery is enabled
-      def async_enabled? : Bool
-        @async
+      # Path => content of everything the generator writes, the initializer aside.
+      def files : Hash(String, String)
+        files = {"src/mailers/#{snake_case_name}.cr" => mailer_source}
+        methods.each do |method|
+          files["public/templates/#{template_folder}/#{method}.html.jinja"] = html_template(method)
+          files["public/templates/#{template_folder}/#{method}.text.jinja"] = text_template(method)
+        end
+        files
       end
 
-      # Get template names for generation
-      def template_names : Array(String)
-        @methods
+      # Writes the files below *output_dir* and returns the paths written. Refuses to replace a file unless
+      # *force*. The initializer is written once and left alone after that.
+      def render(output_dir : String, force : Bool = false) : Array(String)
+        files = self.files
+        existing = files.keys.select { |path| File.exists?(File.join(output_dir, path)) }
+        raise ArgumentError.new("#{existing.join(", ")} already exist#{existing.size == 1 ? "s" : ""}: pass --force to replace") unless existing.empty? || force
+
+        files[INITIALIZER] = initializer_source unless File.exists?(File.join(output_dir, INITIALIZER))
+        files.each do |path, content|
+          target = File.join(output_dir, path)
+          Dir.mkdir_p(File.dirname(target))
+          File.write(target, content)
+        end
+        files.keys
       end
 
-      CARBON_VERSION    = "~> 0.6.1"
-      JOOBQ_INITIALIZER = "src/initializers/joobq.cr"
-
-      def job_class_name : String
-        "#{@camel_case_name}MailerJob"
+      def mailer_source : String
+        String.build do |io|
+          io << "# Emails about " << snake_case_name.chomp("_mailer").tr("_", " ") << ". Each method builds a message from the templates in\n"
+          io << "# public/templates/" << template_folder << "/ (`<email>.html.jinja` and `<email>.text.jinja`).\n#\n"
+          io << "#   " << camel_case_name << ".new." << methods.first << "(\"ada@example.com\").deliver\n"
+          io << "#   " << camel_case_name << ".new." << methods.first << "(\"ada@example.com\").deliver_later # needs azu/mail/joobq\n" if async?
+          io << "#\n# The sender is MAIL_FROM unless a `default from:` line names one here.\n"
+          io << "class " << camel_case_name << " < Azu::Mailer\n"
+          methods.each_with_index do |method, index|
+            io << '\n' unless index.zero?
+            io << "  def " << method << "(to : String) : Azu::Mail::Message\n"
+            io << "    mail to: to, subject: " << subject(method).inspect << ", template: " << "#{template_folder}/#{method}".inspect << ", data: {email: to}\n"
+            io << "  end\n"
+          end
+          io << "end\n"
+        end
       end
 
-      # A JoobQ queue runs one job class, so every mailer has a queue of its own.
-      def queue_name : String
-        "#{@snake_case_name}_mailer"
+      def html_template(method : String) : String
+        <<-JINJA
+        <!doctype html>
+        <html>
+          <body>
+            <h1>#{subject(method)}</h1>
+            <p>This message was sent to {{ email }}.</p>
+          </body>
+        </html>
+
+        JINJA
       end
 
-      # The lines that make a worker run the mailer's queue.
-      def queue_registration : String
+      def text_template(method : String) : String
+        <<-JINJA
+        #{subject(method)}
+
+        This message was sent to {{ email }}.
+
+        JINJA
+      end
+
+      def initializer_source : String
         <<-CRYSTAL
+        # Mail: where it goes is MAIL_URL (smtp://user:password@host:587, smtps://..., log: or memory:) and who
+        # it is from is MAIL_FROM. Without MAIL_URL mail is written to the log in development, kept in memory
+        # in tests (Azu::Mail.deliveries), and a production boot is refused.
+        require "azu/mail"
+        #{async? ? %(# Queued delivery (`deliver_later`): uncomment, and add to the JoobQ configuration\n#   queue "mail", 2, Azu::Mail::DeliveryJob\n# require "azu/mail/joobq") : "# Queued delivery (`deliver_later`) needs JoobQ: azu generate joobq"}
 
-          # #{@camel_case_name}Mailer delivers `*_later` mail through this queue.
-          JoobQ::QueueFactory.register_job_type(#{job_class_name})
-          JoobQ.config.queue_configs[#{queue_name.inspect}] = {job_class_name: #{job_class_name.inspect}, workers: 1, throttle: nil}
-
-          CRYSTAL
-      end
-
-      # Registers the job and its queue in the JoobQ initializer, once. False when there is no initializer.
-      def register_queue(initializer : String = JOOBQ_INITIALIZER) : Bool
-        return false unless File.exists?(initializer)
-
-        text = File.read(initializer)
-        return true if text.includes?("register_job_type(#{job_class_name})")
-
-        File.write(initializer, text.rstrip + "\n" + queue_registration)
-        true
+        CRYSTAL
       end
     end
   end

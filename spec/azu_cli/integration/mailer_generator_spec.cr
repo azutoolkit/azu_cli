@@ -4,25 +4,33 @@ require "../../support/integration_helpers"
 include IntegrationHelpers
 
 describe "Mailer Generator E2E" do
-  it "generates mailer, compiles, and sends" do
+  it "generates a mailer, its templates and the mail initializer" do
     with_temp_project("testapp", "web") do |project_path|
-      # Generate mailer
-      result = run_generator("generate mailer Welcome user_name:string", project_path)
+      # The installed azu decides: give the project one that has azu/mail, whatever release `azu new` installed
+      FileUtils.mkdir_p(File.join(project_path, "lib/azu/src/azu/mail"))
+      File.write(File.join(project_path, "lib/azu/src/azu/mail/mail.cr"), "")
+      result = run_generator("generate mailer Welcome welcome reminder", project_path)
       result.success?.should be_true
 
-      # Verify mailer files created
-      file_exists?(project_path, "src/mailers/welcome_mailer.cr").should be_true
-      file_exists?(project_path, "src/jobs/welcome_mailer_job.cr").should be_true
+      mailer = read_file(project_path, "src/mailers/welcome_mailer.cr").not_nil!
+      mailer.should contain("class WelcomeMailer < Azu::Mailer")
+      mailer.should contain("def reminder(to : String) : Azu::Mail::Message")
+      file_exists?(project_path, "public/templates/mailers/welcome/reminder.html.jinja").should be_true
+      file_exists?(project_path, "public/templates/mailers/welcome/reminder.text.jinja").should be_true
+      read_file(project_path, "src/initializers/mail.cr").not_nil!.should contain(%(require "azu/mail"))
+      read_file(project_path, ".env.example").not_nil!.should contain("# MAIL_URL=")
+    end
+  end
 
-      # Verify content of generated files
-      mailer_content = read_file(project_path, "src/mailers/welcome_mailer.cr").not_nil!
-      mailer_content.should contain("class WelcomeMailer")
-      mailer_content.should contain("Carbon::Email")
-      mailer_content.should contain("def welcome")
-
-      job_content = read_file(project_path, "src/jobs/welcome_mailer_job.cr").not_nil!
-      job_content.should contain("struct WelcomeMailerJob")
-      job_content.should contain("include JoobQ::Job")
+  it "refuses, writing nothing, when the installed azu has no azu/mail" do
+    with_temp_project("testapp", "web") do |project_path|
+      FileUtils.rm_rf(File.join(project_path, "lib/azu/src/azu/mail"))
+      FileUtils.mkdir_p(File.join(project_path, "lib/azu/src/azu"))
+      result = run_generator("generate mailer Welcome welcome", project_path)
+      result.success?.should be_false
+      (result.output + result.error).should contain("no `azu/mail`")
+      file_exists?(project_path, "src/mailers/welcome_mailer.cr").should be_false
+      file_exists?(project_path, "src/initializers/mail.cr").should be_false
     end
   end
 end
