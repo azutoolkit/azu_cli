@@ -43,8 +43,10 @@ module AzuCLI
       @csrf_secret : String?
       @inertia_secret : String?
 
-      # The azu release line that has `azu/vite` and `azu/inertia`; only a Vite frontend asks for it.
-      VITE_AZU_VERSION = "~> 1.6"
+      # The azu requirement of every generated project. 1.6.0 is the first release with `azu/mail` and
+      # `azu/features` (the mailer and feature generators refuse an azu without them) and with `azu/vite` and
+      # `azu/inertia` (the `--frontend` projects).
+      AZU_VERSION = "~> 1.6"
 
       def initialize(@project : String, @module_name : String, @author : String, @email : String,
                      @license : String = "MIT", @project_type : String = "web",
@@ -77,7 +79,7 @@ module AzuCLI
       end
 
       def azu_version : String
-        vite? ? VITE_AZU_VERSION : "~> 1.5"
+        AZU_VERSION
       end
 
       # Writes the node side of a Vite frontend into the rendered project; nothing for the default.

@@ -73,7 +73,7 @@ Generated web apps use **daisyUI + Tailwind CSS**, with ready-to-run local style
 ```bash
 azu new my_app --docker               # Dockerfile + .dockerignore (production image, non-root, /health check)
 azu new my_app --no-ci                # skip the GitHub Actions workflow
-azu new my_app --frontend inertia-react   # Vite + Inertia 3 (needs Node 22+ and azu ~> 1.6)
+azu new my_app --frontend inertia-react   # Vite + Inertia 3 (needs Node 22+)
 ```
 
 `scripts/e2e_generated_app.sh` (CI) and `scripts/e2e_docker.sh` (needs a docker daemon) build and boot generated projects.
