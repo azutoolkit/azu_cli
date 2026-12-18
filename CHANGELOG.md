@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v0.1.74
+
 - Changed: `azu generate joobq` and new projects no longer set JoobQ's `timeout` (`config.timeout`, YAML
   `timeout:`), which JoobQ 0.8 deprecates: Core never enforced it and warned at boot.
 
