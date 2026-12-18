@@ -162,7 +162,7 @@ jobs:
       - name: Install system dependencies
         run: |
           apt-get update
-          apt-get install -y libreadline-dev libevent-dev libssl-dev libxml2-dev libyaml-dev libgmp-dev libsqlite3-dev
+          apt-get install -y libreadline-dev libevent-dev libssl-dev libxml2-dev libyaml-dev libgmp-dev libsqlite3-dev python3
       - uses: actions/download-artifact@v4
         with:
           name: azu-cli-1.22.1
@@ -177,6 +177,8 @@ jobs:
             echo "::endgroup::"
           done
           exit $status
+      - name: The generator pages show what the generators write
+        run: python3 scripts/check_generator_docs.py
 
   spark-browser:
     name: generated Spark app (Chromium, SQLite)

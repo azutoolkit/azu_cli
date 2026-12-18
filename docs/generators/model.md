@@ -72,8 +72,8 @@ azu g model post title:string --skip-tests          # no migration; you write it
 | `float64`, `float`   | `Float64`    | `column :name, Float64`                     |
 | `bool`, `boolean`    | `Bool`       | `boolean :name, default: false`             |
 | `time`, `datetime`   | `Time`       | `column :name, Time`                        |
-| `date`               | `Date`       | `column :name, Date`                        |
-| `uuid`               | `UUID`       | `column :name, UUID`                        |
+| `date`               | `Time`       | `date :name`                                |
+| `uuid`               | `UUID`       | `text :name`, read with `CQL::UUIDConverter` |
 | `json`               | `JSON::Any`  | `column :name, JSON::Any`                   |
 | `references`, `belongs_to` | `Int64` | `column :name_id, Int64`, plus a `belongs_to` and a foreign key |
 
@@ -86,7 +86,8 @@ azu g model post title:string --skip-tests          # no migration; you write it
 | `:index`              | `index: true` on the column                                             |
 | `:required`           | Accepted. Columns are `NOT NULL` already, so it changes nothing         |
 | `:ref:<table>`        | Foreign key to `<table>`'s `id`, with no `belongs_to` in the model      |
-| `comments:has_many`   | An association, no column: `has_many :comments, Comment, foreign_key: :post_id` |
+
+There is no `has_many` type: write the association in the model yourself.
 
 `post_id:references` and `post_id:int64:ref:posts` look alike, but only `references` gives the model a `belongs_to`.
 
@@ -170,7 +171,7 @@ end
 ```
 {% endcode %}
 
-*The `belongs_to` line comes from the `references` type. The migration gets a `foreign_key [:post_id], references: :posts` line.*
+*The `belongs_to` line comes from the `references` type. The migration gets a `foreign_key [:post_id], references: :posts, references_columns: [:id]` line.*
 
 ## Do's and don'ts
 
@@ -191,7 +192,7 @@ Put validations in the request contracts (`azu g request`), not in the model. Th
 {% endhint %}
 
 {% hint style="warning" %}
-`azu g model` doesn't check types. An unknown type such as `decimal` becomes `String` without a message. `azu g scaffold` rejects unknown types; the model generator does not.
+An unknown type such as `decimal` is refused with exit code 2, before anything is written.
 {% endhint %}
 
 {% hint style="danger" %}

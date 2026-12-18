@@ -245,7 +245,7 @@ dependencies:
     version: ">= 1.6.1, < 2.0"
   cql:
     github: azutoolkit/cql
-    version: ~> 1.1
+    version: ">= 1.2.1, < 2.0"
   session:
     github: azutoolkit/session
     version: ~> 1.1

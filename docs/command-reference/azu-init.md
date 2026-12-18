@@ -35,7 +35,7 @@ dependencies:
     version: ">= 1.6.1, < 2.0"
   cql:
     github: azutoolkit/cql
-    version: ~> 1.1
+    version: ">= 1.2.1, < 2.0"
   sqlite3:
     github: crystal-lang/crystal-sqlite3
     version: ~> 0.24.0

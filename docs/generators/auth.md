@@ -86,9 +86,10 @@ src/middleware/authentication.cr
 src/models/user.cr
 src/pages/account/, registrations/, sessions/
 src/requests/account/, registrations/, sessions/, bytesize_predicate.cr
-src/services/auth_throttle.cr
+src/services/auth_telemetry.cr, auth_throttle.cr
 spec/services/auth_throttle_spec.cr
 public/templates/blog/account/, registrations/, sessions/   (.jinja)
+public/templates/helpers/_sections.jinja   changed: an Account link in the navigation
 ```
 {% endcode %}
 
@@ -167,6 +168,10 @@ Session.configure do |config|
   config.timeout = 8.hours
   config.store = Session::CookieStore(UserSession).new
 end
+
+{% if @top_level.has_constant?("Azu") && Azu.has_constant?("Dev") && Azu::Dev.has_constant?("IntegrationEvents") %}
+  Azu::Dev::IntegrationEvents.sessions("cookie")
+{% end %}
 ```
 {% endcode %}
 
@@ -174,6 +179,8 @@ end
 
 {% code title="src/endpoints/sessions/create_endpoint.cr" %}
 ```crystal
+require "../../services/auth_telemetry"
+
 module Blog
   struct Sessions::CreateEndpoint
     include Azu::Endpoint(Sessions::CreateRequest, Azu::Response::Empty)
@@ -185,13 +192,18 @@ module Blog
       email = create_request.email.strip.downcase
       throttle_login!(email)
       unless user = authenticate(email, create_request.password)
+        AzuAuthTelemetry.record("sign-in", "rejected")
         Session.session.flash["error"] = "Invalid email or password"
         return redirect to: "/login", status: 303
       end
 
       Session.session.current_session.user_id = user.id
       Session.session.regenerate_id # a new session id, so a planted one is worthless (session fixation)
+      AzuAuthTelemetry.record("sign-in", "accepted")
       redirect to: "/account", status: 303
+    rescue ex : Azu::Response::RateLimitError
+      AzuAuthTelemetry.record("sign-in", "throttled")
+      raise ex
     end
   end
 end

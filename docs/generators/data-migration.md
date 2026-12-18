@@ -84,24 +84,24 @@ class BackfillUserSlugs < CQL::Migration(20261027210011_i64)
     # Transform data here
     # Example: Update existing records
     puts "Running data migration: BackfillUserSlugs"
-    
+
     # TODO: Add your data transformation logic here
     # Example:
     # User.where(role: nil).update_all(role: "user")
     # puts "Updated #{User.where(role: "user").count} users with default role"
-    
+
     puts "✓ Data migration completed: BackfillUserSlugs"
   end
 
   def down
     # Rollback data changes here
     puts "Rolling back data migration: BackfillUserSlugs"
-    
+
     # TODO: Add your rollback logic here
     # Example:
     # User.where(role: "user").update_all(role: nil)
     # puts "Rolled back user roles"
-    
+
     puts "✓ Data migration rollback completed: BackfillUserSlugs"
   end
 end

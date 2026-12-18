@@ -70,12 +70,11 @@ Every generated job uses the queue `default`, three retries and a one-day expiry
 
 {% code title="src/initializers/joobq.cr" %}
 ```crystal
-# JoobQ's Redis store reads REDIS_HOST, REDIS_PORT and REDIS_PASS. REDIS_URL (`azu jobs:worker` sets it) supplies the
-# ones that are not set; this runs before JoobQ builds a store, so enqueue, delay and the workers share one Redis.
-redis = URI.parse(ENV["REDIS_URL"]? || "redis://localhost:6379")
-ENV["REDIS_HOST"] ||= redis.host || "localhost"
-redis.port.try { |port| ENV["REDIS_PORT"] ||= port.to_s }
-redis.password.try { |password| ENV["REDIS_PASS"] ||= password }
+# JoobQ reads REDIS_URL directly, preserving its database, credentials and TLS.
+# Environment configuration wins over the generated development default.
+unless ENV["REDIS_URL"]? || ENV["REDIS_HOST"]?
+  ENV["REDIS_URL"] = "redis://localhost:6379"
+end
 
 require "joobq"
 require "../jobs/**"
@@ -84,7 +83,7 @@ require "../jobs/**"
 JoobQ::QueueFactory.register_job_type(ExampleJob)
 # JoobQ::QueueFactory.register_job_type(EmailJob)
 
-environment = ENV["CRYSTAL_ENV"]? || "development"
+environment = ENV["JOOBQ_ENV"]? || ENV["CRYSTAL_ENV"]? || "development"
 config_file = "config/joobq.#{environment}.yml"
 
 if File.exists?(config_file)
@@ -98,7 +97,7 @@ else
     config.timeout = 30.seconds
     config.time_location = "UTC"
     config.worker_batch_size = 50
-    config.rest_api_enabled = true
+    config.rest_api_enabled = false
   end
   # JoobQ.forge starts the queues listed in queue_configs
   JoobQ.config.queue_configs["default"] = {job_class_name: "ExampleJob", workers: 3, throttle: nil}
@@ -130,20 +129,10 @@ joobq:
     default:
       job_class: "ExampleJob"
       workers: 3
-
-    # Example: Email queue
-    # email:
-    #   job_class: "EmailJob"
-    #   workers: 3
-
-    # Example: Mailer queue
-    mailers:
-      job_class: "MailerJob"
-      workers: 2
 ```
 {% endcode %}
 
-*The development config. The `mailers` queue names a `MailerJob` the generator does not write: point it at a job you have, or delete it. The production and test files list more sample queues in the same way.*
+*The development config, up to its queues; `--no-example` leaves `queues: {}`. The rest of the file sets middleware, error monitoring, features, Redis and pipelining.*
 
 {% code title="src/worker.cr" %}
 ```crystal
@@ -156,12 +145,7 @@ require "./jobs/**"
 
 Log.info { "Starting JoobQ workers for queues: #{JoobQ.queues.keys.join(", ")}" }
 
-{Signal::INT, Signal::TERM}.each do |signal|
-  signal.trap do
-    Log.info { "Stopping JoobQ workers" }
-    exit
-  end
-end
+# JoobQ.forge installs signal handlers and drains jobs before exiting.
 
 # Starts the queues and blocks
 JoobQ.forge
