@@ -148,21 +148,25 @@ module AzuCLI
         end
       end
 
-      # Extract column names from migration name
+      # The columns the migration changes: the fields given (`avatar_url:string`), else the words of the name between
+      # the verb and the table, one column per `_and_` (`add_avatar_url_and_bio_to_users` is avatar_url and bio).
       def column_names : Array(String)
-        case migration_type
-        when "add_columns", "remove_columns", "change_columns"
-          # Extract column names from "AddXToY" or "add_x_to_y"
-          parts = @snake_case_name.split(/_/)
-          if parts.size >= 3 && parts[-2] == "to"
-            # For "add_name_and_email_to_users", extract ["name", "email"]
-            parts[1..-3].reject { |part| part == "and" }
-          else
-            @attributes.keys
-          end
-        else
-          @attributes.keys
-        end
+        return @attributes.keys unless @attributes.empty?
+
+        columns_from_name
+      end
+
+      # The words between the verb and the table cut at the last separator, as `NAME_PREFIXES` finds the table.
+      COLUMNS_IN_NAME = {
+        "add_columns"    => /\Aadd_(.+)_to_/,
+        "remove_columns" => /\Aremove_(.+)_from_/,
+        "change_columns" => /\Achange_(.+)_in_/,
+      }
+
+      private def columns_from_name : Array(String)
+        pattern = COLUMNS_IN_NAME[migration_type]? || return [] of String
+        middle = @snake_case_name.match(pattern).try(&.[1]) || return [] of String
+        middle.split("_and_").reject(&.empty?)
       end
 
       # Convert name to snake_case for file naming
