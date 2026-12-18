@@ -2,6 +2,28 @@
 
 ## Unreleased
 
+- Changed: generated migrations have one reversible `change` method (CQL 1.2's `create_table`, `change_table`,
+  `add_column`, `remove_column`, `add_index`, `remove_index`, `drop_table`) instead of `up` and `down`.
+  `azu db:rollback` undoes it; rolling back a `drop_table` or a `change_column` without `from:` raises CQL's
+  `IrreversibleMigration`, as the generated comment says.
+- Changed: `azu db:migrate` and `azu db:rollback` regenerate `src/db/schema.cr` from the database when it is
+  declared with `Azu::CQL.schema` (CQL's schema dump under the same declaration), so hand edits to that file are
+  replaced. A schema file written another way is left alone.
+- Changed: `azu db:create`, `db:drop` and `db:reset` on PostgreSQL and MySQL run CQL's `CQL::Database.create` /
+  `.drop` in a script compiled in the project instead of SQL of the CLI's own. CQL refuses to drop a database in
+  production unless `CQL_ALLOW_DESTRUCTIVE=1` is set. SQLite is unchanged (the file).
+- Changed: new projects depend on cql `>= 1.2.1, < 2.0` (`Generate::Project::CQL_VERSION`). A project generated
+  earlier pins cql `~> 1.1`: there `azu generate` refuses to write a migration (model, migration, scaffold, auth,
+  api_resource) and `db:create`/`db:drop` on PostgreSQL or MySQL refuse, both saying to require that version and run
+  `shards update cql`; `db:migrate` keeps the schema file as it is until cql is updated.
+- Changed: `db:drop` on PostgreSQL ends the other sessions with `DROP DATABASE ... WITH (FORCE)`, which needs
+  PostgreSQL 13 or later. A script's error is printed as CQL's message, without a trace.
+- Changed: `remove_index_from_<table>` migrations find an index by CQL's derived name, `idx_<table>_<column>`. An
+  index an older `add_index_to_<table>` migration made is named `<column>_idx`: name it
+  (`remove_index :posts, :slug, name: :slug_idx`), as the generated comment says.
+- Fixed: `db:verify` and `db:migrate --test-rollback` (which apply and roll back a migration to test it) no longer
+  rewrite `src/db/schema.cr`; only `db:migrate` and `db:rollback` do.
+
 ## v0.1.68
 
 - Changed: the 28 sections that the 0.1.67 release stamped with its own version carry the releases that shipped

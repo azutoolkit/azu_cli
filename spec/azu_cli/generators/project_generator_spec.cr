@@ -288,7 +288,7 @@ describe AzuCLI::Generate::Project do
       AzuCLI::Generate::Project.new("myapp", "MyApp", "John Doe", "john@example.com").render(test_dir)
 
       shard = File.read(File.join(test_dir, "shard.yml"))
-      shard.should match(/cql:\n    github: azutoolkit\/cql\n    version: ~> 1\.1\n/)
+      shard.should match(/cql:\n    github: azutoolkit\/cql\n    version: ">= 1\.2\.1, < 2\.0"\n/)
       # ~> 1.1: the stray v1.0.32 tag (a pull-request merge ref) is below it, the session expiry and secret fixes are in it.
       shard.should match(/session:\n    github: azutoolkit\/session\n    version: ~> 1\.1\n/)
       File.read(File.join(test_dir, "src", "myapp.cr")).should contain(%(require "./channels/**"))

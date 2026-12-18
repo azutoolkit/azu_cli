@@ -177,11 +177,6 @@ module AzuCLI
 
       DATABASE_NAME = /\A[A-Za-z0-9_][A-Za-z0-9_.\-]*\z/
 
-      # The database name as an identifier of the adapter's SQL (the name is data: it is never spliced in bare).
-      protected def quoted_database(name : String) : String
-        @adapter == "mysql" ? "`#{name.gsub("`", "``")}`" : %("#{name.gsub("\"", "\"\"")}")
-      end
-
       # Get connection URL for database server (without database name)
       protected def server_connection_url : String
         case @adapter
@@ -209,13 +204,6 @@ module AzuCLI
           "sqlite3:#{sqlite_path(db)}"
         else
           raise "Unsupported database adapter: #{@adapter}"
-        end
-      end
-
-      # Execute SQL on server connection
-      protected def execute_on_server(sql : String, *args)
-        ::DB.open(server_connection_url) do |db|
-          db.exec(sql, *args)
         end
       end
 
@@ -301,6 +289,12 @@ module AzuCLI
         path = sqlite_path(db_name)
         Dir.mkdir_p(File.dirname(path))
         File.touch(path)
+      end
+
+      # The file and what SQLite keeps beside it (as CQL's own drop does)
+      protected def drop_sqlite_database(db_name : String) : Nil
+        path = sqlite_path(db_name)
+        [path, "#{path}-wal", "#{path}-shm", "#{path}-journal"].each { |file| File.delete?(file) }
       end
 
       # Get migrations directory

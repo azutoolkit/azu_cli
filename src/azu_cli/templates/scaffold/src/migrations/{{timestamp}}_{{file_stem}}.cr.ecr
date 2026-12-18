@@ -21,105 +21,48 @@ require "cql"
 <% end -%>
 # Generated at <%= Time.utc %>
 class <%= migration_class_name %> < CQL::Migration(<%= timestamp.to_i64 %>_i64)
-  def up
+  # `change` runs forward on `azu db:migrate` and is undone, last step first, on `azu db:rollback`.
+  def change
 <% if migration_type == "create_table" -%>
-<%= table_definition("    ", "schema.") %>
-    schema.<%= table_name %>.create!
+<%= table_definition("    ", "create_") %>
 <% elsif migration_type == "add_columns" -%>
-    # Add columns to <%= table_name %> table
-    schema.alter :<%= table_name %> do
 <% column_names.each do |col| -%>
-      add_column :<%= col %>, <%= Field.new(col, attributes[col]? || "String").crystal_type %>
+    add_column :<%= table_name %>, :<%= col %>, <%= Field.new(col, attributes[col]? || "String").crystal_type %>, null: true
 <% end -%>
-    end
 <% elsif migration_type == "remove_columns" -%>
-    # Remove columns from <%= table_name %> table
-    schema.alter :<%= table_name %> do
+    # The type makes the removal reversible: a rollback adds the column back (empty).
 <% column_names.each do |col| -%>
-      drop_column :<%= col %>
+    remove_column :<%= table_name %>, :<%= col %>, <%= Field.new(col, attributes[col]? || "String").crystal_type %>
 <% end -%>
-    end
 <% elsif migration_type == "change_columns" -%>
-    # Change columns in <%= table_name %> table
-    schema.alter :<%= table_name %> do
+    # Add `from: OldType` to make this reversible; without it, a rollback raises CQL::IrreversibleMigration.
 <% column_names.each do |col| -%>
-      change_column :<%= col %>, <%= Field.new(col, attributes[col]? || "String").crystal_type %>
+    change_column :<%= table_name %>, :<%= col %>, <%= Field.new(col, attributes[col]? || "String").crystal_type %>
 <% end -%>
-    end
 <% elsif migration_type == "drop_table" || migration_type == "delete_table" -%>
-    # Drop <%= table_name %> table
-    schema.<%= table_name %>.drop!
+    # Give the table's definition in a block (as create_table takes it) to make this reversible; without it, a
+    # rollback raises CQL::IrreversibleMigration.
+    drop_table :<%= table_name %>
 <% elsif migration_type == "add_index" -%>
-    # Add index to <%= table_name %> table
-    schema.alter :<%= table_name %> do
 <% column_names.each do |col| -%>
-      create_index :<%= col %>_idx, [:<%= col %>]
+    add_index :<%= table_name %>, :<%= col %>
 <% end -%>
-    end
 <% elsif migration_type == "remove_index" -%>
-    # Remove index from <%= table_name %> table
-    schema.alter :<%= table_name %> do
+    # Finds the index by its derived name, idx_<%= table_name %>_<column>. One an older azu generated is named
+    # <column>_idx: name it, `remove_index :<%= table_name %>, :<column>, name: :<column>_idx`.
 <% column_names.each do |col| -%>
-      drop_index :<%= col %>_idx
+    remove_index :<%= table_name %>, :<%= col %>
 <% end -%>
-    end
 <% elsif migration_type == "update_table" -%>
-    schema.alter :<%= table_name %> do
-      # Your changes here
+    change_table :<%= table_name %> do
+      # Your changes here, for example: add_column :slug, String, null: true
     end
 <% else -%>
     # Write the change here, for example:
     #
-    #   schema.alter :posts do
-    #     add_column :slug, String, null: true
-    #   end
-<% end -%>
-  end
-
-  def down
-<% if migration_type == "create_table" -%>
-    # Drop <%= table_name %> table
-    schema.<%= table_name %>.drop!
-<% elsif migration_type == "add_columns" -%>
-    # Remove added columns from <%= table_name %> table
-    schema.alter :<%= table_name %> do
-<% column_names.each do |col| -%>
-      drop_column :<%= col %>
-<% end -%>
-    end
-<% elsif migration_type == "remove_columns" -%>
-    # Re-add removed columns to <%= table_name %> table
-    schema.alter :<%= table_name %> do
-<% column_names.each do |col| -%>
-      add_column :<%= col %>, <%= Field.new(col, attributes[col]? || "String").crystal_type %>
-<% end -%>
-    end
-<% elsif migration_type == "change_columns" -%>
-    # Revert column changes in <%= table_name %> table (manual implementation required)
-    # schema.alter :<%= table_name %> do
-    #   # Revert your changes here
-    # end
-<% elsif migration_type == "drop_table" || migration_type == "delete_table" -%>
-    # Cannot automatically recreate dropped table
-    # Manual implementation required
-<% elsif migration_type == "add_index" -%>
-    # Remove added index from <%= table_name %> table
-    schema.alter :<%= table_name %> do
-<% column_names.each do |col| -%>
-      drop_index :<%= col %>_idx
-<% end -%>
-    end
-<% elsif migration_type == "remove_index" -%>
-    # Re-add removed index to <%= table_name %> table
-    schema.alter :<%= table_name %> do
-<% column_names.each do |col| -%>
-      create_index :<%= col %>_idx, [:<%= col %>]
-<% end -%>
-    end
-<% elsif migration_type == "update_table" -%>
-    # Add your rollback code here
-<% else -%>
-    # Undo it here.
+    #   add_column :posts, :slug, String, null: true
+    #
+    # Data changes and raw SQL go in `reversible do |dir| dir.up { ... }; dir.down { ... } end`.
 <% end -%>
   end
 end

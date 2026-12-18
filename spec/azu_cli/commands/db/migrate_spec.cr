@@ -161,6 +161,72 @@ describe AzuCLI::Commands::DB::Migrate do
       end
     end
 
+    it "regenerates an Azu-bridge schema file after migrating, under the bridge's own declaration" do
+      dir = File.join(Dir.tempdir, "azu_migrate_spec_#{Random::Secure.hex(4)}")
+      Dir.mkdir_p(File.join(dir, "src", "db"))
+      File.write(File.join(dir, "src", "db", "schema.cr"), "BlogDB = Azu::CQL.schema :blog do\nend\n")
+
+      begin
+        Dir.cd(dir) do
+          script_path = AzuCLI::Commands::DB::Migrate.new.test_create_migration_runner_script("up", nil, nil)
+          script_content = File.read(script_path)
+          File.delete(script_path)
+
+          header = AzuCLI::Commands::Database.schema_file_header("BlogDB", "blog")
+          header.should end_with("\nBlogDB = Azu::CQL.schema :blog do")
+          script_content.should contain(%(CQL::MigratorConfig.new(schema_file_path: "src/db/schema.cr", schema_header: #{header.inspect})))
+          script_content.should_not contain("auto_sync: false")
+        end
+      ensure
+        FileUtils.rm_rf(dir)
+      end
+    end
+
+    it "does not regenerate the schema file from a rollback test, nor with an installed cql that cannot write its declaration" do
+      dir = File.join(Dir.tempdir, "azu_migrate_spec_#{Random::Secure.hex(4)}")
+      Dir.mkdir_p(File.join(dir, "src", "db"))
+      File.write(File.join(dir, "src", "db", "schema.cr"), "BlogDB = Azu::CQL.schema :blog do\nend\n")
+
+      begin
+        Dir.cd(dir) do
+          command = AzuCLI::Commands::DB::Migrate.new
+          rollback_test = command.test_create_test_rollback_script(20261218000001_i64)
+          File.read(rollback_test).should contain("CQL::MigratorConfig.new(auto_sync: false)")
+          File.delete(rollback_test)
+
+          Dir.mkdir_p("lib/cql/src")
+          File.write("lib/cql/src/migrator_config.cr", "class MigratorConfig\nend\n")
+          up = command.test_create_migration_runner_script("up", nil, nil)
+          File.read(up).should contain("CQL::MigratorConfig.new(auto_sync: false)")
+          File.delete(up)
+
+          File.write("lib/cql/src/migrator_config.cr", "getter schema_header : String?\n")
+          up = command.test_create_migration_runner_script("up", nil, nil)
+          File.read(up).should contain("schema_header:")
+          File.delete(up)
+        end
+      ensure
+        FileUtils.rm_rf(dir)
+      end
+    end
+
+    it "leaves a schema file that is not declared with the bridge alone" do
+      dir = File.join(Dir.tempdir, "azu_migrate_spec_#{Random::Secure.hex(4)}")
+      Dir.mkdir_p(File.join(dir, "src", "db"))
+      File.write(File.join(dir, "src", "db", "schema.cr"), "BlogDB = CQL::Schema.define(:blog, adapter: CQL::Adapter::SQLite, uri: \"sqlite3://x.db\") do\nend\n")
+
+      begin
+        Dir.cd(dir) do
+          script_path = AzuCLI::Commands::DB::Migrate.new.test_create_migration_runner_script("up", nil, nil)
+          script_content = File.read(script_path)
+          File.delete(script_path)
+          script_content.should contain("CQL::MigratorConfig.new(auto_sync: false)")
+        end
+      ensure
+        FileUtils.rm_rf(dir)
+      end
+    end
+
     it "generates a script that prints the applied versions for drivers the CLI does not link" do
       command = AzuCLI::Commands::DB::Migrate.new
       script_path = command.test_applied_versions_script

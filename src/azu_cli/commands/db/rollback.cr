@@ -98,7 +98,7 @@ module AzuCLI
           scratch_prefix = ".azu_rollback_"
 
           script_content = String.build do |io|
-            io << migrator_script_header
+            io << migrator_script_header(regenerate_schema: true)
 
             case action
             when "up"

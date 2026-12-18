@@ -99,6 +99,29 @@ describe AzuCLI::Commands::Generate do
       end
     end
 
+    it "refuses to write a migration for an installed cql that has no reversible migrations" do
+      TestHelpers::TestSetup.with_temp_project do |temp_project|
+        temp_project.create_shard_yml
+        Dir.mkdir_p("lib/cql/src/migration")
+        %w(model migration scaffold auth).each do |type|
+          command = AzuCLI::Commands::Generate.new
+          command.parse_args(type == "auth" ? [type] : [type, "Post", "title:string"])
+          TestHelpers::TestSetup.with_captured_output do |_|
+            result = command.execute
+            result.exit_code.should eq(2)
+            result.error.should contain("no reversible migrations")
+            result.error.should contain(%(require cql `>= 1.2.1, < 2.0`))
+          end
+        end
+        Dir.exists?("src/db/migrations").should be_false
+
+        File.write("lib/cql/src/migration/change.cr", "")
+        command = AzuCLI::Commands::Generate.new
+        command.parse_args(["migration", "add_title_to_posts", "title:string"])
+        TestHelpers::TestSetup.with_captured_output { |_| command.execute.success?.should be_true }
+      end
+    end
+
     it "handles model generation" do
       TestHelpers::TestSetup.with_temp_project do |temp_project|
         temp_project.create_shard_yml

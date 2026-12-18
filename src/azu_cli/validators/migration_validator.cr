@@ -97,14 +97,14 @@ module AzuCLI
           return false
         end
 
-        # Check for up method
-        unless content.includes?("def up")
-          @errors << "Migration #{filename} must define 'up' method"
+        # A reversible `change` covers both directions; otherwise `up`, and `down` for a rollback
+        reversible = content.matches?(/^\s*def change\b/m)
+        unless reversible || content.matches?(/^\s*def up\b/m)
+          @errors << "Migration #{filename} must define a 'change' method (or 'up' and 'down')"
           return false
         end
 
-        # Check for down method
-        unless content.includes?("def down")
+        if !reversible && !content.matches?(/^\s*def down\b/m)
           @warnings << "Migration #{filename} should define 'down' method for rollback"
         end
 

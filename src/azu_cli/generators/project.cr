@@ -47,6 +47,9 @@ module AzuCLI
       # `azu/features` (the mailer and feature generators refuse an azu without them) and with `azu/vite` and
       # `azu/inertia` (the `--frontend` projects).
       AZU_VERSION = "~> 1.6"
+      # 1.2.1 is the first with what the generated migrations and the CLI's database scripts use: `change`,
+      # `CQL::Database.create`/`.drop` and `MigratorConfig#schema_header`.
+      CQL_VERSION = ">= 1.2.1, < 2.0"
 
       def initialize(@project : String, @module_name : String, @author : String, @email : String,
                      @license : String = "MIT", @project_type : String = "web",
@@ -80,6 +83,10 @@ module AzuCLI
 
       def azu_version : String
         AZU_VERSION
+      end
+
+      def cql_version : String
+        CQL_VERSION
       end
 
       # Writes the node side of a Vite frontend into the rendered project; nothing for the default.

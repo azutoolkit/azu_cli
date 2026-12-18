@@ -63,7 +63,7 @@ azu db:create --force                 # drop an existing database first
 | `--force`               | `-f`  | Drop the database first when it exists                   | off       |
 | `--env ENV`             | `-e`  | Load `.env.ENV` and use that environment's name          | environment |
 
-Without `--force`, an existing database is an error (exit `1`). On PostgreSQL and MySQL it runs `CREATE DATABASE`. On SQLite it creates the file and its directory.
+Without `--force`, an existing database is an error (exit `1`). On PostgreSQL and MySQL it compiles a short script in the project that calls CQL's `CQL::Database.create` (so the project's `shards install` must have run); the URL reaches the script through the environment, never its source. On SQLite it creates the file and its directory.
 
 ### azu db:drop
 
@@ -78,7 +78,7 @@ azu db:drop --force
 | `--force`         | `-f`  | Do not ask first                         | off     |
 | `--env ENV`       | `-e`  | As for `db:create`                       | environment |
 
-It asks `Are you sure you want to drop database '<name>'? [y/N]:` unless `--force` is set. On PostgreSQL it ends the other connections first. On SQLite it deletes the file.
+It asks `Are you sure you want to drop database '<name>'? [y/N]:` unless `--force` is set. On PostgreSQL and MySQL it runs CQL's `CQL::Database.drop` in a script compiled in the project; on PostgreSQL with `force: true`, which ends the other connections first (`WITH (FORCE)`, PostgreSQL 13 or later). CQL refuses to drop a database in a protected environment (`production` by default) unless `CQL_ALLOW_DESTRUCTIVE=1` is set; `db:reset` drops too, so the same applies. On SQLite it deletes the file and its `-wal`, `-shm` and `-journal` files.
 
 ### azu db:migrate
 
@@ -99,7 +99,7 @@ azu db:migrate --dry-run
 | `--verbose`         |       | Show the database details                                            | off         |
 | `--env ENV`         | `-e`  | As for `db:create`                                                   | environment |
 
-Before it runs anything, it validates the migration files; an error stops the run unless `--skip-validation` is set. For SQLite, a missing file is created. For PostgreSQL or MySQL the database must exist. The migrations are the `.cr` files in `src/db/migrations/`. CQL's migrator keeps `src/db/schema.cr` up to date.
+Before it runs anything, it validates the migration files; an error stops the run unless `--skip-validation` is set. For SQLite, a missing file is created. For PostgreSQL or MySQL the database must exist. The migrations are the `.cr` files in `src/db/migrations/`. When `src/db/schema.cr` declares the schema with `Azu::CQL.schema`, CQL's migrator regenerates it from the database after migrating (and after `db:rollback`), under the same declaration: edit the database with a migration, not that file, since hand edits are replaced. A schema file written another way is left alone, and so is the file in a project whose cql is older than 1.2.1 (`shards update cql` after requiring `>= 1.2.1, < 2.0`). `db:verify` and `--test-rollback` never rewrite it.
 
 ### azu db:rollback
 

@@ -33,10 +33,10 @@ module AzuCLI
         Field.columns(@attributes)
       end
 
-      # The `table :name do ... end` block, as the migration creates it (`schema.table`) and
+      # The `table :name do ... end` block, as the migration creates it (`create_table`, with *prefix* "create_") and
       # `src/db/schema.cr` mirrors it (`table`).
-      def table_definition(indent : String = "", receiver : String = "") : String
-        lines = ["#{receiver}table :#{table_name} do", "  primary :id, #{@id_type}, auto_increment: true"]
+      def table_definition(indent : String = "", prefix : String = "") : String
+        lines = ["#{prefix}table :#{table_name} do", "  primary :id, #{@id_type}, auto_increment: true"]
         fields.each { |field| lines << "  #{field.column}" }
         lines << "  timestamps" if @timestamps
         fields.each { |field| field.foreign_key.try { |foreign_key| lines << "  #{foreign_key}" } }

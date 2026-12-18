@@ -57,7 +57,7 @@ describe AzuCLI::Generate::Model do
       rendered(AzuCLI::Generate::Model.new("Post", attributes), "src/models", "post.cr")
 
       migration = Dir.glob("src/db/migrations/*_create_posts.cr").first
-      File.read(migration).should contain("schema.table :posts do")
+      File.read(migration).should contain("create_table :posts do")
       File.read("src/db/schema.cr").should contain("  table :posts do\n    primary :id, Int64, auto_increment: true\n    text :title\n    column :views, Int32\n")
     end
   end
@@ -67,7 +67,7 @@ describe AzuCLI::Generate::Model do
       {"UpdateLog" => "update_logs", "DeleteItem" => "delete_items", "DropZone" => "drop_zones", "Person" => "people", "Analysis" => "analyses", "Campus" => "campuses"}.each do |name, table|
         rendered(AzuCLI::Generate::Model.new(name, {"title" => "string"}), "src/models", "#{name.underscore}.cr")
 
-        File.read(Dir.glob("src/db/migrations/*_create_#{table}.cr").first).should contain("schema.table :#{table} do")
+        File.read(Dir.glob("src/db/migrations/*_create_#{table}.cr").first).should contain("create_table :#{table} do")
       end
     end
   end

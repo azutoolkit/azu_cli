@@ -105,8 +105,9 @@ Read it there instead of answering from memory: these libraries change between r
 <%- end -%>
 - Secrets are read with `Azu::Env.secret("NAME")`. The value lives in `.env` (git-ignored); the name is listed
   in `.env.example`. Never write a secret into source, a template, a spec or a log line, and never commit `.env`.
-- A schema change is a new migration (`azu generate migration ...`) plus the same change in `src/db/schema.cr`.
-  Do not edit a migration that has been applied.
+- A schema change is a new migration (`azu generate migration ...`) with a reversible `change` method; `azu db:migrate`
+  regenerates `src/db/schema.cr` from the database, so do not edit that file by hand. Do not edit a migration that
+  has been applied.
 - SQL values are bound as parameters through CQL; never interpolate input into SQL.
 <%- end -%>
 
