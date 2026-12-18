@@ -51,7 +51,7 @@ fixes from [JoobQ PR #21](https://github.com/azutoolkit/joobq/pull/21) are relea
 in JoobQ 0.5.1. Upgrade before using an empty worker or the typed `queue` DSL.
 Generated jobs register classes with `QueueFactory.register_job_type` and populate
 `queue_configs` before running the worker. See the
-[local HUD setup](azu-dev.md#display-local-joobq-jobs).
+[local HUD setup](azu-dev.md#workspace-hud).
 
 ## Shared options
 
