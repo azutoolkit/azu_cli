@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v0.1.70
+
 - Added: `azu dev` has a **Pipeline** view (`p`, under Develop): the app's middleware chain as a flowchart, the
   request going down from the client through each handler to the router and the endpoint and the response coming
   back up through the same handlers, with a note on each of Azu's own handlers; `M` shows the same chain as Mermaid source to copy. It reads the `pipeline` section of
