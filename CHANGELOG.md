@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v0.1.75
+
 - Fixed: `azu generate migration AddAvatarToUsers avatar_url:string` adds the column `avatar_url`. The fields given
   are the columns of an `add_*_to_*` migration; before, the words of its name were (`avatar`), a multi-word column
   split in two (`AddAvatarUrlToUsers` gave `avatar` and `url`), and a field the name did not mention was left out.
