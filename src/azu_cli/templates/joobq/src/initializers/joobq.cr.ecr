@@ -24,7 +24,6 @@ else
   JoobQ.configure do |config|
     config.default_queue = <%= @default_queue.inspect %>
     config.retries = 5
-    config.timeout = 30.seconds
     config.time_location = "UTC"
     config.worker_batch_size = 50
     config.rest_api_enabled = false

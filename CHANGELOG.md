@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Changed: `azu generate joobq` and new projects no longer set JoobQ's `timeout` (`config.timeout`, YAML
+  `timeout:`), which JoobQ 0.8 deprecates: Core never enforced it and warned at boot.
+
 ## v0.1.72
 
 - Changed: generated projects require azu `>= 1.6.1, < 2.0` (was `~> 1.6`). Azu 1.6.1's Spark renders a state

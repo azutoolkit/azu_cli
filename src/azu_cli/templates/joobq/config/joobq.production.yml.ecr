@@ -5,7 +5,6 @@ joobq:
   settings:
     default_queue: "<%= @default_queue || "default" %>"
     retries: 5
-    timeout: "60 seconds"  # Longer timeout for production
     timezone: "UTC"
     worker_batch_size: 100  # Higher batch size for production
 

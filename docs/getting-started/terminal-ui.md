@@ -25,7 +25,7 @@ azu dev
 azu dev --ui plain
 ```
 
-Rich mode uses the terminal's alternate screen and restores it on exit. `--ui rich` and `--ui mission` select the same workspace. Plain mode is useful for pipes, logs, and restricted terminals.
+Rich mode uses the terminal's alternate screen and restores it on exit. Plain mode is useful for pipes, logs, and restricted terminals.
 
 | Key | Action |
 | --- | --- |

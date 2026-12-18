@@ -33,7 +33,7 @@ azu connect --ssh azu-production --snapshot /run/azu/monitor.json
 This is a **read-only production monitor**. It does not deploy, generate code,
 run migrations, replay jobs, execute SQL, open a remote shell, or load a production
 Crystal interpreter. Local development commands remain available in
-`azu dev --ui mission`. The production header is always marked `READ ONLY`, and
+`azu dev`. The production header is always marked `READ ONLY`, and
 the command/console shortcuts and menu entries are disabled.
 
 ## Realistic output
