@@ -37,13 +37,15 @@ lint:
 spec: build
 	crystal spec
 
-# Generate a project with bin/azu, compile it, boot it and drive it (web, then api), then every generator.
+# Generate a project with bin/azu, compile it, boot it and drive it (web, then api), then every generator, then
+# check that the generator pages show what the generators write.
 .PHONY: e2e
 e2e: build
 	scripts/e2e_generated_app.sh web
 	scripts/e2e_generated_app.sh api
 	scripts/check_generators.sh web
 	scripts/check_generators.sh api
+	python3 scripts/check_generator_docs.py
 
 .PHONY: check
 check: lint spec e2e

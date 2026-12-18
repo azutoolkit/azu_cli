@@ -106,8 +106,9 @@ Attributes are `name:type[:modifier]`. A trailing `?` on the type makes the colu
 | `int64` | `Int64` | `column :n, Int64`, number input |
 | `float32`, `float64`, `float` | `Float32`, `Float64` | number input |
 | `bool`, `boolean` | `Bool` | `boolean ..., default: false`, checkbox |
-| `time`, `datetime`, `date` | `Time`, `Date` | `column` |
-| `json`, `uuid` | `JSON::Any`, `UUID` | `column` |
+| `time`, `datetime`, `date` | `Time` | `column`; `date :name` for `date` |
+| `json` | `JSON::Any` | `column` |
+| `uuid` | `UUID` | `text` column, read with `CQL::UUIDConverter` |
 | `references`, `belongs_to` | `Int64` | foreign key, see below |
 
 | Modifier | Effect on the column |
@@ -124,6 +125,7 @@ Attributes are `name:type[:modifier]`. A trailing `?` on the type makes the colu
 {% code title="generated files for azu g scaffold post title:string body:text published:bool" %}
 ```text
 public/templates/blog/posts/     _form, edit_page, index_page, new_page, show_page  (.jinja)
+public/templates/helpers/_sections.jinja  changed: a Posts link in the navigation
 src/db/migrations/<version>_create_posts.cr
 src/db/schema.cr                 changed: adds the posts table
 src/endpoints/posts/             create, destroy, edit, index, new, show, update  _endpoint.cr
@@ -135,7 +137,7 @@ src/services/posts/              create, destroy, update  _service.cr
 ```
 {% endcode %}
 
-*The web scaffold writes 29 new files and changes `src/db/schema.cr`. It writes no spec files.*
+*The web scaffold writes 29 new files and changes `src/db/schema.cr` and the navigation. It writes no spec files.*
 
 {% code title="src/models/post.cr" %}
 ```crystal
@@ -238,23 +240,23 @@ end
 
 {% code title="public/templates/blog/posts/_form.jinja" %}
 ```jinja
-<form action="{{ form_action }}" method="post" class="stack">
+<form action="{{ form_action }}" method="post" class="space-y-6">
   {{ csrf_tag | safe }}
   {% if form_method %}<input type="hidden" name="_method" value="{{ form_method }}">{% endif %}
-  <label class="field">Title
-    <input type="text" name="title" value="{{ post.title | e }}" required>
+  <label class="fieldset block space-y-2"><span class="fieldset-legend p-0">Title</span>
+    <input class="input w-full" type="text" name="title" value="{{ post.title | e }}" required>
   </label>
-  <label class="field">Body
-    <textarea name="body" rows="6" required>{{ post.body | e }}</textarea>
+  <label class="fieldset block space-y-2"><span class="fieldset-legend p-0">Body</span>
+    <textarea class="textarea w-full" name="body" rows="6" required>{{ post.body | e }}</textarea>
   </label>
-  <label class="field field--check">
+  <label class="flex cursor-pointer items-center gap-3 rounded-box border border-base-300 p-4">
     <input type="hidden" name="published" value="false">
-    <input type="checkbox" name="published" value="true"{% if post.published %} checked{% endif %}>
-    Published
+    <input class="checkbox checkbox-primary" type="checkbox" name="published" value="true"{% if post.published %} checked{% endif %}>
+    <span class="text-sm font-medium">Published</span>
   </label>
-  <div class="row">
-    <button class="btn" type="submit">Save</button>
-    <a class="btn btn--secondary" href="/posts">Cancel</a>
+  <div class="flex flex-wrap gap-3 border-t border-base-300 pt-6">
+    <button class="btn btn-primary" type="submit">Save</button>
+    <a class="btn btn-ghost" href="/posts">Cancel</a>
   </div>
 </form>
 ```

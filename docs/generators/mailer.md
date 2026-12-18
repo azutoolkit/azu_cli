@@ -68,9 +68,19 @@ src/initializers/mail.cr          once; later mailers leave it alone
 
 {% code title="src/mailers/user_mailer.cr" %}
 ```crystal
+# Emails about user. Each method builds a message from the templates in
+# public/templates/mailers/user/ (`<email>.html.jinja` and `<email>.text.jinja`).
+#
+#   UserMailer.new.welcome("ada@example.com").deliver
+#
+# The sender is MAIL_FROM unless a `default from:` line names one here.
 class UserMailer < Azu::Mailer
   def welcome(to : String) : Azu::Mail::Message
     mail to: to, subject: "Welcome", template: "mailers/user/welcome", data: {email: to}
+  end
+
+  def password_reset(to : String) : Azu::Mail::Message
+    mail to: to, subject: "Password reset", template: "mailers/user/password_reset", data: {email: to}
   end
 end
 ```

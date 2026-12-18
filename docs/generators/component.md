@@ -83,12 +83,10 @@ src/components/user_card.cr
 class UserCardComponent
   include Azu::Component
 
-
   property name : String
   property age : Int32 = 0
   property active : Bool = false
   property tags : Array(String) = [] of String
-
 
   def initialize(@name : String, @age : Int32, @active : Bool, @tags : Array(String))
   end
@@ -101,8 +99,6 @@ class UserCardComponent
       end
     end
   end
-
-
 end
 ```
 {% endcode %}
