@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Changed: `azu generate joobq` and new projects no longer set JoobQ's `timeout` (`config.timeout`, YAML
+  `timeout:`), which JoobQ 0.8 deprecates: Core never enforced it and warned at boot.
+
 ## v0.1.70
 
 - Added: `azu dev` has a **Pipeline** view (`p`, under Develop): the app's middleware chain as a flowchart, the

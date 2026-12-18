@@ -37,8 +37,7 @@ See the [generated counter screenshot](../assets/generated-ui/spark-counter.png)
 Visit `/counters/live` for the component demo and `/products` for live CRUD. Both pages register in the application navigation. Open `/products` in two tabs to see committed changes refresh the other tab.
 
 ```sh
-# Equivalent aliases:
-azu generate spark:component Counter count:int32 --page
+# The scaffold form:
 azu generate spark:scaffold Product name:string price_cents:int32 active:bool
 # Review files and wiring without changing the project:
 azu generate spark Counter count:int32 --page --dry-run

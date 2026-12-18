@@ -52,7 +52,7 @@ The class is `SendWelcomeJob`. The file is `send_welcome_job.cr`.
 REDIS_URL=redis://localhost:6379 azu jobs:worker
 ```
 
-The initializer reads `REDIS_URL` (default `redis://localhost:6379`). The generator has no `--redis` flag, so set the URL in the environment or in `.env`.
+The initializer reads `REDIS_URL`; when it is unset it uses the URL given to `--redis` (default `redis://localhost:6379`, no credentials).
 {% endtab %}
 {% endtabs %}
 
@@ -94,7 +94,6 @@ else
   JoobQ.configure do |config|
     config.default_queue = "default"
     config.retries = 5
-    config.timeout = 30.seconds
     config.time_location = "UTC"
     config.worker_batch_size = 50
     config.rest_api_enabled = false
@@ -119,7 +118,6 @@ joobq:
   settings:
     default_queue: "default"
     retries: 5
-    timeout: "30 seconds"
     timezone: "UTC"
     worker_batch_size: 50
 
@@ -219,7 +217,7 @@ Register each job class and give its queue a `queue_configs` entry in `src/initi
 {% endhint %}
 
 {% hint style="warning" %}
-The `--redis`, `--project`, `--no-example`, `--queue`, `--retries` and `--expires` options in older docs do not exist: the command rejects them with `Invalid option`. Set the Redis URL with `REDIS_URL`.
+The `--project`, `--retries` and `--expires` options in older docs do not exist: the command rejects them with `Invalid option`.
 {% endhint %}
 
 {% hint style="warning" %}
