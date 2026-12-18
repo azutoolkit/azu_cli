@@ -30,6 +30,9 @@ module <%= app_module %>
         result = @service.list(page)
       end
       self.has_more = result.size > <%= namespace %>::LiveService::PAGE_SIZE
+      # A state changes only when its new value differs (`==`), and CQL compares saved records by class and key:
+      # a list holding an edited record equals the old one. Emptying it first makes the reload count.
+      self.records = [] of <%= model_name %>
       self.records = result.first(<%= namespace %>::LiveService::PAGE_SIZE)
     end
 
