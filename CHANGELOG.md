@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Fixed: `azu generate migration AddAvatarToUsers avatar_url:string` adds the column `avatar_url`. The fields given
+  are the columns of an `add_*_to_*` migration; before, the words of its name were (`avatar`), a multi-word column
+  split in two (`AddAvatarUrlToUsers` gave `avatar` and `url`), and a field the name did not mention was left out.
+  Without fields the name still gives the columns, separated by `_and_` only (`add_avatar_url_and_bio_to_users`), and
+  `remove_*_from_*` / `change_*_in_*` read it too (they wrote an empty `change`).
+
 ## v0.1.74
 
 - Changed: `azu generate joobq` and new projects no longer set JoobQ's `timeout` (`config.timeout`, YAML

@@ -159,6 +159,45 @@ describe AzuCLI::Generate::Migration do
     end
   end
 
+  describe "column names" do
+    it "takes the columns from the fields given, not from the migration name" do
+      TestHelpers::TestSetup.with_temp_project do |temp_project|
+        temp_project.create_shard_yml
+        Dir.mkdir_p("src/db/migrations")
+
+        generator = AzuCLI::Generate::Migration.new("AddAvatarToUsers", {"avatar_url" => "string"})
+        generator.render("src/db/migrations")
+
+        content = File.read(File.join("src/db/migrations", generator.migration_filename))
+        content.should contain("add_column :users, :avatar_url, String, null: true")
+        content.should_not contain(":avatar,")
+      end
+    end
+
+    it "keeps a multi-word column whole and each field's type" do
+      TestHelpers::TestSetup.with_temp_project do |temp_project|
+        temp_project.create_shard_yml
+        Dir.mkdir_p("src/db/migrations")
+
+        generator = AzuCLI::Generate::Migration.new("AddAvatarUrlToUsers", {"avatar_url" => "string", "avatar_size" => "int32"})
+        generator.render("src/db/migrations")
+
+        content = File.read(File.join("src/db/migrations", generator.migration_filename))
+        content.should contain("add_column :users, :avatar_url, String, null: true")
+        content.should contain("add_column :users, :avatar_size, Int32, null: true")
+        content.should_not contain(":url,")
+      end
+    end
+
+    it "reads the columns from the name when no fields are given, one per `and`" do
+      AzuCLI::Generate::Migration.new("add_avatar_url_and_bio_to_users", {} of String => String).column_names.should eq(["avatar_url", "bio"])
+      AzuCLI::Generate::Migration.new("AddAvatarUrlToUserProfiles", {} of String => String).column_names.should eq(["avatar_url"])
+      AzuCLI::Generate::Migration.new("remove_avatar_url_from_users", {} of String => String).column_names.should eq(["avatar_url"])
+      AzuCLI::Generate::Migration.new("change_avatar_url_in_users", {} of String => String).column_names.should eq(["avatar_url"])
+      AzuCLI::Generate::Migration.new("add_name_to_products", {} of String => String).column_names.should eq(["name"])
+    end
+  end
+
   describe "filename generation" do
     it "generates create migration filename" do
       generator = AzuCLI::Generate::Migration.new("create_products", {} of String => String)
@@ -386,8 +425,8 @@ describe AzuCLI::Generate::Migration do
         content.should contain("class AddNameToProducts < CQL::Migration")
         content.should contain("def change")
         content.should contain("add_column :products, :name, String, null: true")
-        # The columns are the ones the name gives ("add_name_to_products": name), not every attribute passed
-        content.should_not contain(":description")
+        # The fields given are the columns, whatever the name says ("add_name_to_products" does not drop description)
+        content.should contain("add_column :products, :description, String, null: true")
       end
     end
 
