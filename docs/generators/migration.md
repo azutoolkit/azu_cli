@@ -49,7 +49,7 @@ azu g migration add_slug_to_posts slug:string
 azu g migration remove_title_from_posts title:string
 ```
 
-For `add_`, the columns come from the name (`add_name_and_email_to_users`) and their types from the `name:type` arguments. For `remove_`, the arguments name the columns.
+The `name:type` arguments are the columns (`add_avatar_to_users avatar_url:string` adds `avatar_url`). Without arguments the name gives them, `_and_` between two (`add_avatar_url_and_bio_to_users` adds `avatar_url` and `bio`, both `String`).
 {% endtab %}
 
 {% tab title="Index" %}
