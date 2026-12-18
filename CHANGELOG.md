@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v0.1.72
+
 - Changed: generated projects require azu `>= 1.6.1, < 2.0` (was `~> 1.6`). Azu 1.6.1's Spark renders a state
   that is assigned records equal to the old ones by key, so the Spark scaffold's live list no longer empties itself
   before a reload (the workaround of v0.1.69). A project held at azu 1.6.0 that generates a new Spark scaffold
