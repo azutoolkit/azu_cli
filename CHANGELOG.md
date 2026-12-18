@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v0.1.69
+
 - Fixed: a Spark scaffold's live list shows an edited record again. CQL 1.2 compares saved records by class and
   primary key, so the reloaded list equalled the old one and the component's `records` state never changed (the
   browser kept the old row after "saved"; a create or a delete still updated it). The generated `load_records`
