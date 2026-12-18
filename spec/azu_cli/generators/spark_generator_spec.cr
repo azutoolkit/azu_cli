@@ -46,9 +46,9 @@ describe "Spark generators" do
       component = File.read("src/components/products/live_component.cr")
       component.should contain("request.valid?")
       component.should contain("socket.subscribe(TOPIC)")
-      # An edited record equals the one it replaces (CQL compares saved records by key), so a reload empties the
-      # state before it assigns: otherwise the list never re-renders after an update.
-      component.should contain("      self.records = [] of Product\n      self.records = result.first(")
+      # Azu 1.6.1 renders a reloaded list whose records equal the old ones by key: no emptying first.
+      component.should contain("      self.records = result.first(")
+      component.should_not contain("self.records = [] of Product\n      self.records = result.first(")
       AzuCLI::Generate::Service.new("Product", "create", {"name" => "string"}, broadcast: true).render("src/services")
       File.read("src/services/products/create_service.cr").should contain("Azu::PubSub.broadcast(\"blog:products:changed\", \"changed\")")
       component.should contain("delivery: \"at-most-once\"")

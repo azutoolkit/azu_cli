@@ -385,7 +385,7 @@ describe AzuCLI::Generate::Project do
       AzuCLI::Generate::Project.new("myapp", "MyApp", "John Doe", "john@example.com").render("./tmp_test_azu_pin")
 
       shard = File.read("./tmp_test_azu_pin/shard.yml")
-      shard.should match(/github: azutoolkit\/azu\n\s+version: ~> 1\.6\n/)
+      shard.should match(/github: azutoolkit\/azu\n\s+version: ">= 1\.6\.1, < 2\.0"\n/)
       shard.should_not contain("1.0.4")
       shard.should_not contain("0.5.118")
       FileUtils.rm_rf("./tmp_test_azu_pin")
