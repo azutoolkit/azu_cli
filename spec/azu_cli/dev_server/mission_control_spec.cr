@@ -60,9 +60,9 @@ describe MC do
   it "lists Develop tools in order and reaches every screen on compact and wide terminals" do
     screen = mission
     expected = {MC::Tab::Commands, MC::Tab::Console, MC::Tab::Build, MC::Tab::Config,
-                MC::Tab::Generators, MC::Tab::Serve, MC::Tab::Server, MC::Tab::Doctor,
+                MC::Tab::Generators, MC::Tab::Serve, MC::Tab::Server, MC::Tab::Pipeline, MC::Tab::Doctor,
                 MC::Tab::Components, MC::Tab::Mailers, MC::Tab::Features}
-    MC::NAVIGATION.to_a.last(11).should eq expected.to_a
+    MC::NAVIGATION.to_a.last(12).should eq expected.to_a
     [{200, 60}, {140, 45}, {100, 30}, {80, 24}].each do |width, height|
       screen.update(MCUI::Key.new(MCUI::KeyCode::Char, 'x'))
       expected.each_with_index do |section, index|
@@ -417,6 +417,65 @@ describe MCUI::Highlight do
     text.should contain "preview   WelcomeMailer"
     text.should contain "Error: Azu::Mail::DeliveryError"
     text.index!("ResetMailer#reset").should be < text.index!("WelcomeMailer#welcome")
+  end
+
+  it "draws the app's middleware pipeline as a flowchart, request down and response back up" do
+    screen = mission
+    screen.update(MCUI::Key.new(MCUI::KeyCode::Char, 'p'))
+    screen.tab.should eq MC::Tab::Pipeline
+    mission_frame(screen).to_text.should contain "No samples received"
+
+    screen.update(MCE::Telemetry.new(JSON.parse({v: 1, at: "2026-01-01T10:00:00Z", dashboard: {
+      process: {pid: 7, started_at: "2026-01-01T09:00:00Z"},
+    }}.to_json)))
+    mission_frame(screen).to_text.should contain AzuCLI::DevServer::PipelineTab::NEEDS_AZU
+
+    screen.update(MCE::Telemetry.new(JSON.parse({v: 1, at: "2026-01-01T10:00:06Z", dashboard: {
+      process:  {pid: 7, started_at: "2026-01-01T09:00:00Z"},
+      pipeline: {handlers: [{name: "Azu::Handler::RequestId", note: "Gives the request an id"},
+                            {name: "AppAudit", note: nil}]},
+    }}.to_json)))
+    text = mission_frame(screen, 136, 60).to_text
+    text.should contain "Middleware pipeline · 2 handlers · M Mermaid source"
+    order = ["Request", "1  Azu::Handler::RequestId", "Gives the request an id", "2  AppAudit", "Router", "Endpoint"].map { |label| text.index!(label) }
+    order.should eq order.sort
+    text.should contain "↓ request"
+    text.should contain "↑ response"
+
+    screen.update(MCUI::Key.new(MCUI::KeyCode::Char, 'M'))
+    text = mission_frame(screen, 136, 60).to_text
+    text.should contain "flowchart TD"
+    text.should contain %(h1["1 · Azu::Handler::RequestId<br/>Gives the request an id"])
+    text.should contain "client ==>|request| h1 ==> h2 ==> router ==> endpoint"
+    text.should contain "endpoint -.-> router -.-> h2 -.-> h1 -.->|response| client"
+    text.should_not contain "↓ request"
+  end
+
+  it "draws the pipeline with ASCII glyphs and scrolls a chain taller than the pane" do
+    steps = (1..30).map { |i| AzuCLI::DevServer::PipelineTab::Step.new("Handler#{i}", nil) }
+    ascii = AzuCLI::DevServer::PipelineTab.lines(steps, 60, MCUI::Glyphs::ASCII)
+    ascii.join("\n").should contain "v request"
+    ascii.join("\n").should contain "^ response"
+    ascii.each { |line| line.chars.all?(&.ascii?).should be_true }
+    ascii.each { |line| MCUI::Width.of(line).should be <= 60 }
+
+    screen = mission
+    screen.update(MCUI::Key.new(MCUI::KeyCode::Char, 'p'))
+    screen.update(MCE::Telemetry.new(JSON.parse({v: 1, at: "2026-01-01T10:00:06Z", dashboard: {
+      process:  {pid: 7, started_at: "2026-01-01T09:00:00Z"},
+      pipeline: {handlers: steps.map { |step| {name: step.name, note: nil} }},
+    }}.to_json)))
+    mission_frame(screen).to_text.should_not contain "Handler30"
+    screen.update(MCUI::Key.new(MCUI::KeyCode::End))
+    text = mission_frame(screen).to_text
+    text.should contain "30  Handler30"
+    text.should match(/\d+-\d+ of \d+/)
+  end
+
+  it "reads a malformed pipeline as missing handlers" do
+    AzuCLI::DevServer::PipelineTab.handlers(JSON.parse(%({"handlers": [3, {"note": "x"}, {"name": "Ok"}]}))).not_nil!.map(&.name).should eq ["Ok"]
+    AzuCLI::DevServer::PipelineTab.empty_message(JSON.parse(%({"handlers": []}))).should eq AzuCLI::DevServer::PipelineTab::NONE
+    AzuCLI::DevServer::PipelineTab.empty_message(nil).should eq AzuCLI::DevServer::PipelineTab::NEEDS_AZU
   end
 
   it "reads a malformed mail or flag row as missing fields" do

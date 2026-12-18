@@ -12,16 +12,17 @@ module AzuCLI::DevServer
       when .auth?      then "Sessions"
       when .jobs?      then "Queues & Activity"
       when .server?    then "Routes"
+      when .pipeline?  then "Pipeline"
       else                  section.to_s
       end
     end
 
     private def section_group(section : Tab) : String
       case section
-      when .db?, .migrations?, .auth?, .sql?, .database?, .cache?                                                                   then "Data & Access"
-      when .jobs?, .joob_q?                                                                                                         then "Jobs"
-      when .console?, .commands?, .build?, .config?, .generators?, .serve?, .server?, .doctor?, .components?, .mailers?, .features? then "Develop"
-      else                                                                                                                               "Observe"
+      when .db?, .migrations?, .auth?, .sql?, .database?, .cache?                                                                               then "Data & Access"
+      when .jobs?, .joob_q?                                                                                                                     then "Jobs"
+      when .console?, .commands?, .build?, .config?, .generators?, .serve?, .server?, .pipeline?, .doctor?, .components?, .mailers?, .features? then "Develop"
+      else                                                                                                                                           "Observe"
       end
     end
 
@@ -37,6 +38,7 @@ module AzuCLI::DevServer
       case section
       when .dashboard?      then "▌"
       when .server?, .jobs? then "▷"
+      when .pipeline?       then "↕"
       when .sql?            then "▤"
       when .db?             then "▣"
       when .migrations?     then "≈"
@@ -65,6 +67,8 @@ module AzuCLI::DevServer
         draw_generators(frame, content)
       elsif tab.serve?
         @workspace.serve_view(frame, content)
+      elsif tab.pipeline?
+        draw_pipeline(frame, content)
       elsif !@read_only && (tab.doctor? || tab.server?)
         @workspace.command_output_view(frame, content, tab.doctor? ? "doctor" : "routes")
       elsif active = panel
@@ -236,6 +240,31 @@ module AzuCLI::DevServer
                       "r            Rebuild application", "", "CONSOLE", "Enter        Evaluate", "Alt-Enter    Insert newline", "Ctrl-O       Interpreter", "Esc          Back; Ctrl-P opens hints/menu", "Letters are input while editing Console or search."])
       end
       @help_viewport.draw(frame, inner, Viewport.wrap(lines, Math.max(1, inner.w - 1)))
+    end
+
+    # The handler chain as a flowchart (`PipelineTab`), scrolled with the usual list keys.
+    private def draw_pipeline(frame : Frame, area : Rect) : Nil
+      section = @dashboard.section("pipeline")
+      steps = PipelineTab.handlers(section) || [] of PipelineTab::Step
+      lines = @pipeline_source ? PipelineTab.mermaid(steps) : PipelineTab.lines(steps, Math.max(0, area.w - 4), frame.glyphs)
+      @pipeline.configure(lines.size, Math.max(0, area.h - 2))
+      shown, _, badge = Hud.window(lines, @pipeline.height, @pipeline.offset)
+      title = "#{freshness(@received)} · Middleware pipeline"
+      title += " · #{steps.size} handlers · M #{@pipeline_source ? "flowchart" : "Mermaid source"}" unless steps.empty?
+      inner = frame.card(area, title, badge)
+      message = @snapshot.nil? ? "No samples received" : PipelineTab.empty_message(section)
+      if message
+        frame.text(inner.x, inner.y, message, Token::Muted, max: inner.w)
+        return
+      end
+      shown.each_with_index do |line, row|
+        color = if @pipeline_source || line.starts_with?(frame.glyphs.vertical)
+                  Token::Text
+                else
+                  line.starts_with?(' ') ? Token::Muted : Token::Border
+                end
+        frame.text(inner.x, inner.y + row, line, color, max: inner.w)
+      end
     end
 
     private def draw_inspector(frame : Frame, content : Rect) : Nil
