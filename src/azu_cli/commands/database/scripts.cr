@@ -98,10 +98,15 @@ module AzuCLI
       # Azu is required first (as in the application's main file: `azu/cql` needs `Azu::CONFIG`),
       # then the initializers are loaded before the schema so `CQL.config` and `Azu::CQL` exist when
       # `src/db/schema.cr` is evaluated: the schema takes its URL, adapter and pool from CQL's
-      # configuration. The migrator never rewrites `src/db/schema.cr` (`auto_sync: false`), which
-      # would otherwise replace it with a plain dump that embeds the database URI and password.
-      protected def migrator_script_header(migrations_glob : String = "./#{AzuCLI::Config::Paths::MIGRATIONS}/*") : String
-        schema_name, _ = detect_schema_info
+      # configuration. A schema declared with Azu's bridge is generated: after each migration run the
+      # migrator rewrites the file from the database under `schema_file_header`, which keeps the
+      # bridge's declaration (no URI in the file). Any other schema file is left alone.
+      # *regenerate_schema*: whether the migrator rewrites `src/db/schema.cr` from the database after it migrates or
+      # rolls back. Only the commands that leave the database changed ask for it: a test that applies and rolls back
+      # a migration (`db:verify`, `migrate --test-rollback`) must not leave the file without its newest table.
+      protected def migrator_script_header(migrations_glob : String = "./#{AzuCLI::Config::Paths::MIGRATIONS}/*",
+                                           regenerate_schema : Bool = false) : String
+        schema_name, schema_symbol = detect_schema_info
 
         String.build do |io|
           io << "require \"cql\"\n"
@@ -112,9 +117,87 @@ module AzuCLI
           end
           io << "require \"./src/db/schema.cr\"\n"
           io << "require \"#{migrations_glob}\"\n\n"
-          io << "config = CQL::MigratorConfig.new(auto_sync: false)\n\n"
+          io << migrator_config_line(schema_name, schema_symbol, regenerate_schema)
           io << "migrator = #{schema_name}.migrator(config)\n\n"
         end
+      end
+
+      # The opening of a generated `src/db/schema.cr`: the migrator writes the tables and the closing `end` after it.
+      def self.schema_file_header(schema_name : String, schema_symbol : String) : String
+        "# Generated from the database by `azu db:migrate` and `azu db:rollback`: do not edit, change it with a migration.\n" \
+        "# URL, adapter and pool settings come from CQL.config (src/initializers/cql_config.cr).\n" \
+        "#{schema_name} = Azu::CQL.schema :#{schema_symbol} do"
+      end
+
+      # The schema file is regenerated only under the bridge's declaration, and only by a CQL that can write that
+      # declaration (`schema_header`, 1.2.1): an older one would write `CQL::Schema.define` over it.
+      private def migrator_config_line(schema_name : String, schema_symbol : String, regenerate_schema : Bool) : String
+        path = Utils.schema_file_path
+        if !regenerate_schema || !Utils.azu_bridge_schema?(path) || Utils.installed_cql_lacks?("migrator_config.cr", "schema_header")
+          return "config = CQL::MigratorConfig.new(auto_sync: false)\n\n"
+        end
+        header = Database.schema_file_header(schema_name, schema_symbol)
+        "config = CQL::MigratorConfig.new(schema_file_path: #{path.inspect}, schema_header: #{header.inspect})\n\n"
+      end
+
+      # Creates or drops the database with CQL (`CQL::Database.create` / `.drop`), in a script compiled and run in the
+      # project, so the project's own CQL checks the name, quotes it and, for a drop, refuses a protected environment
+      # (production, unless CQL_ALLOW_DESTRUCTIVE=1). The URL, which can hold a password, is passed in the
+      # environment and never written to the script.
+      protected def run_database_task(task : DatabaseTask, db_name : String) : Bool
+        if Utils.installed_cql_lacks?("database_admin.cr")
+          raise "This project's cql cannot create or drop a database (`CQL::Database`, cql 1.2): #{Utils::CQL_UPDATE_HINT}"
+        end
+        script = ScratchFile.create(".azu_db_#{task.to_s.downcase}_", database_task_script(task), Dir.current)
+        ScratchFile.guard(script) do
+          env = {DATABASE_TASK_URL => database_connection_url(db_name), "CRYSTAL_ENV" => @environment}
+          run_crystal_script(script, task.to_s, env)
+        end
+      end
+
+      # A server database is created and dropped by CQL in a script compiled in the project; a SQLite database is
+      # its file, which the CLI makes and removes itself, so a project needs no compile for it.
+      protected def create_database(db_name : String) : Nil
+        return create_sqlite_database(db_name) if sqlite?
+        raise "Failed to create database '#{db_name}'" unless run_database_task(DatabaseTask::Create, db_name)
+      end
+
+      protected def drop_database(db_name : String) : Nil
+        return drop_sqlite_database(db_name) if sqlite?
+        raise "Failed to drop database '#{db_name}'" unless run_database_task(DatabaseTask::Drop, db_name)
+      end
+
+      enum DatabaseTask
+        Create
+        Drop
+      end
+
+      DATABASE_TASK_URL = "AZU_TASK_DATABASE_URL"
+
+      def database_task_script(task : DatabaseTask) : String
+        String.build do |io|
+          io << "require \"cql\"\n"
+          io << "require \"#{adapter_shard}\"\n\n"
+          io << "url = ENV[#{DATABASE_TASK_URL.inspect}]\n"
+          io << "adapter = CQL::Adapter::#{cql_adapter}\n"
+          io << "begin\n"
+          if task.create?
+            io << "  CQL::Database.create(url, adapter)\n"
+          else
+            # `force` ends the other sessions first, PostgreSQL 13 and later (DROP DATABASE ... WITH (FORCE)).
+            io << "  CQL::Database.drop(url, adapter#{", force: true" if cql_adapter == "Postgres"})\n"
+          end
+          # CQL's message is the answer (a protected environment names CQL_ALLOW_DESTRUCTIVE); its trace is not.
+          io << "rescue error\n"
+          io << "  STDERR.puts error.message\n"
+          io << "  exit 1\n"
+          io << "end\n"
+        end
+      end
+
+      # The `CQL::Adapter` member for the project's adapter.
+      protected def cql_adapter : String
+        adapter_shard == "mysql" ? "MySql" : "Postgres"
       end
 
       # What a seed script starts with: the project's configuration, schema and models, and the schema under the

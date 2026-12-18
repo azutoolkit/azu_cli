@@ -9,7 +9,7 @@ module AzuCLI
       end
 
       def header : String
-        migrator_script_header
+        migrator_script_header(regenerate_schema: true)
       end
     end
 

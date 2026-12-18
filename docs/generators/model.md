@@ -131,19 +131,15 @@ require "cql"
 # Migration to create posts table
 # Generated at 2026-10-27 12:00:00 UTC
 class CreatePosts < CQL::Migration(20261027120000_i64)
-  def up
-    schema.table :posts do
+  # `change` runs forward on `azu db:migrate` and is undone, last step first, on `azu db:rollback`.
+  def change
+    create_table :posts do
       primary :id, Int64, auto_increment: true
       text :title
       text :body
       boolean :published, default: false
       timestamps
     end
-    schema.posts.create!
-  end
-
-  def down
-    schema.posts.drop!
   end
 end
 ```

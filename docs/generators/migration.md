@@ -15,10 +15,10 @@ Generate a schema migration for CQL. Review the forward and reverse changes, app
 ```mermaid
 flowchart LR
   A["azu g migration add_slug_to_posts slug:string"] --> B{"Name prefix"}
-  B -->|create_| C["schema.table ... create!"]
-  B -->|"add_..._to_"| D["schema.alter, add_column"]
-  B -->|"remove_..._from_"| E["schema.alter, drop_column"]
-  B -->|"add_index_to_"| F["schema.alter, create_index"]
+  B -->|create_| C["change: create_table"]
+  B -->|"add_..._to_"| D["change: add_column"]
+  B -->|"remove_..._from_"| E["change: remove_column"]
+  B -->|"add_index_to_"| F["change: add_index"]
   C --> G["src/db/schema.cr gets the table"]
   D --> H["azu db:migrate"]
   E --> H
@@ -57,7 +57,7 @@ For `add_`, the columns come from the name (`add_name_and_email_to_users`) and t
 azu g migration add_index_to_posts slug:string
 ```
 
-One `create_index` per attribute, named `<column>_idx`.
+One `add_index` per attribute, named `idx_<table>_<column>`.
 {% endtab %}
 
 {% tab title="Any other name" %}
@@ -76,16 +76,19 @@ azu db:status                  # applied and pending migrations
 {% endtab %}
 {% endtabs %}
 
-| Name starts with | What it writes | `up` | `down` |
-| --- | --- | --- | --- |
-| `create_<table>` | A table, registered in `schema.cr` | `schema.table ... create!` | `drop!` |
-| `add_<cols>_to_<table>` | New columns | `add_column` | `drop_column` |
-| `remove_<cols>_from_<table>` | Dropped columns | `drop_column` | `add_column` |
-| `change_<cols>_in_<table>` | Changed column types | `change_column` | a comment, by hand |
-| `add_index_to_<table>` | An index per attribute | `create_index :<col>_idx` | `drop_index` |
-| `remove_index_from_<table>` | Removes those indexes | `drop_index` | `create_index` |
-| `delete_<table>`, `drop_<table>` | Drops a table | `drop!` | a comment, by hand |
-| anything else, such as `update_<table>` | An empty `schema.alter` block to fill in | a comment | a comment |
+Every migration has one `change` method. `azu db:migrate` runs it forward; `azu db:rollback` undoes it, last step
+first. A step that cannot be undone raises CQL's `IrreversibleMigration` on rollback, before anything runs.
+
+| Name starts with | What `change` holds | Rolled back by |
+| --- | --- | --- |
+| `create_<table>` | `create_table`, also registered in `schema.cr` | dropping the table |
+| `add_<cols>_to_<table>` | `add_column ..., null: true` | removing the columns |
+| `remove_<cols>_from_<table>` | `remove_column` with the column's type | adding them back |
+| `change_<cols>_in_<table>` | `change_column` | nothing until you add `from: OldType` (irreversible as written) |
+| `add_index_to_<table>` | `add_index` per attribute, named `idx_<table>_<col>` | removing the indexes |
+| `remove_index_from_<table>` | `remove_index` per attribute | adding them back |
+| `delete_<table>`, `drop_<table>` | `drop_table` | nothing: give `drop_table` the table's block to make it reversible |
+| anything else, such as `update_<table>` | an empty `change_table` block to fill in | what you write in it |
 
 | Option | Meaning | Default |
 | --- | --- | --- |
@@ -97,33 +100,28 @@ Attribute types and modifiers are the same as in the [scaffold](scaffold.md). A 
 
 ## Realistic output
 
-{% code title="src/db/migrations/20261027210011_create_comments.cr" %}
+{% code title="src/db/migrations/20261218032631_create_comments.cr" %}
 ```crystal
 require "cql"
 
 # Migration to create comments table
-# Generated at 2026-10-27 21:00:11 UTC
-class CreateComments < CQL::Migration(20261027210011_i64)
-  def up
-    schema.table :comments do
+# Generated at 2026-12-18 03:26:31 UTC
+class CreateComments < CQL::Migration(20261218032631_i64)
+  # `change` runs forward on `azu db:migrate` and is undone, last step first, on `azu db:rollback`.
+  def change
+    create_table :comments do
       primary :id, Int64, auto_increment: true
       text :body
       column :post_id, Int64
       timestamps
       foreign_key [:post_id], references: :posts, references_columns: [:id]
     end
-    schema.comments.create!
-  end
-
-  def down
-    # Drop comments table
-    schema.comments.drop!
   end
 end
 ```
 {% endcode %}
 
-*The table block is written in the migration and also appended to `src/db/schema.cr`, shown below.*
+*The table block is written in the migration and also appended to `src/db/schema.cr`, shown below, so the models compile before you migrate.*
 
 {% code title="src/db/schema.cr (the block appended by create_comments)" %}
 ```crystal
@@ -137,27 +135,18 @@ end
 ```
 {% endcode %}
 
-*A create migration registers its table here, once. The models read their columns from this file.*
+*A create migration registers its table here, once. The models read their columns from this file. After `azu db:migrate` (and `azu db:rollback`) the whole file is regenerated from the database, so do not edit it by hand.*
 
-{% code title="src/db/migrations/20261027210011_add_slug_to_posts.cr" %}
+{% code title="src/db/migrations/20261218032632_add_slug_to_posts.cr" %}
 ```crystal
 require "cql"
 
 # Migration to add columns to posts table
-# Generated at 2026-10-27 21:00:11 UTC
-class AddSlugToPosts < CQL::Migration(20261027210011_i64)
-  def up
-    # Add columns to posts table
-    schema.alter :posts do
-      add_column :slug, String
-    end
-  end
-
-  def down
-    # Remove added columns from posts table
-    schema.alter :posts do
-      drop_column :slug
-    end
+# Generated at 2026-12-18 03:26:31 UTC
+class AddSlugToPosts < CQL::Migration(20261218032632_i64)
+  # `change` runs forward on `azu db:migrate` and is undone, last step first, on `azu db:rollback`.
+  def change
+    add_column :posts, :slug, String, null: true
   end
 end
 ```
@@ -176,11 +165,11 @@ Name each migration for one change, and put indexes in their own `add_index_to_<
 {% endhint %}
 
 {% hint style="warning" %}
-`index` and `unique` on an `add_` migration are ignored. `slug:string:index` writes a plain `add_column :slug, String`. Add the index with `azu g migration add_index_to_posts slug:string`.
+`index` and `unique` on an `add_` migration are ignored. `slug:string:index` writes a plain `add_column :posts, :slug, String, null: true`. Add the index with `azu g migration add_index_to_posts slug:string`.
 {% endhint %}
 
 {% hint style="danger" %}
-The `down` of a `delete_` or `change_` migration is a comment, not code. Rolling it back does nothing until you write it, and a dropped table cannot be recreated from the file.
+A `delete_` migration (`drop_table` without the table's block) and a `change_` migration (`change_column` without `from:`) cannot be undone as generated: `azu db:rollback` raises CQL's `IrreversibleMigration` and changes nothing. Give `drop_table` the table's block, or `change_column` its `from: OldType`, to make them reversible. A dropped table's data is gone either way.
 {% endhint %}
 
 <details>

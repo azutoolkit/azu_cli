@@ -166,26 +166,21 @@ require "cql"
 # Migration to create posts table
 # Generated at 2026-10-27 20:59:52 UTC
 class CreatePosts < CQL::Migration(20261027205952_i64)
-  def up
-    schema.table :posts do
+  # `change` runs forward on `azu db:migrate` and is undone, last step first, on `azu db:rollback`.
+  def change
+    create_table :posts do
       primary :id, Int64, auto_increment: true
       text :title
       text :body
       boolean :published, default: false
       timestamps
     end
-    schema.posts.create!
-  end
-
-  def down
-    # Drop posts table
-    schema.posts.drop!
   end
 end
 ```
 {% endcode %}
 
-*The same `table` block is appended to `src/db/schema.cr`, where the models find their columns.*
+*The same `table` block is declared in `src/db/schema.cr`, where the models find their columns; `azu db:migrate` regenerates that file from the database after it migrates. `azu db:rollback` undoes `change` (here: drops the table).*
 
 {% code title="src/endpoints/posts/create_endpoint.cr" %}
 ```crystal

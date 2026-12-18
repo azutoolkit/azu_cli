@@ -41,7 +41,7 @@ describe "Model Generator E2E" do
 
       # Check migration content
       migration_content = File.read(migration_files.first)
-      migration_content.should contain("schema.table :posts")
+      migration_content.should contain("create_table :posts")
       migration_content.should contain("title")
       migration_content.should contain("body")
       migration_content.should contain("published")

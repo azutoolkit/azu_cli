@@ -1,4 +1,5 @@
 require "../../../spec_helper"
+require "file_utils"
 
 private class ProbedDatabase < AzuCLI::Commands::DB::Drop
   def url(name : String? = nil) : String
@@ -9,8 +10,12 @@ private class ProbedDatabase < AzuCLI::Commands::DB::Drop
     server_connection_url
   end
 
-  def quoted(name : String) : String
-    quoted_database(name)
+  def task_script(task : AzuCLI::Commands::Database::DatabaseTask) : String
+    database_task_script(task)
+  end
+
+  def run_task(task : AzuCLI::Commands::Database::DatabaseTask) : Bool
+    run_database_task(task, "ledger")
   end
 
   def choose(name : String) : Nil
@@ -44,12 +49,39 @@ describe "database connection URLs and identifiers" do
     end
   end
 
-  it "quotes the database name as an identifier of the adapter" do
-    with_database_url("postgres://u:p@localhost/ledger") do
-      ProbedDatabase.new.quoted(%(a"b)).should eq(%("a""b"))
+  it "refuses to create or drop with an installed cql that has no CQL::Database tasks, before compiling anything" do
+    dir = File.tempname("azu_old_cql")
+    Dir.mkdir_p(File.join(dir, "lib/cql/src"))
+    begin
+      Dir.cd(dir) do
+        with_database_url("postgres://u:p@localhost/ledger") do
+          expect_raises(Exception, /cannot create or drop a database.*require cql `>= 1\.2\.1, < 2\.0`/) do
+            ProbedDatabase.new.run_task(AzuCLI::Commands::Database::DatabaseTask::Create)
+          end
+          Dir.glob(".azu_db_*").should be_empty
+        end
+      end
+    ensure
+      FileUtils.rm_rf(dir)
+    end
+  end
+
+  it "creates and drops through CQL, with the URL read from the environment" do
+    create = AzuCLI::Commands::Database::DatabaseTask::Create
+    drop = AzuCLI::Commands::Database::DatabaseTask::Drop
+    with_database_url("postgres://u:secret@localhost/ledger") do
+      ProbedDatabase.new.task_script(create).should contain("CQL::Database.create(url, adapter)")
+      script = ProbedDatabase.new.task_script(drop)
+      script.should contain(%(require "pg"))
+      script.should contain("adapter = CQL::Adapter::Postgres")
+      script.should contain("CQL::Database.drop(url, adapter, force: true)")
+      script.should contain(%(url = ENV["AZU_TASK_DATABASE_URL"]))
+      script.should_not contain("secret")
+      script.should_not contain("ledger")
     end
     with_database_url("mysql://u:p@localhost/ledger") do
-      ProbedDatabase.new.quoted("a`b").should eq("`a``b`")
+      ProbedDatabase.new.task_script(drop).should contain("CQL::Database.drop(url, adapter)\n")
+      ProbedDatabase.new.task_script(drop).should contain("adapter = CQL::Adapter::MySql")
     end
   end
 

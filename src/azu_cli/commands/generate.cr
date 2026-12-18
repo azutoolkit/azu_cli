@@ -290,6 +290,10 @@ module AzuCLI
             end
           end
         end
+        # The migrations are written with `change` (cql 1.2): an older installed cql could not compile them.
+        if MIGRATION_GENERATORS.includes?(type) && Utils.installed_cql_lacks?("migration/change.cr")
+          return "This project's cql has no reversible migrations (`change`, cql 1.2): #{Utils::CQL_UPDATE_HINT}, then generate again"
+        end
         return if NAMELESS_GENERATORS.includes?(type) || RESOURCE_NAMED_GENERATORS.includes?(type)
 
         if type == "middleware"
@@ -319,7 +323,9 @@ module AzuCLI
       RESOURCE_GENERATORS = %w(model migration scaffold spark spark:component spark:scaffold api_resource api-resource request page response template service endpoint)
       # Those among them whose name is the resource (a migration is named for what it does).
       RESOURCE_NAMED_GENERATORS = RESOURCE_GENERATORS - %w(migration)
-      SCAFFOLD_TYPES            = %w(string text int32 integer int64 float32 float64 float bool boolean time datetime date json uuid email url references belongs_to)
+      # The generators that write a schema migration (a model, its scaffold, the users and identities of auth).
+      MIGRATION_GENERATORS = %w(model migration scaffold spark:scaffold api_resource api-resource auth authentication)
+      SCAFFOLD_TYPES       = %w(string text int32 integer int64 float32 float64 float bool boolean time datetime date json uuid email url references belongs_to)
 
       # Render a generator to its appropriate output directory
       private def render_generator(generator : Teeplate::FileTree, output_dir : String)

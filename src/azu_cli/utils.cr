@@ -76,6 +76,26 @@ module AzuCLI
     # Database Schema Utilities
     # ========================================
 
+    # Whether *path* declares its schema with Azu's bridge (`AppDB = Azu::CQL.schema :app_db do`).
+    def azu_bridge_schema?(path : String = schema_file_path) : Bool
+      File.exists?(path) && AZU_BRIDGE_SCHEMA.matches?(File.read(path))
+    end
+
+    AZU_BRIDGE_SCHEMA = /([A-Z]\w*)\s*=\s*Azu::CQL\.schema\s+:(\w+)/
+
+    # What to do when the project's installed CQL is older than what the CLI writes for it. A project generated
+    # before the requirement moved holds cql back in its shard.yml: `shards update` alone changes nothing.
+    CQL_UPDATE_HINT = "require cql `#{AzuCLI::Generate::Project::CQL_VERSION}` in shard.yml, then update cql (`shards update cql`)"
+
+    # Whether the project's installed CQL (`lib/cql`) lacks *source* (a file under its `src/`), or *text* in it. A
+    # project without `lib/cql` (shards not installed yet) lacks nothing here: the compile that needs it says so.
+    def installed_cql_lacks?(source : String, text : String? = nil) : Bool
+      return false unless Dir.exists?("lib/cql")
+      path = File.join("lib/cql/src", source)
+      return true unless File.exists?(path)
+      text ? !File.read(path).includes?(text) : false
+    end
+
     # Detect schema name from database configuration
     # Returns tuple of {schema_name, schema_symbol}
     # Matches schema patterns like: BlogDB = Azu::CQL.schema :blog_db do, CQL::Schema.define(...) or CQL::Schema.build(...)
@@ -86,7 +106,7 @@ module AzuCLI
       content = File.read(schema_file_path)
 
       # Azu bridge: BlogDB = Azu::CQL.schema :blog_db do ... end
-      if match = content.match(/([A-Z]\w*)\s*=\s*Azu::CQL\.schema\s+:(\w+)/)
+      if match = content.match(AZU_BRIDGE_SCHEMA)
         return {match[1], match[2]}
       end
 

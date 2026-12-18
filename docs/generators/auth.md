@@ -122,25 +122,20 @@ require "cql"
 # Migration to create users table
 # Generated at 2026-10-27 21:00:12 UTC
 class CreateUsers < CQL::Migration(20261027210012_i64)
-  def up
-    schema.table :users do
+  # `change` runs forward on `azu db:migrate` and is undone, last step first, on `azu db:rollback`.
+  def change
+    create_table :users do
       primary :id, Int64, auto_increment: true
       text :email, unique: true
       text :password_digest
       timestamps
     end
-    schema.users.create!
-  end
-
-  def down
-    # Drop users table
-    schema.users.drop!
   end
 end
 ```
 {% endcode %}
 
-*The email is unique. The table is also appended to `src/db/schema.cr`.*
+*The email is unique. The table is also declared in `src/db/schema.cr`, which `azu db:migrate` then regenerates from the database. `azu db:rollback` drops the table again.*
 
 {% code title="src/initializers/session.cr" %}
 ```crystal

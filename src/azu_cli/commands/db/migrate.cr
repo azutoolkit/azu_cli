@@ -123,7 +123,7 @@ module AzuCLI
           scratch_prefix = ".azu_migrate_"
 
           script_content = String.build do |io|
-            io << migrator_script_header
+            io << migrator_script_header(regenerate_schema: true)
 
             case action
             when "up"
@@ -252,6 +252,10 @@ module AzuCLI
         # Public test helper to access private method for testing
         def test_create_migration_runner_script(action : String, version : Int64? = nil, steps : Int32? = nil) : String
           create_migration_runner_script(action, version, steps)
+        end
+
+        def test_create_test_rollback_script(version : Int64) : String
+          create_test_rollback_script(version)
         end
       end
     end

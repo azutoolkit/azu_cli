@@ -308,14 +308,15 @@ describe AzuCLI::Generate::Migration do
         content = File.read(generated_file)
         content.should contain("require \"cql\"")
         content.should contain("class CreateProducts < CQL::Migration")
-        content.should contain("def up")
-        content.should contain("schema.table :products do")
+        content.should contain("def change")
+        content.should contain("create_table :products do")
         content.should contain("text :name")
         content.should contain("column :price, Float64")
         content.should contain("timestamps")
         content.should contain("foreign_key [:user_id], references: :users")
-        content.should contain("def down")
-        content.should contain("schema.products.drop!")
+        content.should_not contain("def up")
+        content.should_not contain("def down")
+        content.should_not contain("schema.")
       end
     end
 
@@ -337,8 +338,8 @@ describe AzuCLI::Generate::Migration do
         content = File.read(generated_file)
         content.should contain("require \"cql\"")
         content.should contain("class UpdateProducts < CQL::Migration")
-        # Update migrations use schema.alter for modifying existing tables
-        content.should contain("schema.alter :products do")
+        content.should contain("def change")
+        content.should contain("change_table :products do")
       end
     end
 
@@ -359,8 +360,9 @@ describe AzuCLI::Generate::Migration do
         content = File.read(generated_file)
         content.should contain("require \"cql\"")
         content.should contain("class DeleteProducts < CQL::Migration")
-        # Delete migrations drop the table, not create it
-        content.should contain("schema.products.drop!")
+        # Without the table's definition the drop cannot be undone: rolling it back raises IrreversibleMigration
+        content.should contain("def change")
+        content.should contain("drop_table :products\n")
       end
     end
 
@@ -382,9 +384,33 @@ describe AzuCLI::Generate::Migration do
         content = File.read(generated_file)
         content.should contain("require \"cql\"")
         content.should contain("class AddNameToProducts < CQL::Migration")
-        # Add columns migrations use schema.alter, not schema.table
-        content.should contain("schema.alter :products do")
-        content.should contain("add_column :name, String")
+        content.should contain("def change")
+        content.should contain("add_column :products, :name, String, null: true")
+        # The columns are the ones the name gives ("add_name_to_products": name), not every attribute passed
+        content.should_not contain(":description")
+      end
+    end
+
+    it "writes reversible removals, index changes and an irreversible type change" do
+      TestHelpers::TestSetup.with_temp_project do |temp_project|
+        temp_project.create_shard_yml
+        Dir.mkdir_p("db/migrations")
+
+        expected = {
+          "remove_price_from_products" => "remove_column :products, :price, Float64",
+          "add_index_to_products"      => "add_index :products, :price",
+          "remove_index_from_products" => "remove_index :products, :price",
+          "change_price_in_products"   => "change_column :products, :price, Float64",
+        }
+        expected.each do |name, line|
+          generator = AzuCLI::Generate::Migration.new(name, {"price" => "float64"})
+          generator.render("db/migrations")
+          content = File.read(File.join("db/migrations", generator.migration_filename))
+          content.should contain("def change")
+          content.should contain(line)
+          content.should_not contain("def up")
+          content.should_not match(/drop_column|create_index|drop_index/)
+        end
       end
     end
   end

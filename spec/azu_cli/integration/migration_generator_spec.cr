@@ -16,7 +16,7 @@ describe "Migration Generator E2E" do
 
       # Check migration content
       migration_content = File.read(migration_files.first)
-      migration_content.should contain("alter :users")
+      migration_content.should contain("add_column :users, :email, String, null: true")
       migration_content.should contain("email")
     end
   end
