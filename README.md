@@ -82,7 +82,7 @@ For real browser acceptance, install Python Playwright (`python3 -m pip install 
 
 ## Documentation
 
-- [Full Documentation](docs/)
+- [Full Documentation](https://azutoolkit.github.io/azu/docs/cli/)
 - [CLI Reference](CLI_REFERENCE.md)
 - [Azu Framework](https://github.com/azutoolkit/azu)
 - [CQL ORM](https://github.com/azutoolkit/cql)
