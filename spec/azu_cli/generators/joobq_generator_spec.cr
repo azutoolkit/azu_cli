@@ -396,7 +396,7 @@ describe AzuCLI::Generate::JoobQ do
 
           content.should contain(%(default_queue: "default"))
           content.should contain("      workers: 6  # More workers in production")
-          content.should contain(%(timeout: "60 seconds"))
+          content.should_not contain(%(timeout: "60 seconds"))
         end
       end
 

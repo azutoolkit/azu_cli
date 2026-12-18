@@ -129,5 +129,5 @@ The zsh script ends with `compdef`, which exists only after `compinit` has run. 
 {% endhint %}
 
 {% hint style="danger" %}
-Don't expect every flag to complete. Bash completes values for `--shell`, `--format`, `--env`, `--db` and `--type`, and other flags complete only `--help`, `--verbose`, `--quiet` and `--force`. Fish completes the flags of `new`, `config:show`, `config:validate`, `config:env` and `completion`.
+Don't expect every flag to complete. Bash completes values for `--shell`, `--format`, `--env`, `--db` and `--type`, and other flags complete only `--help`, `--verbose`, `--quiet` and `--force`. Fish completes the flags of `new` and `completion`.
 {% endhint %}
