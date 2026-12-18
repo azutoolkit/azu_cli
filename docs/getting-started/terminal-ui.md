@@ -53,6 +53,7 @@ Direct navigation follows the sidebar and stays stable when features are disable
 | `4` | Logs | `9` | JoobQ |
 | `5` | Profiler | `0` | Queues & Activity |
 | `c` | Components | `m` | Mailers |
+| `F` | Features | `p` | Pipeline |
 
 Use `[` / `]` for Overview pages, Database subviews, or embedded JoobQ views. Standalone `azu joobq` also retains `1` / `2` / `3` for its own views. The console opens with the backtick key; Build (`d`), Commands (`x`) and Configuration (`v`) also remain in Ctrl-P. `?` opens help rather than Commands. These replace the previous scattered numeric and uppercase shortcuts.
 
@@ -65,9 +66,9 @@ Text-entry views keep letters as input. Ctrl-P remains available from the consol
 | Observe | Overview health/cards; Errors and exception details; Tracing distributions/endpoints; highlighted Logs; Profiler spans and GC trend |
 | Data & Access | Sessions lifecycle and backend; Database summary, SQL/pool, schema, migrations; Cache operations |
 | Jobs | JoobQ workers/workflows/DLQ; Queues & Activity counters |
-| Develop | Commands, Console, Build, Config, Generators, Serve, Routes, Doctor, Components, Mailers |
+| Develop | Commands, Console, Build, Config, Generators, Serve, Routes, Pipeline, Doctor, Components, Mailers, Features |
 
-Develop contains the local tools in this order: Commands (`x`), Console (backtick), Build (`d`), Config (`v`), Generators (`g`), Serve (`S`), Routes (`a`), Doctor (`D`), then Components (`c`) and Mailers (`m`). They are also searchable through Ctrl-P. Enter in Generators opens the reviewed command editor. Serve shows and restarts the existing development server; it does not spawn a second server. Enter in Routes or Doctor refreshes their command output through the existing runner. Local execution tools are hidden in production monitoring. SQL is a Database subview; the `s` shortcut opens its inspector.
+Develop contains the local tools in this order: Commands (`x`), Console (backtick), Build (`d`), Config (`v`), Generators (`g`), Serve (`S`), Routes (`a`), Pipeline (`p`), Doctor (`D`), then Components (`c`), Mailers (`m`) and Features (`F`). Pipeline draws the app's middleware chain as a flowchart, request down and response back up; the arrow keys, PgUp/PgDn and Home/End scroll a long chain, and `M` shows it as Mermaid source to copy. They are also searchable through Ctrl-P. Enter in Generators opens the reviewed command editor. Serve shows and restarts the existing development server; it does not spawn a second server. Enter in Routes or Doctor refreshes their command output through the existing runner. Local execution tools are hidden in production monitoring. SQL is a Database subview; the `s` shortcut opens its inspector.
 
 ## Realistic output
 
