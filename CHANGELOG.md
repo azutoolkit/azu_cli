@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## v0.1.70
+
+- Added: `azu dev` has a **Pipeline** view (`p`, under Develop): the app's middleware chain as a flowchart, the
+  request going down from the client through each handler to the router and the endpoint and the response coming
+  back up through the same handlers, with a note on each of Azu's own handlers; `M` shows the same chain as Mermaid source to copy. It reads the `pipeline` section of
+  the app's telemetry, which azu sends from the release after 1.6; an app on an older azu says so.
+
 ## v0.1.69
 
 - Fixed: a Spark scaffold's live list shows an edited record again. CQL 1.2 compares saved records by class and

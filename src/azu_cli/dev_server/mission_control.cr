@@ -3,6 +3,7 @@ require "./command_composer"
 require "./auth_tab"
 require "./shared_telemetry"
 require "./dashboard_state"
+require "./pipeline_tab"
 require "../joobq/screen"
 
 module AzuCLI::DevServer
@@ -37,13 +38,14 @@ module AzuCLI::DevServer
       Serve
       Doctor
       Features
+      Pipeline
     end
 
     # Stable keys follow the sidebar, even when an optional integration is hidden.
     NAVIGATION = {Tab::Dashboard, Tab::Errors, Tab::Tracing, Tab::Logs, Tab::Profiler,
                   Tab::Auth, Tab::Database, Tab::Cache, Tab::JoobQ, Tab::Jobs,
                   Tab::Commands, Tab::Console, Tab::Build, Tab::Config, Tab::Generators,
-                  Tab::Serve, Tab::Server, Tab::Doctor, Tab::Components, Tab::Mailers, Tab::Features}
+                  Tab::Serve, Tab::Server, Tab::Pipeline, Tab::Doctor, Tab::Components, Tab::Mailers, Tab::Features}
     SHORTCUTS = {
       Tab::Dashboard => '1', Tab::Errors => '2', Tab::Tracing => '3',
       Tab::Logs => '4', Tab::Profiler => '5', Tab::Auth => '6',
@@ -52,7 +54,7 @@ module AzuCLI::DevServer
       Tab::Generators => 'g', Tab::Serve => 'S', Tab::Doctor => 'D',
       Tab::SQL => 's', Tab::DB => 'u', Tab::Migrations => 'i',
       Tab::Console => '`', Tab::Build => 'd', Tab::Commands => 'x',
-      Tab::Config => 'v', Tab::Server => 'a', Tab::Runtime => 'w',
+      Tab::Config => 'v', Tab::Server => 'a', Tab::Runtime => 'w', Tab::Pipeline => 'p',
     }
 
     getter tab = Tab::Dashboard
@@ -87,6 +89,8 @@ module AzuCLI::DevServer
     @auth = AuthTab.new
     @dashboard = DashboardState.new
     @joobq : JoobQDashboard::Screen
+    @pipeline = Viewport.new
+    @pipeline_source = false
 
     def initialize(@workspace : Hud, @project : String, @reduced_motion : Bool = false,
                    @clock : Proc(Time::Instant) = -> { Time.instant },
@@ -250,7 +254,7 @@ module AzuCLI::DevServer
         @notice = read_only_notice
       elsif key.char?(':')
         @composer.open
-      elsif key.char?('/') && panel.nil? && !tab.joob_q? && !tab.generators? && !tab.serve? && !tab.doctor? && !tab.server?
+      elsif key.char?('/') && panel.nil? && !tab.joob_q? && !tab.generators? && !tab.serve? && !tab.doctor? && !tab.server? && !tab.pipeline?
         @searching = true
       elsif key.code.esc?
         @query = ""
@@ -286,6 +290,13 @@ module AzuCLI::DevServer
         return @joobq.update(key) unless @read_only && key.char?('r')
       elsif key.char?('r')
         @workspace.panel_key(Hud::Tab::Overview, key)
+      elsif tab.pipeline?
+        if key.char?('M')
+          @pipeline_source = !@pipeline_source
+          @pipeline.reset
+        else
+          @pipeline.key(key)
+        end
       elsif tab.dashboard?
         overview_key(key)
       elsif active = panel
