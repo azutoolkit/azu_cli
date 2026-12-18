@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Fixed: a Spark scaffold's live list shows an edited record again. CQL 1.2 compares saved records by class and
+  primary key, so the reloaded list equalled the old one and the component's `records` state never changed (the
+  browser kept the old row after "saved"; a create or a delete still updated it). The generated `load_records`
+  empties the state before assigning. A Spark scaffold generated earlier needs the same two lines once its cql is
+  1.2 or newer: `self.records = [] of <Model>` before `self.records = result.first(...)`.
+
 - Changed: generated migrations have one reversible `change` method (CQL 1.2's `create_table`, `change_table`,
   `add_column`, `remove_column`, `add_index`, `remove_index`, `drop_table`) instead of `up` and `down`.
   `azu db:rollback` undoes it; rolling back a `drop_table` or a `change_column` without `from:` raises CQL's
