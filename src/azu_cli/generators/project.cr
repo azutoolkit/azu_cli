@@ -45,8 +45,9 @@ module AzuCLI
 
       # The azu requirement of every generated project. 1.6.0 is the first release with `azu/mail` and
       # `azu/features` (the mailer and feature generators refuse an azu without them) and with `azu/vite` and
-      # `azu/inertia` (the `--frontend` projects).
-      AZU_VERSION = "~> 1.6"
+      # `azu/inertia` (the `--frontend` projects). 1.6.1 is the first whose Spark renders a state assigned records
+      # that equal the old ones by key (CQL 1.2's record equality): the Spark scaffold's reloaded list relies on it.
+      AZU_VERSION = ">= 1.6.1, < 2.0"
       # 1.2.1 is the first with what the generated migrations and the CLI's database scripts use: `change`,
       # `CQL::Database.create`/`.drop` and `MigratorConfig#schema_header`.
       CQL_VERSION = ">= 1.2.1, < 2.0"

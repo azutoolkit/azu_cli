@@ -30,7 +30,7 @@ describe AzuCLI::Generate::Frontend do
       read(dir, "package.json").should contain("build:css")
       read(dir, "public/templates/app_layout.jinja").should contain(%(<link rel="stylesheet" href="/assets/app.css">))
       read(dir, "src/shop.cr").should_not contain("azu/vite")
-      read(dir, "shard.yml").should contain("version: #{AzuCLI::Generate::Project::AZU_VERSION}")
+      read(dir, "shard.yml").should contain(%(version: "#{AzuCLI::Generate::Project::AZU_VERSION}"))
       read(dir, ".env.example").should_not contain("INERTIA_SECRET")
     end
   end
@@ -57,7 +57,7 @@ describe AzuCLI::Generate::Frontend do
       app.should contain(%(require "azu/vite"))
       app.should contain(%(c.vite.entrypoints = ["frontend/app.js"]))
       app.should_not contain("azu/inertia")
-      read(dir, "shard.yml").should contain("version: #{AzuCLI::Generate::Project::AZU_VERSION}")
+      read(dir, "shard.yml").should contain(%(version: "#{AzuCLI::Generate::Project::AZU_VERSION}"))
       # the Jinja welcome page stays
       File.exists?(File.join(dir, "src/pages/welcome/index_page.cr")).should be_true
       File.exists?(File.join(dir, "src/pages/welcome/index_props.cr")).should be_false
