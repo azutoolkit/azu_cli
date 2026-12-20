@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Added: `azu verify` checks that a change is done in one run: `crystal tool format --check`, a type check
+  (`crystal build --no-codegen -f json`), Ameba when the project has it, and the specs, stopping at the first
+  failure. `--json` prints one document (`failed_step`, and the failing step's files, compiler diagnostics, lint
+  issues or failing examples); `--skip STEP` leaves a step out. `azu context --json` lists it under `next`, the
+  `azu dev` Commands panel can run it, and the `AGENTS.md` that `azu new` and `azu agents:init` write tells agents
+  to finish with it and points them at azu's MCP and `Azu::Structured` docs in `lib/azu/docs`.
+
 ## v0.1.75
 
 - Fixed: `azu generate migration AddAvatarToUsers avatar_url:string` adds the column `avatar_url`. The fields given

@@ -26,6 +26,7 @@
 * [azu console](command-reference/azu-console.md)
 * [azu doctor](command-reference/azu-doctor.md)
 * [azu test](command-reference/azu-test.md)
+* [azu verify](command-reference/azu-verify.md)
 * [azu db:*](command-reference/azu-db.md)
 * [azu jobs:*](command-reference/azu-jobs.md)
 * [azu session:*](command-reference/azu-session.md)

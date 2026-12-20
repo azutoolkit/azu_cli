@@ -817,6 +817,14 @@ Show Azu CLI version information
 \fBazu help [command]\fR
 Show help information for Azu CLI
 .TP
+\fBazu verify [options]\fR
+Check that the project is done: format, compile, lint and specs, in one run
+.RS
+.TP
+\fB\-\-skip STEP\fR
+Leave out a step: format, compile, lint, specs (repeat it, or separate them with commas)
+.RE
+.TP
 \fBazu completion [bash|zsh|fish]\fR
 Print a shell completion script (bash, zsh, fish)
 .RS

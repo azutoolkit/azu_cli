@@ -81,6 +81,7 @@ module AzuCLI
       # Testing command
       register_command("test", Commands::Test)
       register_command("t", Commands::Test) # Alias
+      register_command("verify", Commands::Verify)
 
       # OpenAPI commands
       register_command("openapi:generate", Commands::OpenAPI::Generate)

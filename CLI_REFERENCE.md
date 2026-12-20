@@ -646,6 +646,20 @@ azu help generate
 azu commands --json
 ```
 
+### `azu verify [options]`
+
+Check that the project is done: format, compile, lint and specs, in one run
+
+| Option | Description |
+| --- | --- |
+| `--skip STEP` | Leave out a step: format, compile, lint, specs (repeat it, or separate them with commas) |
+
+```bash
+azu verify
+azu verify --json
+azu verify --skip specs
+```
+
 ### `azu completion [bash|zsh|fish]`
 
 Print a shell completion script (bash, zsh, fish)
