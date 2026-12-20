@@ -42,13 +42,20 @@ private class FakeTools
   def runner : Verify::Runner
     Verify::Runner.new do |command, args, _env|
       @calls << [command] + args
-      key = command == "crystal" ? (args.first == "run" ? "ameba" : args.first) : "ameba"
+      key = tool(command, args)
       @answers[key]? || {"", 0}
     end
   end
 
   def tools : Array(String)
-    @calls.map { |call| call[0] == "crystal" ? (call[1] == "run" ? "ameba" : call[1]) : "ameba" }
+    @calls.map { |call| tool(call[0], call[1..]) }
+  end
+
+  # `crystal run` is ameba, or the contracts script (a scratch file named tmp_contracts_*).
+  private def tool(command : String, args : Array(String)) : String
+    return "ameba" unless command == "crystal"
+    return args.first unless args.first == "run"
+    args[1]?.try(&.includes?("tmp_contracts_")) ? "contracts" : "ameba"
   end
 end
 
@@ -96,7 +103,7 @@ describe Verify do
     end
   end
 
-  it "runs format, compile, lint and specs in order and answers one document" do
+  it "runs format, compile, contracts, lint and specs in order and answers one document" do
     in_tmp_project(files: PROJECT.merge({"lib/ameba/bin/ameba.cr" => ""})) do
       tools = FakeTools.new({"spec" => {SPECS_PASS, 0}, "ameba" => {AMEBA_CLEAN, 0}})
       result, output = verify(tools, ["--json"])
@@ -110,7 +117,7 @@ describe Verify do
       answer["steps"].as_a.map(&.["name"].as_s).should eq Verify::STEPS
       answer["steps"].as_a.all?(&.["ok"].as_bool).should be_true
       answer["steps"][1]["main"].should eq "src/blog.cr"
-      answer["steps"][3]["examples"].should eq 3
+      answer["steps"][4]["examples"].should eq 3
       tools.calls[1].should eq ["crystal", "build", "--no-codegen", "-f", "json", "src/blog.cr"]
     end
   end
@@ -131,6 +138,7 @@ describe Verify do
       compile["error"]["line"].should eq 2
       answer["steps"][2]["skipped"].should eq "earlier failure"
       answer["steps"][3]["skipped"].should eq "earlier failure"
+      answer["steps"][4]["skipped"].should eq "earlier failure"
     end
   end
 
@@ -143,13 +151,13 @@ describe Verify do
       tools = FakeTools.new({"ameba" => {AMEBA, 1}})
       _result, output = verify(tools, ["--json"])
       tools.calls.last.first(2).should eq ["bin/ameba", "--format"]
-      lint = document(output)["steps"][2]
+      lint = document(output)["steps"][3]
       lint["ok"].should eq false
       lint["issues"][0]["rule"].should eq "Lint/UselessAssign"
     end
     in_tmp_project(files: PROJECT) do
       _result, output = verify(FakeTools.new({"spec" => {SPECS_FAIL, 1}}), ["--json"])
-      specs = document(output)["steps"][3]
+      specs = document(output)["steps"][4]
       specs["failures"].should eq 1
       specs["failed"][0]["file"].should eq "spec/blog_spec.cr"
     end
@@ -164,8 +172,9 @@ describe Verify do
       tools.tools.should eq %w[build]
       steps = document(output)["steps"]
       steps[0]["skipped"].should eq "--skip"
-      steps[2]["skipped"].should eq "ameba is not installed"
-      steps[3]["skipped"].should eq "--skip"
+      steps[2]["skipped"].as_s.should contain "azu 1.11.0"
+      steps[3]["skipped"].should eq "ameba is not installed"
+      steps[4]["skipped"].should eq "--skip"
     end
   end
 
@@ -188,7 +197,60 @@ describe Verify do
       lines = output.lines
       lines[0].should start_with "ok      format"
       lines[1].should start_with "FAILED  compile: /w/src/blog.cr:2:7 expected argument #1"
-      lines[2].should eq "skipped lint: earlier failure"
+      lines[2].should eq "skipped contracts: earlier failure"
+      lines[3].should eq "skipped lint: earlier failure"
+    end
+  end
+  describe "the contracts step" do
+    contracts_project = PROJECT.merge({"shard.yml" => "name: blog\n", AzuCLI::Contracts::MODULE => ""})
+    rule = %({"symbol":"Blog::SignUp.name","kind":"validate","text":"{size: 2..50}","sha256":"a1"})
+    looser = %({"symbol":"Blog::SignUp.name","kind":"validate","text":"{size: 1..500}","sha256":"b2"})
+    report = ->(entries : String) { {"Compiling...\n#{AzuCLI::Contracts::MARKER}[#{entries}]\n", 0} }
+
+    it "is skipped until there is a lockfile, and passes when nothing changed" do
+      in_tmp_project(files: contracts_project) do
+        _result, output = verify(FakeTools.new({"contracts" => report.call(rule)}), ["--json", "--skip", "specs"])
+        document(output)["steps"][2]["skipped"].as_s.should contain "azu contracts:accept"
+      end
+      in_tmp_project(files: contracts_project.merge({AzuCLI::Contracts::FILE => %({"v": 1, "entries": [\n  #{rule}\n]}\n)})) do
+        tools = FakeTools.new({"contracts" => report.call(rule)})
+        result, output = verify(tools, ["--json", "--skip", "specs"])
+        result.exit_code.should eq 0
+        tools.tools.should contain "contracts"
+        document(output)["steps"][2]["entries"].should eq 1
+      end
+    end
+
+    it "fails with spec_mutation and the before and after of each changed promise" do
+      in_tmp_project(files: contracts_project.merge({AzuCLI::Contracts::FILE => %({"v": 1, "entries": [\n  #{rule}\n]}\n)})) do
+        tools = FakeTools.new({"contracts" => report.call(looser)})
+        result, output = verify(tools, ["--json"])
+
+        result.exit_code.should eq 1
+        answer = document(output)
+        answer["failed_step"].should eq "contracts"
+        step = answer["steps"][2]
+        step["error"].should eq "spec_mutation"
+        change = step["changes"][0]
+        change["symbol"].should eq "Blog::SignUp.name"
+        change["change"].should eq "changed"
+        change["before"].should eq "{size: 2..50}"
+        change["after"].should eq "{size: 1..500}"
+        tools.tools.should_not contain "spec"
+
+        _result, plain = verify(FakeTools.new({"contracts" => report.call(looser)}))
+        plain.should contain "FAILED  contracts: 1 promise(s) changed (spec_mutation)"
+        plain.should contain "  - {size: 2..50}"
+        plain.should contain "  + {size: 1..500}"
+      end
+    end
+
+    it "fails when the app cannot be loaded to list its contracts" do
+      in_tmp_project(files: contracts_project) do
+        result, output = verify(FakeTools.new({"contracts" => {"Error: undefined constant Blogg", 1}}), ["--json"])
+        result.exit_code.should eq 1
+        document(output)["steps"][2]["error"].as_s.should contain "could not be loaded"
+      end
     end
   end
 end

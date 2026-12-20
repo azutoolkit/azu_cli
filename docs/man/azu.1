@@ -817,12 +817,23 @@ Show Azu CLI version information
 \fBazu help [command]\fR
 Show help information for Azu CLI
 .TP
+\fBazu contracts:accept [options]\fR
+Pin the app's contracts, validate rules and OpenAPI document in azu.contracts.lock
+.RS
+.TP
+\fB\-\-dry\-run\fR
+Show the changes, write nothing
+.TP
+\fB\-\-yes\fR
+Write without asking
+.RE
+.TP
 \fBazu verify [options]\fR
-Check that the project is done: format, compile, lint and specs, in one run
+Check that the project is done: format, compile, contracts, lint and specs, in one run
 .RS
 .TP
 \fB\-\-skip STEP\fR
-Leave out a step: format, compile, lint, specs (repeat it, or separate them with commas)
+Leave out a step: format, compile, contracts, lint, specs (repeat it, or separate them with commas)
 .RE
 .TP
 \fBazu completion [bash|zsh|fish]\fR

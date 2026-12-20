@@ -33,6 +33,7 @@ module AzuCLI
       register_command("generate", Commands::Generate)
       register_command("g", Commands::Generate) # Alias
       register_command("undo", Commands::Undo)
+      register_command("contracts:accept", Commands::ContractsAccept)
 
       # Database commands
       register_command("db:create", Commands::DB::Create)

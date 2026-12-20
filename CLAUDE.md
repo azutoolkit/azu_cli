@@ -385,6 +385,10 @@ Generators extend `Teeplate::FileTree`:
 - `azu commands` (`Commands::Catalog`) is generated from the registry and the declarations; `azu context`
   (`ProjectContext`) reads the project's files only and prints names of variables, never values. Both documents carry
   `"v": 1`: add fields, do not rename them. Docs: `docs/command-reference/scripts-and-agents.md`
+- `azu verify`'s `contracts` step and `azu contracts:accept` are `contracts/contracts.cr`: a script in the project
+  writes azu/contract's `Lock.entries` (azu 1.11.0+, `Contracts::MODULE`) to the file named by `AZU_CONTRACTS_OUTPUT`,
+  compared by SHA-256 with `azu.contracts.lock` (`Contracts.document` writes the same bytes as azu's `Lock.to_json`).
+  A change is `spec_mutation`; accepting it is a person's step, which the AGENTS.md template says
 - `azu new` and `azu agents:init` write `AGENTS.md` from `templates/agents/AGENTS.md.ecr` (`AgentFiles`) and a
   `CLAUDE.md` that imports it. Every `azu` command and option that template names must be registered
   (`spec/azu_cli/agent_files_spec.cr`); when a generated convention changes, change the template too

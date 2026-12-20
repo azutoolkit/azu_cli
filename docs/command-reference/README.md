@@ -46,7 +46,8 @@ azu serve
 | `azu console` | Open Crystal's interpreter with the app loaded | [console](azu-console.md) |
 | `azu doctor` | Check the toolchain, dependencies, database, environment and port | [doctor](azu-doctor.md) |
 | `azu test` (`t`) | Run the application's tests | [test](azu-test.md) |
-| `azu verify` | Format, compile, lint and specs in one run; `--json` for an agent | [verify](azu-verify.md) |
+| `azu verify` | Format, compile, contracts, lint and specs in one run; `--json` for an agent | [verify](azu-verify.md) |
+| `azu contracts:accept` | Pin the app's promises in `azu.contracts.lock` after a person has read the changes | [verify](azu-verify.md#a-promise-changed) |
 | `azu db:*` | Create, migrate, roll back, seed and inspect the database | [database](azu-db.md) |
 | `azu jobs:worker`, `jobs:status`, `jobs:clear`, `jobs:retry`, `jobs:ui` | Run and manage JoobQ background jobs | [jobs](azu-jobs.md) |
 | `azu joobq` | Terminal queue, workflow and dead-letter dashboard | [joobq](azu-joobq.md) |

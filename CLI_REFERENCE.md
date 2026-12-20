@@ -646,13 +646,28 @@ azu help generate
 azu commands --json
 ```
 
-### `azu verify [options]`
+### `azu contracts:accept [options]`
 
-Check that the project is done: format, compile, lint and specs, in one run
+Pin the app's contracts, validate rules and OpenAPI document in azu.contracts.lock
 
 | Option | Description |
 | --- | --- |
-| `--skip STEP` | Leave out a step: format, compile, lint, specs (repeat it, or separate them with commas) |
+| `--dry-run` | Show the changes, write nothing |
+| `--yes` | Write without asking |
+
+```bash
+azu contracts:accept --dry-run
+azu contracts:accept
+azu contracts:accept --yes --json
+```
+
+### `azu verify [options]`
+
+Check that the project is done: format, compile, contracts, lint and specs, in one run
+
+| Option | Description |
+| --- | --- |
+| `--skip STEP` | Leave out a step: format, compile, contracts, lint, specs (repeat it, or separate them with commas) |
 
 ```bash
 azu verify

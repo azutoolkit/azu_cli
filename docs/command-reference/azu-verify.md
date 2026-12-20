@@ -1,10 +1,10 @@
 ---
-description: Check that a change is done in one run - format, compile, lint and specs - with one JSON document for scripts and agents.
+description: Check that a change is done in one run - format, compile, contracts, lint and specs - with one JSON document for scripts and agents.
 ---
 
 # azu verify
 
-`azu verify` answers one question: is this change done? It runs the four checks a project's CI runs, in order, and stops at the first one that fails. With `--json` the answer is one document on stdout, so a script or an AI agent reads the result instead of parsing four tools' output.
+`azu verify` answers one question: is this change done? It runs the checks a project's CI runs, and compares what the app promises with its lockfile, in order, and stops at the first one that fails. With `--json` the answer is one document on stdout, so a script or an AI agent reads the result instead of parsing each tool's output.
 
 ## Overview & visual demo
 
@@ -14,11 +14,13 @@ description: Check that a change is done in one run - format, compile, lint and 
 flowchart LR
   A["azu verify"] --> F["format: crystal tool format --check src spec"]
   F -->|ok| C["compile: crystal build --no-codegen -f json main"]
-  C -->|ok| L["lint: ameba, when lib/ameba is installed"]
+  C -->|ok| K["contracts: compared with azu.contracts.lock"]
+  K -->|ok| L["lint: ameba, when lib/ameba is installed"]
   L -->|ok| S["specs: crystal spec, CRYSTAL_ENV=test"]
   S -->|ok| OK["exit 0"]
   F -->|failed| X["the later steps are skipped, exit 1"]
   C -->|failed| X
+  K -->|failed| X
   L -->|failed| X
   S -->|failed| X
 ```
@@ -34,13 +36,14 @@ azu verify --skip lint,specs --json
 
 | Option | Meaning | Default |
 | --- | --- | --- |
-| `--skip STEP` | Leave out a step: `format`, `compile`, `lint`, `specs`. Repeat it, or separate the steps with commas. An unknown step is refused with exit code 2 | none |
+| `--skip STEP` | Leave out a step: `format`, `compile`, `contracts`, `lint`, `specs`. Repeat it, or separate the steps with commas. An unknown step is refused with exit code 2 | none |
 | `--json` | One JSON document on stdout; what the tools print goes to stderr | off |
 
 | Step | Runs | A failed step carries |
 | --- | --- | --- |
 | `format` | `crystal tool format --check` on `src` and `spec` | `files`: the files the formatter would change |
 | `compile` | `crystal build --no-codegen -f json <main>`, where main is the first target in `shard.yml`, else `src/<name>.cr` | `diagnostics`: the compiler's own JSON, and `error`: its last entry, the root cause |
+| `contracts` | Loads the app (`src/<name>.cr`, the server is not started) and asks `azu/contract` for its promises: every `expects`/`ensures`/`invariant` contract, every request `validate` rule and the OpenAPI document. They are compared, by SHA-256, with `azu.contracts.lock`. Skipped without that file, or with an azu older than 1.11.0 | `error`: `spec_mutation`, and `changes`: `symbol`, `kind`, `change` (`added`, `removed`, `changed`), `before`, `after` |
 | `lint` | Ameba (`bin/ameba`, else `lib/ameba`) with `--format json src`. Without Ameba the step is skipped | `issues`: `file`, `line`, `column`, `rule`, `severity`, `message` |
 | `specs` | `crystal spec` with `CRYSTAL_ENV=test`, as `azu test` runs it. Skipped without a `spec` directory | the fields of `azu test --json`: `compiled`, `examples`, `failures`, `failed`, ... |
 
@@ -61,6 +64,7 @@ Exit codes: `0` every step passed or was skipped, `1` a step failed, `2` the cal
     {"name": "compile", "ok": false, "duration_seconds": 5.71, "main": "src/blog.cr",
      "diagnostics": [{"file": "src/services/posts/create_service.cr", "line": 9, "column": 7, "size": 5, "message": "undefined method 'titel' for Blog::Posts::CreateRequest"}],
      "error": {"file": "src/services/posts/create_service.cr", "line": 9, "column": 7, "size": 5, "message": "undefined method 'titel' for Blog::Posts::CreateRequest"}},
+    {"name": "contracts", "ok": false, "skipped": "earlier failure", "duration_seconds": 0.0},
     {"name": "lint", "ok": false, "skipped": "earlier failure", "duration_seconds": 0.0},
     {"name": "specs", "ok": false, "skipped": "earlier failure", "duration_seconds": 0.0}
   ]
@@ -68,16 +72,44 @@ Exit codes: `0` every step passed or was skipped, `1` a step failed, `2` the cal
 ```
 {% endcode %}
 
-*`v` is the version of the document's shape; fields are only added within a version. A step that did not run has `skipped` with the reason: `earlier failure`, `--skip`, `ameba is not installed` or `no spec directory`.*
+*`v` is the version of the document's shape; fields are only added within a version. A step that did not run has `skipped` with the reason: `earlier failure`, `--skip`, `ameba is not installed`, `no spec directory`, or for contracts that the lockfile is missing or the installed azu is older than 1.11.0.*
 
 {% code title="terminal: azu verify" %}
 ```text
 ok      format (0.4s)
 FAILED  compile: src/services/posts/create_service.cr:9:7 undefined method 'titel' for Blog::Posts::CreateRequest
+skipped contracts: earlier failure
 skipped lint: earlier failure
 skipped specs: earlier failure
 ```
 {% endcode %}
+
+### A promise changed
+
+An agent made a test pass by loosening a rule in `Blog::SignUpRequest`. The code compiles and the specs pass, but what the app promises is no longer what was reviewed:
+
+{% code title="terminal: azu verify" %}
+```text
+ok      format (0.4s)
+ok      compile (5.2s)
+FAILED  contracts: 1 promise(s) changed (spec_mutation); review them, then run azu contracts:accept
+changed Blog::SignUpRequest.name
+  - {presence: true, size: 2..50}
+  + {presence: true, size: 1..500}
+skipped lint: earlier failure
+skipped specs: earlier failure
+```
+{% endcode %}
+
+`azu contracts:accept` shows the same lines, asks, and writes the new lockfile; `--dry-run` only shows them, and without a terminal it needs `--yes`. Commit `azu.contracts.lock`: it is what the next review compares with.
+
+```bash
+azu contracts:accept --dry-run
+azu contracts:accept
+azu contracts:accept --yes --json
+```
+
+With `--json` it prints `{v, file, dry_run, written, changes}`. Exit codes: `0` written or nothing to accept, `1` the app could not be loaded or its azu cannot list contracts, `2` invalid usage or no `--yes` without a terminal.
 
 ## Do's and don'ts
 
@@ -91,6 +123,10 @@ Fix the step that failed and run `azu verify` again: the steps are ordered from 
 
 {% hint style="warning" %}
 `azu verify` does not build the release binary. Run `shards build` as well before you call a change done.
+{% endhint %}
+
+{% hint style="danger" %}
+Don't let an agent run `azu contracts:accept`: accepting a changed promise is the review. An agent shows the changes and leaves the writing to a person.
 {% endhint %}
 
 {% hint style="danger" %}
