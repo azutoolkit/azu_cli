@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v0.1.78
+
 - Added: `azu verify` has a `contracts` step, after `compile`. With azu 1.11.0 or later and an `azu.contracts.lock`
   in the project, it loads the app and compares what it promises (azu/contract's `expects`/`ensures`/`invariant`,
   every request `validate` rule, the OpenAPI document) with the lockfile; a change fails the run with
