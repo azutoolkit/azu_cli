@@ -60,6 +60,7 @@ module AzuCLI
           Command.new("routes", "App", ["routes"], Trigger::Build, check: true),
           Command.new("config", "App", ["config"], Trigger::Build | Trigger::Config, check: true),
           Command.new("test", "App", ["test"]),
+          Command.new("verify", "App", ["verify"]),
           Command.new("openapi:export", "App", ["openapi:export"]),
           Command.new("db:status", "Database", ["db:status"], Trigger::Start | Trigger::Migrations, check: true),
           Command.new("db:validate", "Database", ["db:validate"], check: true),
@@ -120,6 +121,13 @@ module AzuCLI
             bad = match[2].to_i + match[3].to_i
             return {bad > 0 || failed ? Status::Fail : Status::Ok, "#{match[1]} examples · #{bad} failed#{match[4]?.try { |pending| " · #{pending} pending" }}"}
           end
+        when "verify"
+          # One line per step: "ok      format (0.4s)", "FAILED  compile: ...", "skipped lint: ..."
+          if failure = lines.find(&.starts_with?("FAILED  "))
+            return {Status::Fail, failure.lchop("FAILED  ")}
+          end
+          passed = lines.count(&.starts_with?("ok      "))
+          return {Status::Ok, "#{passed} steps passed"} if !failed && passed > 0
         when "version"
           return {Status::Ok, lines.first? || "?"} unless failed
         when "completion"

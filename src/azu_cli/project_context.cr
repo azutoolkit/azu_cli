@@ -150,6 +150,7 @@ module AzuCLI
             json.field "migrations", "azu db:status --json"
             json.field "health", "azu doctor --json"
             json.field "test", "azu test"
+            json.field "verify", "azu verify --json"
           end
         end
       end
