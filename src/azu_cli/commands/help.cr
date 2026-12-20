@@ -50,6 +50,7 @@ module AzuCLI
         stdout.puts "  init                   Initialize Azu in existing project"
         stdout.puts "  generate <type> <name> Generate code (alias: g); on a terminal it previews the files first"
         stdout.puts "  undo                   Revert the files of the last azu generate"
+        stdout.puts "  contracts:accept       Pin what the app promises in azu.contracts.lock (a person's step)"
         stdout.puts
         stdout.puts "Database Commands:"
         stdout.puts "  db:create              Create the database"

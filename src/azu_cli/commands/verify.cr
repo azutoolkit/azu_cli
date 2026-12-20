@@ -2,13 +2,15 @@ require "json"
 require "./base"
 require "./test"
 require "../generate_plan"
+require "../contracts/contracts"
+require "../utils"
 
 module AzuCLI
   module Commands
     # `azu verify`: is the change done? Format, compile, lint and specs, in that order, as one answer. The first step
     # that fails ends the run: what comes after it would only repeat the same problem (specs that cannot compile).
     class Verify < Base
-      STEPS = %w[format compile lint specs]
+      STEPS = %w[format compile contracts lint specs]
 
       # Runs a tool and answers what it printed (stdout and stderr together) and its exit code. Specs give a fake.
       alias Runner = Proc(String, Array(String), Hash(String, String)?, {String, Int32})
@@ -50,7 +52,7 @@ module AzuCLI
       getter skip = [] of String
 
       def initialize
-        super("verify", "Check that the project is done: format, compile, lint and specs, in one run")
+        super("verify", "Check that the project is done: format, compile, contracts, lint and specs, in one run")
       end
 
       def native_json? : Bool
@@ -65,11 +67,15 @@ module AzuCLI
 
       protected def help_notes : String
         "The steps: `crystal tool format --check src spec`, `crystal build --no-codegen -f json <main>` (the first\n" \
-        "target in shard.yml), ameba when lib/ameba is installed, then the specs as `azu test` runs them. The first\n" \
+        "target in shard.yml), the contracts (what src/<project>.cr promises, from azu/contract, against\n" \
+        "azu.contracts.lock; skipped without the file or with an azu older than 1.11.0), ameba when lib/ameba is\n" \
+        "installed, then the specs as `azu test` runs them. The first\n" \
         "failure ends the run; the steps after it are reported as skipped. With --json stdout is one document:\n" \
         "{v, ok, exit_code, failed_step, duration_seconds, steps: [{name, ok, skipped?, duration_seconds, ...}]}.\n" \
         "A failed step carries what went wrong: format `files`, compile `diagnostics` and `error` (the compiler's\n" \
-        "own JSON; `error` is its root cause), lint `issues`, specs the fields of `azu test --json`. What the tools\n" \
+        "own JSON; `error` is its root cause), contracts `error: \"spec_mutation\"` and `changes` ({symbol, kind,\n" \
+        "change, before, after}; a person accepts them with azu contracts:accept), lint `issues`, specs the fields\n" \
+        "of `azu test --json`. What the tools\n" \
         "print goes to stderr."
       end
 
@@ -138,10 +144,11 @@ module AzuCLI
 
       private def run_step(name : String) : Step
         case name
-        when "format"  then format
-        when "compile" then compile
-        when "lint"    then lint
-        else                specs
+        when "format"    then format
+        when "compile"   then compile
+        when "contracts" then contracts
+        when "lint"      then lint
+        else                  specs
         end
       end
 
@@ -165,6 +172,22 @@ module AzuCLI
         fields = {"main" => JSON::Any.new(main), "diagnostics" => JSON::Any.new(diagnostics)}
         fields["error"] = diagnostics.last? || JSON::Any.new({"message" => JSON::Any.new(Report.tail(output))})
         Step.new("compile", false, fields: fields)
+      end
+
+      # The promises of the app (`Azu::Contract::Lock`) against `azu.contracts.lock`.
+      private def contracts : Step
+        return Step.new("contracts", true, "the installed azu cannot list contracts (azu/contract, azu 1.11.0 or later)") unless Contracts.available?
+        current = Contracts.current("./src/#{Utils.project_name}.cr", runner)
+        locked = Contracts.read
+        return Step.new("contracts", true, "no #{Contracts::FILE}: review the promises, then run azu contracts:accept") unless locked
+        changes = Contracts.changes(locked, current)
+        fields = {"entries" => JSON::Any.new(current.size.to_i64)}
+        return Step.new("contracts", true, fields: fields) if changes.empty?
+        fields["error"] = JSON::Any.new("spec_mutation")
+        fields["changes"] = JSON.parse(changes.to_json)
+        Step.new("contracts", false, fields: fields)
+      rescue ex : Contracts::Error
+        Step.new("contracts", false, fields: {"error" => JSON::Any.new(ex.message || "the contracts could not be read")})
       end
 
       private def lint : Step
@@ -259,6 +282,8 @@ module AzuCLI
             error = fields["error"]?
             place = error.try { |any| any["file"]? ? "#{any["file"]}:#{any["line"]}:#{any["column"]} " : "" } || ""
             "#{place}#{error.try(&.["message"]?).to_s.lines.first?}"
+          when "contracts"
+            contracts(fields)
           when "lint"
             issues = fields["issues"]?.try(&.as_a?) || [] of JSON::Any
             first = issues.first?
@@ -270,6 +295,13 @@ module AzuCLI
               "#{fields["failures"]?} failure(s), #{fields["errors"]?} error(s)"
             end
           end
+        end
+
+        # The contracts line, and a `-`/`+` line per changed promise.
+        def self.contracts(fields : Hash(String, JSON::Any)) : String
+          changes = fields["changes"]?.try(&.as_a?) || return fields["error"]?.to_s
+          lines = changes.flat_map { |change| Contracts::Change.from_json(change.to_json).lines }
+          "#{changes.size} promise(s) changed (spec_mutation); review them, then run azu contracts:accept\n" + lines.join("\n")
         end
       end
     end

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Added: `azu verify` has a `contracts` step, after `compile`. With azu 1.11.0 or later and an `azu.contracts.lock`
+  in the project, it loads the app and compares what it promises (azu/contract's `expects`/`ensures`/`invariant`,
+  every request `validate` rule, the OpenAPI document) with the lockfile; a change fails the run with
+  `error: "spec_mutation"` and the before and after of each promise. `azu contracts:accept` shows the changes and
+  writes the lockfile (`--dry-run`, `--yes`, `--json`). The `AGENTS.md` that `azu new` writes tells agents to leave
+  accepting to a person.
+
 ## v0.1.77
 
 - Changed: `azu help` links the documentation at https://azutoolkit.org/docs/cli/ instead of the GitBook site, which

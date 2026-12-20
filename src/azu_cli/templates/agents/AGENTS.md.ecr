@@ -128,3 +128,11 @@ file, line and message, the lint issues, the failing examples). `shards build` a
 type check does not.
 
 Both must pass. If one fails, report its output; do not skip or delete the failing spec.
+<%- unless @kind == "cli" -%>
+
+When `azu.contracts.lock` exists, `azu verify` also compares what the app promises (its `expects`/`ensures`/`invariant`
+contracts, every request `validate` rule and the OpenAPI document) with that file. A change to one fails with
+`failed_step: "contracts"`, `error: "spec_mutation"` and the before and after of each promise. Do not make the run
+green by accepting it yourself: show the person the changes (`azu contracts:accept --dry-run`) and leave
+`azu contracts:accept` to them.
+<%- end -%>
