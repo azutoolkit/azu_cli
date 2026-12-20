@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v0.1.76
+
 - Added: `azu verify` checks that a change is done in one run: `crystal tool format --check`, a type check
   (`crystal build --no-codegen -f json`), Ameba when the project has it, and the specs, stopping at the first
   failure. `--json` prints one document (`failed_step`, and the failing step's files, compiler diagnostics, lint
