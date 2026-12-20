@@ -54,7 +54,7 @@ module AzuCLI
     record Style, fg : Token? = nil, bg : Token? = nil, attrs : Attr = Attr::None, rgb : Rgb? = nil
 
     class Theme
-      # Azu documentation cover palette: https://azutopia.gitbook.io/azu
+      # Azu documentation cover palette (the cover art of the azu docs)
       # {true color, 256-color index, 16-color SGR foreground code}
       PALETTE = {
         Token::Surface   => {0x151A25, 234, 39},
