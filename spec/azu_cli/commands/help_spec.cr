@@ -15,6 +15,15 @@ describe AzuCLI::Commands::Help do
     help.should_not contain("plugin <operation>")
   end
 
+  it "links the documentation portal, not the retired GitBook site" do
+    command = AzuCLI::Commands::Help.new
+    command.stdout = output = IO::Memory.new
+    command.parse_args([] of String)
+    command.execute
+    output.to_s.should contain("https://azutoolkit.org/docs/cli/")
+    output.to_s.should_not contain("gitbook")
+  end
+
   describe "#execute" do
     {
       [] of String  => "Usage: azu <command> [options] [arguments]",

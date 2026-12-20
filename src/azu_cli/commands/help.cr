@@ -124,7 +124,7 @@ module AzuCLI
         stdout.puts "  azu test --watch"
         stdout.puts "  azu jobs:worker --workers 4"
         stdout.puts
-        stdout.puts "For more information, visit: https://azutopia.gitbook.io/azu"
+        stdout.puts "For more information, visit: https://azutoolkit.org/docs/cli/"
       end
 
       # Whether there was help to show for the name.

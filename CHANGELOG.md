@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Changed: `azu help` links the documentation at https://azutoolkit.org/docs/cli/ instead of the GitBook site, which
+  is being retired.
+
 ## v0.1.76
 
 - Added: `azu verify` checks that a change is done in one run: `crystal tool format --check`, a type check
