@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v0.1.77
+
 - Changed: `azu help` links the documentation at https://azutoolkit.org/docs/cli/ instead of the GitBook site, which
   is being retired.
 
