@@ -88,6 +88,12 @@ module AzuCLI
         stdout.puts "  jobs:pause             Pause queue claims"
         stdout.puts "  jobs:resume            Resume queue claims"
         stdout.puts
+        stdout.puts "Durable Run Commands (azu/runs):"
+        stdout.puts "  runs:list              List the app's durable runs"
+        stdout.puts "  runs:show              Show one run's steps and the approval it waits on"
+        stdout.puts "  runs:cancel            Cancel a run"
+        stdout.puts "  runs:approve           Approve or decline a waiting step (a person, at a terminal)"
+        stdout.puts
         stdout.puts "Session Commands:"
         stdout.puts "  session:setup          Setup session management"
         stdout.puts "  session:clear          Clear all sessions"

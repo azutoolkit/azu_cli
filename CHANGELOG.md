@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Added: `azu runs:list`, `runs:show`, `runs:cancel` and `runs:approve` for the durable runs of azu/runs (azu
+  1.12.0 or later). They load the app and act as the operator `cli:<user>`. `runs:approve` needs a person at a
+  terminal: it has no `--yes` and ends with exit code 2 without one. `azu dev` has a Runs view (`R`), the runs
+  waiting for a person first, from the app's telemetry (azu 1.13.1 or later), and lists `runs:list` in its
+  Commands panel. The `AGENTS.md` that `azu new` writes says an agent may read runs and never approves them.
+
 ## v0.1.78
 
 - Added: `azu verify` has a `contracts` step, after `compile`. With azu 1.11.0 or later and an `azu.contracts.lock`

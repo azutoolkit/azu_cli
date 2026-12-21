@@ -39,18 +39,19 @@ module AzuCLI::DevServer
       Doctor
       Features
       Pipeline
+      Runs
     end
 
     # Stable keys follow the sidebar, even when an optional integration is hidden.
     NAVIGATION = {Tab::Dashboard, Tab::Errors, Tab::Tracing, Tab::Logs, Tab::Profiler,
-                  Tab::Auth, Tab::Database, Tab::Cache, Tab::JoobQ, Tab::Jobs,
+                  Tab::Auth, Tab::Database, Tab::Cache, Tab::JoobQ, Tab::Jobs, Tab::Runs,
                   Tab::Commands, Tab::Console, Tab::Build, Tab::Config, Tab::Generators,
                   Tab::Serve, Tab::Server, Tab::Pipeline, Tab::Doctor, Tab::Components, Tab::Mailers, Tab::Features}
     SHORTCUTS = {
       Tab::Dashboard => '1', Tab::Errors => '2', Tab::Tracing => '3',
       Tab::Logs => '4', Tab::Profiler => '5', Tab::Auth => '6',
       Tab::Database => '7', Tab::Cache => '8', Tab::JoobQ => '9', Tab::Jobs => '0',
-      Tab::Components => 'c', Tab::Mailers => 'm', Tab::Features => 'F',
+      Tab::Components => 'c', Tab::Mailers => 'm', Tab::Features => 'F', Tab::Runs => 'R',
       Tab::Generators => 'g', Tab::Serve => 'S', Tab::Doctor => 'D',
       Tab::SQL => 's', Tab::DB => 'u', Tab::Migrations => 'i',
       Tab::Console => '`', Tab::Build => 'd', Tab::Commands => 'x',
@@ -431,6 +432,7 @@ module AzuCLI::DevServer
       end
       replace(Tab::Mailers, MailersTab.items(@dashboard.section("mailers")))
       replace(Tab::Features, FeaturesTab.items(@dashboard.section("flags")))
+      replace(Tab::Runs, RunsTab.items(@dashboard.section("runs")))
       requests = field(@snapshot, "requests")
       @request_logs = SharedTelemetry.request_logs(@snapshot)
       refresh_logs

@@ -86,6 +86,40 @@ module AzuCLI::DevServer
     end
   end
 
+  # The durable runs of `azu/runs`, from the app's `runs` section: names, states and who started them, never a
+  # run's input or output. The runs waiting for a person come first. Read-only: a person decides an approval with
+  # `azu runs:approve` at a terminal.
+  module RunsTab
+    def self.items(data : JSON::Any?) : Array(UI::Inspector::Item)
+      rows = DiagnosticData.rows(data, "list", 100).select(&.as_h?)
+      waiting, others = rows.partition { |row| DiagnosticData.field(row, "waiting").try(&.as_s?) }
+      (waiting + others).map { |row| item(row) }
+    end
+
+    def self.item(row : JSON::Any) : UI::Inspector::Item
+      id = DiagnosticData.text(row, "id")[0, 64]
+      name = DiagnosticData.text(row, "name")[0, 64]
+      status = DiagnosticData.text(row, "status")[0, 24]
+      agent = DiagnosticData.field(row, "agent").try(&.as_bool?) || false
+      actor = DiagnosticData.text(row, "actor", "-")[0, 64]
+      who = agent ? "#{actor} (agent)" : actor
+      step = DiagnosticData.field(row, "waiting").try(&.as_s?).try(&.[0, 64])
+      label = "#{status.ljust(10)} #{name} · #{who}"
+      label += " · waits on #{step}" if step
+      details = ["#{name}: #{status}", "Run: #{id}", "Started by: #{who}", "Started: #{started(row)}"]
+      DiagnosticData.field(row, "error").try(&.as_s?).try { |error| details << "Error: #{error[0, 512]}" }
+      if step
+        details << "" << "Waiting for a person to decide #{step}:" << "  azu runs:approve #{id} #{step}"
+      end
+      details << "" << "Details: azu runs:show #{id}"
+      UI::Inspector::Item.new("run:#{id}", label, details)
+    end
+
+    def self.started(row : JSON::Any) : String
+      DiagnosticData.field(row, "started_at").try(&.as_i64?).try { |millis| Time.unix_ms(millis).to_local.to_s("%Y-%m-%d %H:%M:%S") } || "not reported"
+    end
+  end
+
   class ErrorsTab
     getter inspector = UI::Inspector.new
     getter? available = false

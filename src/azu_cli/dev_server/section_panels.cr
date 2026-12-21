@@ -15,6 +15,9 @@ module AzuCLI::DevServer
                 when .mailers?
                   [{"Delivered", @dashboard.value("mailers", "delivered")}, {"Failed", @dashboard.value("mailers", "failed")},
                    {"Mailers with a preview", DiagnosticData.rows(@dashboard.section("mailers"), "registered", 100).size.to_s}]
+                when .runs?
+                  [{"Runs", @dashboard.value("runs", "total")}, {"Waiting for a person", @dashboard.value("runs", "waiting")},
+                   {"Failed", @dashboard.value("runs", "failed")}]
                 when .features?
                   [{"Flags", @dashboard.value("flags", "total")}, {"On", @dashboard.value("flags", "on")}]
                 when .auth?

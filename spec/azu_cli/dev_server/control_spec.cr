@@ -60,13 +60,23 @@ describe AzuCLI::DevServer::Control do
   it "lists every registered command but the ones it leaves out on purpose" do
     registered = File.read("src/azu_cli/cli.cr").scan(/register_command\("([^"]+)", (Commands::[\w:]+)\)/)
     aliases = registered.group_by(&.[2]).values.flat_map { |names| names[1..].map(&.[1]) } # g, server, s, t
-    listed = Control.catalog("bash", jobs: true).map(&.id)
+    listed = Control.catalog("bash", jobs: true, runs: true).map(&.id)
     (registered.map(&.[1]) - aliases - Control::LEFT_OUT.to_a).sort.should eq listed.sort
   end
 
   it "lists the jobs commands only in a JoobQ project" do
     Control.catalog("bash", jobs: false).map(&.id).select(&.starts_with?("jobs:")).should be_empty
     Control.catalog("bash", jobs: true).map(&.id).select(&.starts_with?("jobs:")).should eq ["jobs:status", "jobs:retry", "jobs:clear", "jobs:dlq", "jobs:pause", "jobs:resume"]
+  end
+
+  it "lists runs:list only when the project's azu has durable runs, and only to read" do
+    Control.catalog("bash", jobs: false, runs: false).map(&.id).select(&.starts_with?("runs:")).should be_empty
+    runs = Control.catalog("bash", jobs: false, runs: true).select(&.id.starts_with?("runs:"))
+    runs.map(&.id).should eq ["runs:list"]
+    runs.first.check.should be_true
+    runs.first.confirm.should be_false
+    # approving is a person's decision at a terminal; cancelling and showing need a run id typed with them
+    {"runs:approve", "runs:cancel", "runs:show"}.each { |id| Control::LEFT_OUT.should contain id }
   end
 
   it "asks before every command that changes something, and runs it without a prompt of its own" do
