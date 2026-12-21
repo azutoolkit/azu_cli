@@ -1,6 +1,14 @@
 # Changelog - Azu CLI
 
+## Unreleased - documentation links
+
+- Changed: the notes `azu generate` prints link the documentation at https://azutoolkit.org/docs/ (they named
+  addresses that no longer exist). Docs: the configuration of the earlier hosted site is removed; the docs are
+  published only at https://azutoolkit.org/docs/cli/.
+
 ## Unreleased
+
+## v0.1.81
 
 - Added: two steps in `azu verify`, after `contracts`. `models` loads the app and asks azu/verify (azu 1.14.0 or
   later) what it finds without running anything. In the durable runs it finds a run that never ends, a wait with no
@@ -11,9 +19,6 @@
   SQL built from interpolated strings, `Process.run`/`system`/backticks or `sleep`. Each issue is `{file, line,
   rule, message, type}`. It is skipped when no type is marked, and `models` with an older azu. The steps are now
   `format compile contracts models verified lint specs`.
-- Changed: the notes `azu generate` prints link the documentation at https://azutoolkit.org/docs/ (they named
-  addresses that no longer exist). Docs: the configuration of the earlier hosted site is removed; the docs are
-  published only at https://azutoolkit.org/docs/cli/.
 
 ## v0.1.80
 
