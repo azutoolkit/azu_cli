@@ -2,10 +2,10 @@ name: Docs
 
 on:
   pull_request:
-    paths: ["docs/**", "README.md", "shard.yml", "scripts/check_docs.py", "scripts/check_versions.cr", "src/azu_cli/cli.cr", ".gitbook.yaml"]
+    paths: ["docs/**", "README.md", "shard.yml", "scripts/check_docs.py", "scripts/check_versions.cr", "src/azu_cli/cli.cr"]
   push:
     branches: [master]
-    paths: ["docs/**", "README.md", "shard.yml", "scripts/check_docs.py", "scripts/check_versions.cr", "src/azu_cli/cli.cr", ".gitbook.yaml"]
+    paths: ["docs/**", "README.md", "shard.yml", "scripts/check_docs.py", "scripts/check_versions.cr", "src/azu_cli/cli.cr"]
   workflow_dispatch:
 
 permissions:
@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   check:
-    name: GitBook structure and links
+    name: Docs structure and links
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

@@ -15,7 +15,6 @@ on:
       - ".github/*.md"
       - ".github/issue_template.md"
       - "*.md"
-      - ".gitbook.yaml"
       - "scripts/check_docs.py"
       - "LICENSE"
   push:
@@ -29,7 +28,6 @@ on:
       - ".github/*.md"
       - ".github/issue_template.md"
       - "*.md"
-      - ".gitbook.yaml"
       - "scripts/check_docs.py"
       - "LICENSE"
   schedule:

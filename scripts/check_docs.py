@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Checks that docs/ will build as a GitBook space and follow design/writing-docs.md.
+"""Checks that docs/ will build on the docs portal (https://azutoolkit.org/docs/cli/) and follow design/writing-docs.md.
 
 Usage: scripts/check_docs.py [files...]   (no files: every page in docs/)
 Exit code 1 when a check fails.
@@ -25,7 +25,7 @@ def registered_commands():
 
 
 # YAML reads an unquoted value with ": " or " #" in it, or one starting with an indicator, as something other
-# than a string, and GitBook then refuses the whole import ("Error while updating content").
+# than a string, and the docs build then fails on the page.
 YAML_INDICATORS = tuple("[]{}&*!|>'\"%@`#,?:-")
 
 
@@ -56,7 +56,7 @@ def check(path, commands, summary_pages):
     errs = []
     body = strip_fences(text)
 
-    # --- GitBook syntax -------------------------------------------------
+    # --- Block syntax ---------------------------------------------------
     errs += front_matter_errors(text)
     for opener, closer in [("tabs", "endtabs"), ("tab", "endtab"), ("hint", "endhint"), ("code", "endcode")]:
         o = len(re.findall(r"\{%\s*" + opener + r"(?:\s|%\})", text))
@@ -68,7 +68,7 @@ def check(path, commands, summary_pages):
             errs.append(f"unknown hint style {m.group(1)!r}")
     prose = re.sub(r"`[^`\n]*`", "", body)
     if re.search(r"{%\s*(details|enddetails)", prose):
-        errs.append("{% details %} does not exist in GitBook: use <details><summary>")
+        errs.append("{% details %} is not a block: use <details><summary>")
     if len(re.findall(r"<details>", prose)) != len(re.findall(r"</details>", prose)):
         errs.append("unbalanced <details>")
     if len(re.findall(r"<figure>", text)) != len(re.findall(r"</figure>", text)):
