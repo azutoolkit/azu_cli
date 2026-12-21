@@ -3,14 +3,17 @@ require "./base"
 require "./test"
 require "../generate_plan"
 require "../contracts/contracts"
+require "../verify/models"
+require "../verify/verified"
 require "../utils"
 
 module AzuCLI
   module Commands
-    # `azu verify`: is the change done? Format, compile, lint and specs, in that order, as one answer. The first step
+    # `azu verify`: is the change done? Format, compile, contracts, models, verified types, lint and specs, in that
+    # order, as one answer. The first step
     # that fails ends the run: what comes after it would only repeat the same problem (specs that cannot compile).
     class Verify < Base
-      STEPS = %w[format compile contracts lint specs]
+      STEPS = %w[format compile contracts models verified lint specs]
 
       # Runs a tool and answers what it printed (stdout and stderr together) and its exit code. Specs give a fake.
       alias Runner = Proc(String, Array(String), Hash(String, String)?, {String, Int32})
@@ -52,7 +55,7 @@ module AzuCLI
       getter skip = [] of String
 
       def initialize
-        super("verify", "Check that the project is done: format, compile, contracts, lint and specs, in one run")
+        super("verify", "Check that the project is done: format, compile, contracts, models, verified types, lint and specs, in one run")
       end
 
       def native_json? : Bool
@@ -68,13 +71,17 @@ module AzuCLI
       protected def help_notes : String
         "The steps: `crystal tool format --check src spec`, `crystal build --no-codegen -f json <main>` (the first\n" \
         "target in shard.yml), the contracts (what src/<project>.cr promises, from azu/contract, against\n" \
-        "azu.contracts.lock; skipped without the file or with an azu older than 1.11.0), ameba when lib/ameba is\n" \
+        "azu.contracts.lock; skipped without the file or with an azu older than 1.11.0), the models (what azu/verify\n" \
+        "finds in the runs and route access rules; azu 1.14.0 and later), the types marked @[Azu::Verified] (no\n" \
+        "not_nil!, .as(, uninitialized, rescue-all, SQL text, processes or sleep), ameba when lib/ameba is\n" \
         "installed, then the specs as `azu test` runs them. The first\n" \
         "failure ends the run; the steps after it are reported as skipped. With --json stdout is one document:\n" \
         "{v, ok, exit_code, failed_step, duration_seconds, steps: [{name, ok, skipped?, duration_seconds, ...}]}.\n" \
         "A failed step carries what went wrong: format `files`, compile `diagnostics` and `error` (the compiler's\n" \
         "own JSON; `error` is its root cause), contracts `error: \"spec_mutation\"` and `changes` ({symbol, kind,\n" \
-        "change, before, after}; a person accepts them with azu contracts:accept), lint `issues`, specs the fields\n" \
+        "change, before, after}; a person accepts them with azu contracts:accept), models `findings` ({check, subject,\n" \
+        "message, severity, handler?, exempt?}; an error nothing exempts fails it), verified `issues` ({file, line,\n" \
+        "rule, message, type}), lint `issues`, specs the fields\n" \
         "of `azu test --json`. What the tools\n" \
         "print goes to stderr."
       end
@@ -147,6 +154,8 @@ module AzuCLI
         when "format"    then format
         when "compile"   then compile
         when "contracts" then contracts
+        when "models"    then models
+        when "verified"  then verified
         when "lint"      then lint
         else                  specs
         end
@@ -188,6 +197,30 @@ module AzuCLI
         Step.new("contracts", false, fields: fields)
       rescue ex : Contracts::Error
         Step.new("contracts", false, fields: {"error" => JSON::Any.new(ex.message || "the contracts could not be read")})
+      end
+
+      # What azu/verify finds in the app's runs and route access rules (`Azu::Verify`).
+      private def models : Step
+        return Step.new("models", true, "the installed azu cannot check models (azu/verify, azu 1.14.0 or later)") unless Models.available?
+        findings = Models.current("./src/#{Utils.project_name}.cr", runner)
+        failing = findings.count(&.failing?)
+        fields = {
+          "findings" => JSON.parse(findings.to_json),
+          "errors"   => JSON::Any.new(failing.to_i64),
+          "warnings" => JSON::Any.new(findings.count { |finding| finding.severity == "warning" && finding.exempt.nil? }.to_i64),
+        }
+        Step.new("models", failing.zero?, fields: fields)
+      rescue ex : Models::Error
+        Step.new("models", false, fields: {"error" => JSON::Any.new(ex.message || "the app could not be checked")})
+      end
+
+      # The rules for the types marked `@[Azu::Verified]`.
+      private def verified : Step
+        return Step.new("verified", true, "no src directory") unless Dir.exists?("src")
+        issues, types = Verified.check(["src"])
+        return Step.new("verified", true, "no type is marked @[Azu::Verified]") if types.zero?
+        fields = {"types" => JSON::Any.new(types.to_i64), "issues" => JSON.parse(issues.to_json)}
+        Step.new("verified", issues.empty?, fields: fields)
       end
 
       private def lint : Step
@@ -284,10 +317,12 @@ module AzuCLI
             "#{place}#{error.try(&.["message"]?).to_s.lines.first?}"
           when "contracts"
             contracts(fields)
+          when "models"
+            models(fields)
+          when "verified"
+            verified(fields)
           when "lint"
-            issues = fields["issues"]?.try(&.as_a?) || [] of JSON::Any
-            first = issues.first?
-            first ? "#{issues.size} issue(s), first #{first["file"]}:#{first["line"]} #{first["rule"]}: #{first["message"]}" : fields["error"]?.to_s
+            lint(fields)
           else
             if fields["compiled"]? == JSON::Any.new(false)
               "the specs did not compile"
@@ -295,6 +330,28 @@ module AzuCLI
               "#{fields["failures"]?} failure(s), #{fields["errors"]?} error(s)"
             end
           end
+        end
+
+        # The verified line, and a line per issue.
+        def self.verified(fields : Hash(String, JSON::Any)) : String
+          issues = fields["issues"]?.try(&.as_a?) || [] of JSON::Any
+          lines = issues.map { |issue| "#{issue["file"]}:#{issue["line"]} #{issue["rule"]} (#{issue["type"]}): #{issue["message"]}" }
+          "#{issues.size} issue(s) in types marked @[Azu::Verified]\n" + lines.join("\n")
+        end
+
+        # The lint line: how many issues, and the first.
+        def self.lint(fields : Hash(String, JSON::Any)) : String
+          issues = fields["issues"]?.try(&.as_a?) || [] of JSON::Any
+          first = issues.first?
+          first ? "#{issues.size} issue(s), first #{first["file"]}:#{first["line"]} #{first["rule"]}: #{first["message"]}" : fields["error"]?.to_s
+        end
+
+        # The models line, and a line per finding that is not exempt, errors first.
+        def self.models(fields : Hash(String, JSON::Any)) : String
+          findings = fields["findings"]?.try(&.as_a?) || return fields["error"]?.to_s
+          listed = findings.map { |finding| Models::Finding.from_json(finding.to_json) }.reject(&.exempt)
+          listed = listed.sort_by { |finding| finding.severity == "error" ? 0 : 1 }
+          "#{fields["errors"]?} error(s), #{fields["warnings"]?} warning(s)\n" + listed.map(&.line).join("\n")
         end
 
         # The contracts line, and a `-`/`+` line per changed promise.
