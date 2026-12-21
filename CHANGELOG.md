@@ -7,6 +7,18 @@
   (`Content-Length`, chunked bodies, header whitespace, `Connection: close`), a multipart boundary that could be
   missed (`IO::Delimited`), and `Enum.parse?` writing past its buffer on non-ASCII input in 1.22.0 to 1.22.2. The
   floor in `shard.yml` stays `>= 1.22.1`. An existing project moves by changing those three files.
+- Added: two steps in `azu verify`, after `contracts`. `models` loads the app and asks azu/verify (azu 1.14.0 or
+  later) what it finds without running anything. In the durable runs it finds a run that never ends, a wait with no
+  timeout and a step left undone when a later one fails. In the routes it finds a privileged route without MFA, a
+  write an agent can make for no person and a public write that skips CSRF. An error that nothing exempts fails the
+  step, warnings are listed, and `--json` carries `findings`. `verified` parses `src/` and holds the types marked
+  `@[Azu::Verified]` to stricter rules: no `not_nil!`, `.as(`, `uninitialized`, bare `rescue` or `rescue Exception`,
+  SQL built from interpolated strings, `Process.run`/`system`/backticks or `sleep`. Each issue is `{file, line,
+  rule, message, type}`. It is skipped when no type is marked, and `models` with an older azu. The steps are now
+  `format compile contracts models verified lint specs`.
+
+## v0.1.80
+
 - Fixed: the Dockerfile and the GitHub Actions workflow that `azu new` writes link with lld: `lld` is in the build
   packages, the workflow's job sets `CC: cc -fuse-ld=lld` and the Dockerfile's build stage `ENV CC="cc -fuse-ld=lld"`.
   The `crystallang/crystal:1.22.1` image is Ubuntu 26.04 with binutils 2.46, whose `ld` writes one symbol version
