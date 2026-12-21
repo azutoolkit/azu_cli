@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v0.1.80
+
 - Fixed: the Dockerfile and the GitHub Actions workflow that `azu new` writes link with lld: `lld` is in the build
   packages, the workflow's job sets `CC: cc -fuse-ld=lld` and the Dockerfile's build stage `ENV CC="cc -fuse-ld=lld"`.
   The `crystallang/crystal:1.22.1` image is Ubuntu 26.04 with binutils 2.46, whose `ld` writes one symbol version
