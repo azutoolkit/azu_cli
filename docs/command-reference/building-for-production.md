@@ -64,6 +64,8 @@ docker run -p 4000:4000 \
 ```dockerfile
 FROM crystallang/crystal:1.22.1 AS build
 ...
+ENV CC="cc -fuse-ld=lld"
+...
 RUN mkdir -p bin && crystal build --release --no-debug src/server.cr -o bin/shop
 
 FROM ubuntu:26.04

@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Fixed: the Dockerfile and the GitHub Actions workflow that `azu new` writes link with lld: `lld` is in the build
+  packages, the workflow's job sets `CC: cc -fuse-ld=lld` and the Dockerfile's build stage `ENV CC="cc -fuse-ld=lld"`.
+  The `crystallang/crystal:1.22.1` image is Ubuntu 26.04 with binutils 2.46, whose `ld` writes one symbol version
+  definition per exported Crystal symbol (the `@` in names such as `Hash(K, V)@Hash(K, V)#fetch`); past 32767 the
+  version index overflows and the binary fails at start with `symbol lookup error: undefined symbol: environ,
+  version ...`. Small projects were fine; a large one, or a debug build of it, was not. A project generated before
+  this release can add the same three lines by hand. The CLI's CI jobs that build a generated project link it the
+  same way, and the e2e gates check that the generated workflow and image do.
+
 ## v0.1.79
 
 - Added: `azu runs:list`, `runs:show`, `runs:cancel` and `runs:approve` for the durable runs of azu/runs (azu

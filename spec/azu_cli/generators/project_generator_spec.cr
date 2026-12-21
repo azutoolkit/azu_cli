@@ -540,7 +540,9 @@ describe AzuCLI::Generate::Project do
 
       dockerfile = File.read("./tmp_test_docker/Dockerfile")
       dockerfile.should contain("FROM crystallang/crystal:#{AzuCLI::Generate::Project::CRYSTAL_VERSION} AS build")
-      dockerfile.should contain("libreadline-dev libevent-dev libssl-dev libxml2-dev libyaml-dev libgmp-dev libsqlite3-dev")
+      dockerfile.should contain("libreadline-dev libevent-dev libssl-dev libxml2-dev libyaml-dev libgmp-dev lld libsqlite3-dev")
+      # binutils 2.46's ld overflows the symbol version index of a large Crystal binary: the build links with lld.
+      dockerfile.should contain(%(ENV CC="cc -fuse-ld=lld"\nWORKDIR /app\nCOPY shard.yml))
       dockerfile.should contain("RUN shards install\n")
       dockerfile.should_not contain("--ignore-crystal-version")
       dockerfile.should contain("mkdir -p bin && crystal build --release --no-debug src/server.cr -o bin/myapp")
@@ -588,6 +590,8 @@ describe AzuCLI::Generate::Project do
       workflow.should contain("run: crystal spec")
       workflow.should contain("crystal build src/server.cr -o bin/myapp")
       workflow.should contain("permissions:\n  contents: read\n")
+      workflow.should contain("apt-get install -y libreadline-dev libevent-dev libssl-dev libxml2-dev libyaml-dev libgmp-dev lld")
+      workflow.should contain("    env:\n      CC: cc -fuse-ld=lld\n    steps:")
       File.read("./tmp_test_ci/.tool-versions").should contain("crystal #{AzuCLI::Generate::Project::CRYSTAL_VERSION}")
       FileUtils.rm_rf("./tmp_test_ci")
     end

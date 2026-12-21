@@ -132,12 +132,16 @@ jobs:
     services:
       redis:
         image: redis:7
+    # Link the generated project with lld, as its own CI workflow does (binutils 2.46 in this image overflows the
+    # symbol version index past 32767 exported Crystal symbols).
+    env:
+      CC: cc -fuse-ld=lld
     steps:
       - uses: actions/checkout@v4
       - name: Install system dependencies
         run: |
           apt-get update
-          apt-get install -y libreadline-dev libevent-dev libssl-dev libxml2-dev libyaml-dev libgmp-dev libsqlite3-dev sqlite3 curl
+          apt-get install -y libreadline-dev libevent-dev libssl-dev libxml2-dev libyaml-dev libgmp-dev lld libsqlite3-dev sqlite3 curl
       - uses: actions/download-artifact@v4
         with:
           name: azu-cli-${{ matrix.crystal }}
@@ -157,12 +161,16 @@ jobs:
     timeout-minutes: 40
     container:
       image: crystallang/crystal:1.22.1
+    # Link the generated project with lld, as its own CI workflow does (binutils 2.46 in this image overflows the
+    # symbol version index past 32767 exported Crystal symbols).
+    env:
+      CC: cc -fuse-ld=lld
     steps:
       - uses: actions/checkout@v4
       - name: Install system dependencies
         run: |
           apt-get update
-          apt-get install -y libreadline-dev libevent-dev libssl-dev libxml2-dev libyaml-dev libgmp-dev libsqlite3-dev python3
+          apt-get install -y libreadline-dev libevent-dev libssl-dev libxml2-dev libyaml-dev libgmp-dev lld libsqlite3-dev python3
       - uses: actions/download-artifact@v4
         with:
           name: azu-cli-1.22.1
@@ -187,7 +195,10 @@ jobs:
     timeout-minutes: 30
     container:
       image: crystallang/crystal:1.22.1
+    # Link the generated project with lld, as its own CI workflow does (binutils 2.46 in this image overflows the
+    # symbol version index past 32767 exported Crystal symbols).
     env:
+      CC: cc -fuse-ld=lld
       PLAYWRIGHT_BROWSERS_PATH: /tmp/ms-playwright
     steps:
       - uses: actions/checkout@v4
@@ -198,7 +209,7 @@ jobs:
       - name: Install browser validation dependencies
         run: |
           apt-get update
-          apt-get install -y python3 python3-venv redis-server libreadline-dev libevent-dev libssl-dev libxml2-dev libyaml-dev libgmp-dev libsqlite3-dev
+          apt-get install -y python3 python3-venv redis-server libreadline-dev libevent-dev libssl-dev libxml2-dev libyaml-dev libgmp-dev lld libsqlite3-dev
           python3 -m venv /tmp/spark-browser-tools
           /tmp/spark-browser-tools/bin/pip install playwright==1.62.0
           /tmp/spark-browser-tools/bin/python -m playwright install --with-deps chromium
@@ -231,7 +242,10 @@ jobs:
     timeout-minutes: 30
     container:
       image: crystallang/crystal:1.22.1
+    # Link the generated project with lld, as its own CI workflow does (binutils 2.46 in this image overflows the
+    # symbol version index past 32767 exported Crystal symbols).
     env:
+      CC: cc -fuse-ld=lld
       PLAYWRIGHT_BROWSERS_PATH: /tmp/ms-playwright
     steps:
       - uses: actions/checkout@v4
@@ -245,7 +259,7 @@ jobs:
       - name: Install browser validation dependencies
         run: |
           apt-get update
-          apt-get install -y python3 python3-venv redis-server libreadline-dev libevent-dev libssl-dev libxml2-dev libyaml-dev libgmp-dev libsqlite3-dev
+          apt-get install -y python3 python3-venv redis-server libreadline-dev libevent-dev libssl-dev libxml2-dev libyaml-dev libgmp-dev lld libsqlite3-dev
           python3 -m venv /tmp/browser-app-tools
           /tmp/browser-app-tools/bin/pip install playwright==1.62.0
           /tmp/browser-app-tools/bin/python -m playwright install --with-deps chromium
@@ -312,6 +326,10 @@ jobs:
         frontend: [vite, inertia-react, inertia-vue, inertia-svelte]
     container:
       image: crystallang/crystal:1.22.1
+    # Link the generated project with lld, as its own CI workflow does (binutils 2.46 in this image overflows the
+    # symbol version index past 32767 exported Crystal symbols).
+    env:
+      CC: cc -fuse-ld=lld
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -320,7 +338,7 @@ jobs:
       - name: Install system dependencies
         run: |
           apt-get update
-          apt-get install -y libreadline-dev libevent-dev libssl-dev libxml2-dev libyaml-dev libgmp-dev libsqlite3-dev sqlite3 curl git
+          apt-get install -y libreadline-dev libevent-dev libssl-dev libxml2-dev libyaml-dev libgmp-dev lld libsqlite3-dev sqlite3 curl git
       - uses: actions/download-artifact@v4
         with:
           name: azu-cli-1.22.1
@@ -368,12 +386,16 @@ jobs:
     timeout-minutes: 20
     container:
       image: crystallang/crystal:1.22.1
+    # Link the generated project with lld, as its own CI workflow does (binutils 2.46 in this image overflows the
+    # symbol version index past 32767 exported Crystal symbols).
+    env:
+      CC: cc -fuse-ld=lld
     steps:
       - uses: actions/checkout@v4
       - name: Install integration dependencies
         run: |
           apt-get update
-          apt-get install -y python3 redis-server redis-tools libreadline-dev libevent-dev libssl-dev libxml2-dev libyaml-dev libgmp-dev libsqlite3-dev
+          apt-get install -y python3 redis-server redis-tools libreadline-dev libevent-dev libssl-dev libxml2-dev libyaml-dev libgmp-dev lld libsqlite3-dev
       - uses: actions/download-artifact@v4
         with:
           name: azu-cli-1.22.1

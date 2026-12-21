@@ -13,6 +13,10 @@ jobs:
     runs-on: ubuntu-latest
     container:
       image: crystallang/crystal:<%= crystal_version %>
+    # Link with lld: the image's binutils 2.46 `ld` overflows the symbol version index once the app exports more
+    # than 32767 Crystal symbols, and the binary then fails at start with `undefined symbol: environ`.
+    env:
+      CC: <%= linker_cc %>
     steps:
       - uses: actions/checkout@v4
       - name: Install system dependencies
