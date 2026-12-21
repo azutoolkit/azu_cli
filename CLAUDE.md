@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 **Azu CLI** is a feature-complete, production-ready command-line interface for the Azu Toolkit - a Rails-like framework for Crystal that provides database management, code generation, hot reloading, and comprehensive development tools.
 
-- **Language**: Crystal 1.22.1 or newer, one floor for the CLI and the generated projects (`crystal: '>= 1.22.1'` in `shard.yml` and the project template; azu 0.5.124+ needs it). CI tests 1.22.1, the primary, and the latest release; the repository and the generated projects are pinned to 1.22.1
+- **Language**: Crystal 1.22.1 or newer, one floor for the CLI and the generated projects (`crystal: '>= 1.22.1'` in `shard.yml` and the project template; azu 0.5.124+ needs it). CI tests 1.22.1, the floor, and the latest release; the repository and the generated projects are pinned to 1.22.3
 - **CLI Framework**: its own (`CLI#registry`, `Commands::Base` with `OptionParser`); no command-line framework is used
 - **Target Frameworks**:
   - Azu Web Framework (https://github.com/azutoolkit/azu)

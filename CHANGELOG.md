@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Changed: generated projects are pinned to Crystal 1.22.3 (`.tool-versions`, the `Dockerfile` build stage and the
+  CI workflow's container), for its fixes: stricter HTTP request parsing in the standard library's server
+  (`Content-Length`, chunked bodies, header whitespace, `Connection: close`), a multipart boundary that could be
+  missed (`IO::Delimited`), and `Enum.parse?` writing past its buffer on non-ASCII input in 1.22.0 to 1.22.2. The
+  floor in `shard.yml` stays `>= 1.22.1`. An existing project moves by changing those three files.
 - Fixed: the Dockerfile and the GitHub Actions workflow that `azu new` writes link with lld: `lld` is in the build
   packages, the workflow's job sets `CC: cc -fuse-ld=lld` and the Dockerfile's build stage `ENV CC="cc -fuse-ld=lld"`.
   The `crystallang/crystal:1.22.1` image is Ubuntu 26.04 with binutils 2.46, whose `ld` writes one symbol version
