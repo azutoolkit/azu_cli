@@ -7,6 +7,9 @@
   (`Content-Length`, chunked bodies, header whitespace, `Connection: close`), a multipart boundary that could be
   missed (`IO::Delimited`), and `Enum.parse?` writing past its buffer on non-ASCII input in 1.22.0 to 1.22.2. The
   floor in `shard.yml` stays `>= 1.22.1`. An existing project moves by changing those three files.
+
+## v0.1.81
+
 - Added: two steps in `azu verify`, after `contracts`. `models` loads the app and asks azu/verify (azu 1.14.0 or
   later) what it finds without running anything. In the durable runs it finds a run that never ends, a wait with no
   timeout and a step left undone when a later one fails. In the routes it finds a privileged route without MFA, a
