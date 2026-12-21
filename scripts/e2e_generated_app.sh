@@ -789,6 +789,10 @@ for command in "crystal tool format --check src spec" "crystal spec"; do
   sh -c "$command" || fail "'$command' failed on the generated project"
   echo "ok: $command"
 done
+# binutils 2.46 in the workflow's image overflows the symbol version index of a large binary: it links with lld.
+grep -q "CC: cc -fuse-ld=lld" .github/workflows/ci.yml || fail ".github/workflows/ci.yml does not link with lld (CC)"
+grep -q "apt-get install -y .*\blld\b" .github/workflows/ci.yml || fail ".github/workflows/ci.yml does not install lld"
+echo "ok: the workflow links with lld"
 
 # Starts the server from the project directory (it loads .env there) and waits until /health answers.
 start_server() {

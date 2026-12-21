@@ -469,7 +469,10 @@ Generators extend `Teeplate::FileTree`:
 - `azu generate scaffold --inertia` (`Generate::InertiaScaffold`, `generators/inertia_scaffold.cr`, a plain class): the web scaffold's model, services, requests and write endpoints, plus Inertia read endpoints, `<Ns>::{Record,Index,Show,New,Edit}Props` and page components per framework (`InertiaScaffold.framework` reads the adapter from package.json). The pages are drawn from `frontend/pages/<Ns>/fields.js`; props are always named `records`/`record` (a resource name can be a JavaScript reserved word). A delete sends `{id}` in its JSON body: with a JSON body the request contract does not read the path's id. Check a change with the browser (all three frameworks) and `scripts/e2e_frontend_app.sh`, which drives the scaffold's CRUD
 - `azu new --docker` writes a multi-stage `Dockerfile` and `.dockerignore`; `--ci` (default `GitHub Actions`) writes
   `.github/workflows/ci.yml`. Both use `Generate::Project::CRYSTAL_VERSION` (also `.tool-versions`) and the package
-  lists in `Generate::Project#build_packages` / `#runtime_packages`; change a Crystal version in one place
+  lists in `Generate::Project#build_packages` / `#runtime_packages`; change a Crystal version in one place. Both link
+  with lld (`lld` in `build_packages`, `CC` = `Project::LINKER_CC`): the image's binutils 2.46 `ld` overflows the symbol
+  version index past 32767 exported Crystal symbols and the binary dies at start (`undefined symbol: environ`). The
+  CI jobs that build a generated project set the same `CC`; the CLI itself has ~25 version definitions and needs none
 - Web and api apps `require "azu/dev"` (DevDashboard and PerformanceMonitor moved there; the generated shard.yml requires `Project::AZU_VERSION`, `>= 1.6.1, < 2.0`, for every project type: one constant in `generators/project.cr`. Pin history: `~> 0.5.118`, then `~> 1.0.4`, which resolved to azu 1.0.7 and left `azu generate mailer` and `azu generate feature` refusing in a new project (azu 1.6.0 is the first release with `azu/mail` and `azu/features`), then `~> 1.6`, then `>= 1.6.1, < 2.0` (1.6.1 renders a Spark state assigned records that equal the old ones by key, which the Spark scaffold relies on). Raise it when a generator starts to need a newer azu, and run the e2e gates on it. azu v0.5.111 is the first with the loopback default in development and `Azu::App#start`, v0.5.112 adds start-once and the container warning, v0.5.116 adds `Static`'s `except:`, v0.5.117 makes Static refuse unknown file types instead of raising a 500, v0.5.118 decides the types from its own table, not the host mime database (`azu/dev` is there since 0.5.69, `Azu::Env` since 0.5.99, the SQLite pragmas since 0.5.93); `E2E_AZU_BRANCH=<ref>` pins the generated project's azu to a branch in the e2e scripts, opt-in)
 - Development handlers (DevDashboard, PerformanceMonitor) are mounted by `def self.dev_handlers` in the generated app
   file, guarded by `Azu::CONFIG.env.development?` at runtime, never by the environment at generation time. The monitor
@@ -538,8 +541,8 @@ the `release` job runs first). Its one bump commit changes `shard.yml` and stamp
 Running them locally with Docker (no Crystal on the host):
 
 ```bash
-docker run --rm -v "$PWD":/work -w /work crystallang/crystal:1.22.1 \
-  sh -c 'apt-get update && apt-get install -y libreadline-dev libevent-dev libssl-dev libxml2-dev libyaml-dev libgmp-dev libsqlite3-dev sqlite3 curl \
+docker run --rm -v "$PWD":/work -w /work -e CC="cc -fuse-ld=lld" crystallang/crystal:1.22.1 \
+  sh -c 'apt-get update && apt-get install -y libreadline-dev libevent-dev libssl-dev libxml2-dev libyaml-dev libgmp-dev lld libsqlite3-dev sqlite3 curl \
          && shards install && shards build && scripts/e2e_generated_app.sh web'
 scripts/e2e_docker.sh web      # on the host
 ```

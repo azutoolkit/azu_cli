@@ -12,7 +12,14 @@ module AzuCLI
       # The Crystal release the generated project is built and tested with (`.tool-versions`, the
       # Dockerfile and the CI workflow); shard.yml allows newer ones.
       CRYSTAL_VERSION = "1.22.1"
-      CI_SETUPS       = ["GitHub Actions", "None"]
+
+      # The C compiler driver Crystal links with, in the generated CI job and Dockerfile. The
+      # crystallang/crystal image is Ubuntu 26.04 with binutils 2.46, whose `ld` reads the `@` in Crystal's
+      # symbol names as symbol versions and writes one version definition per exported symbol (Crystal links
+      # with -rdynamic): past 32767 of them the version index overflows and the binary dies at start with
+      # `symbol lookup error: undefined symbol: environ, version ...`. lld does not (gold is gone from 2.46).
+      LINKER_CC = "cc -fuse-ld=lld"
+      CI_SETUPS = ["GitHub Actions", "None"]
 
       # The port the generated app listens on (its .env, Dockerfile, README and config files)
       def port : Int32
@@ -201,14 +208,19 @@ module AzuCLI
         CRYSTAL_VERSION
       end
 
+      def linker_cc : String
+        LINKER_CC
+      end
+
       # Check if project should include CI configuration
       def has_ci? : Bool
         @ci_setup == "GitHub Actions"
       end
 
-      # Packages the build needs: what the e2e CI job installs, plus the SQLite headers on SQLite.
+      # Packages the build needs: what the e2e CI job installs, plus the SQLite headers on SQLite. lld is the
+      # linker (`LINKER_CC`).
       def build_packages : String
-        packages = %w[libreadline-dev libevent-dev libssl-dev libxml2-dev libyaml-dev libgmp-dev]
+        packages = %w[libreadline-dev libevent-dev libssl-dev libxml2-dev libyaml-dev libgmp-dev lld]
         packages << "libsqlite3-dev" if database_adapter == "sqlite3" && !cli_project?
         packages.join(" ")
       end

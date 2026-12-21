@@ -108,6 +108,17 @@ step "docker build"
 # shellcheck disable=SC2086
 docker build ${DOCKER_BUILD_ARGS:-} -t "$IMAGE" . || fail "docker build failed"
 
+step "the linker"
+# binutils 2.46 in the build image overflows the symbol version index of a large binary: the build stage links with
+# lld. The build stage is cached by the build above.
+grep -q '^ENV CC="cc -fuse-ld=lld"$' Dockerfile || fail "the Dockerfile's build stage does not set CC to link with lld"
+# shellcheck disable=SC2086
+docker build ${DOCKER_BUILD_ARGS:-} --target build -t "$IMAGE-build" . >/dev/null || fail "docker build --target build failed"
+linker="$(docker run --rm --entrypoint readelf "$IMAGE-build" -p .comment "bin/$NAME" 2>&1)"
+docker image rm -f "$IMAGE-build" >/dev/null 2>&1 || true
+echo "$linker" | grep -q "Linker: .*LLD" || fail "bin/$NAME was not linked with lld: $linker"
+echo "ok: the binary is linked with lld"
+
 step "the image"
 [ "$(docker run --rm --entrypoint id "$IMAGE" -u)" != 0 ] || fail "the image runs as root"
 echo "ok: the container runs as a non-root user"

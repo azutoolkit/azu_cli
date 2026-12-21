@@ -67,8 +67,8 @@ scripts/e2e_docker.sh web             # needs a docker daemon; CI runs it as the
 Without Crystal on the host, run the web gate in the official image. This is the command from the project's `CLAUDE.md`:
 
 ```bash
-docker run --rm -v "$PWD":/work -w /work crystallang/crystal:1.22.1 \
-  sh -c 'apt-get update && apt-get install -y libreadline-dev libevent-dev libssl-dev libxml2-dev libyaml-dev libgmp-dev libsqlite3-dev sqlite3 curl \
+docker run --rm -v "$PWD":/work -w /work -e CC="cc -fuse-ld=lld" crystallang/crystal:1.22.1 \
+  sh -c 'apt-get update && apt-get install -y libreadline-dev libevent-dev libssl-dev libxml2-dev libyaml-dev libgmp-dev lld libsqlite3-dev sqlite3 curl \
          && shards install && shards build && scripts/e2e_generated_app.sh web'
 ```
 
