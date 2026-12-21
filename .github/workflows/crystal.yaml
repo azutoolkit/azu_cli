@@ -15,7 +15,6 @@ on:
       - ".github/*.md"
       - ".github/issue_template.md"
       - "*.md"
-      - ".gitbook.yaml"
       - "scripts/check_docs.py"
       - "LICENSE"
   push:
@@ -66,7 +65,7 @@ jobs:
           else
             while IFS= read -r f; do
               case "$f" in
-                docs/*|design/*|.claude/*|.github/ISSUE_TEMPLATE/*|.github/*.md|.gitbook.yaml|scripts/check_docs.py|LICENSE) ;;
+                docs/*|design/*|.claude/*|.github/ISSUE_TEMPLATE/*|.github/*.md|scripts/check_docs.py|LICENSE) ;;
                 */*) code=true ;;
                 *.md) ;;
                 *) code=true ;;

@@ -65,7 +65,7 @@ module <%= @module_name %>
   # <%= @summary %>
   #
   # @description <%= @description %>
-  # @see https://azutoolkit.github.io/azu/endpoints
+  # @see https://azutoolkit.org/docs/azu/
   class <%= @class_name %> < Azu::Endpoint(<%= @request_type %>, <%= @response_type %>)
     # @summary <%= @summary %>
     # @tags <%= @tags.join(", ") %>
@@ -162,7 +162,7 @@ refactor_models() {
     cat > "$CLI_DIR/src/templates/model.ecr" << 'TEMPLATE'
 # <%= @description || "#{@class_name} model" %>
 #
-# @see https://azutoolkit.github.io/cql/models
+# @see https://azutoolkit.org/docs/cql/
 class <%= @class_name %> < CQL::Model
   table :<%= @table_name %>
   
@@ -217,7 +217,7 @@ refactor_migrations() {
 # Migration: <%= @description %>
 # Created: <%= Time.utc.to_s("%Y-%m-%d %H:%M:%S UTC") %>
 #
-# @see https://azutoolkit.github.io/cql/migrations
+# @see https://azutoolkit.org/docs/cql/
 class <%= @class_name %> < CQL::Migration
   def up
 <% if @action == :create_table -%>
@@ -279,7 +279,7 @@ refactor_jobs() {
 # <%= @description || "#{@class_name} background job" %>
 #
 # @queue <%= @queue || "default" %>
-# @see https://azutoolkit.github.io/joobq/jobs
+# @see https://azutoolkit.org/docs/joobq/
 class <%= @class_name %>
   include Joobq::Job
   
@@ -508,7 +508,7 @@ module AzuCli
           4. Add specs in:
              spec/endpoints/#{snake_case(@class_name)}_spec.cr
         
-        Documentation: https://azutoolkit.github.io/azu/endpoints
+        Documentation: https://azutoolkit.org/docs/azu/
         STEPS
       end
     end
@@ -562,7 +562,7 @@ module AzuCli
         azu generate <component> --help
       
       DOCUMENTATION:
-        https://azutoolkit.github.io/azu/
+        https://azutoolkit.org/docs/azu/
       DESC
     
     define_flag force : Bool,

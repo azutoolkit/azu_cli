@@ -236,7 +236,7 @@ def show_success(path : String)
     2. Implement endpoint logic
     3. Add specs
     
-  Documentation: https://azutoolkit.github.io/azu/
+  Documentation: https://azutoolkit.org/docs/azu/
   OUTPUT
 end
 

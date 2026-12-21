@@ -3,7 +3,7 @@
 Command-line tool for the Azu Toolkit: it creates Azu projects, generates code (models, endpoints, scaffolds,
 channels, session authentication, jobs and more), manages the CQL database and runs a development server.
 
-<img width="1990" height="480" alt="azu-cli-gitbook-cover" src="https://github.com/user-attachments/assets/1d3e67f1-f3ad-4b76-8c03-191468f18104" />
+<img width="1990" height="480" alt="Azu CLI cover" src="https://github.com/user-attachments/assets/1d3e67f1-f3ad-4b76-8c03-191468f18104" />
 
 ## Features
 
@@ -82,7 +82,7 @@ For real browser acceptance, install Python Playwright (`python3 -m pip install 
 
 ## Documentation
 
-- [Full Documentation](https://azutoolkit.github.io/azu/docs/cli/)
+- [Full Documentation](https://azutoolkit.org/docs/cli/)
 - [CLI Reference](CLI_REFERENCE.md)
 - [Azu Framework](https://github.com/azutoolkit/azu)
 - [CQL ORM](https://github.com/azutoolkit/cql)
