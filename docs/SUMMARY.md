@@ -29,6 +29,7 @@
 * [azu verify](command-reference/azu-verify.md)
 * [azu db:*](command-reference/azu-db.md)
 * [azu jobs:*](command-reference/azu-jobs.md)
+* [azu runs:*](command-reference/azu-runs.md)
 * [azu session:*](command-reference/azu-session.md)
 * [azu openapi:*](command-reference/azu-openapi.md)
 * [azu completion](command-reference/azu-completion.md)

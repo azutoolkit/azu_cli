@@ -75,6 +75,12 @@ module AzuCLI
       register_command("jobs:resume", Commands::Jobs::Resume)
       register_command("jobs:dlq", Commands::Jobs::DLQ)
 
+      # Durable runs (azu/runs)
+      register_command("runs:list", Commands::RunsList)
+      register_command("runs:show", Commands::RunsShow)
+      register_command("runs:cancel", Commands::RunsCancel)
+      register_command("runs:approve", Commands::RunsApprove)
+
       # Session commands
       register_command("session:setup", Commands::Session::Setup)
       register_command("session:clear", Commands::Session::Clear)

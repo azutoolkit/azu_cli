@@ -8,7 +8,7 @@ azu \- command line interface of the Azu Toolkit
 [\fIoptions\fR] [\fIarguments\fR]
 .SH DESCRIPTION
 Creates Azu projects, generates code, runs the development server, manages the database (CQL) and background jobs (JoobQ).
-Every command takes \fB\-\-help\fR and \fB\-\-ui\fR \fIMODE\fR (rich, plain or json). With \fB\-\-json\fR a command prints exactly one JSON document on standard output; these do not take it: help, serve, dev, connect, console, mcp, joobq, jobs:worker, jobs:ui, completion.
+Every command takes \fB\-\-help\fR and \fB\-\-ui\fR \fIMODE\fR (rich, plain or json). With \fB\-\-json\fR a command prints exactly one JSON document on standard output; these do not take it: help, serve, dev, connect, console, mcp, joobq, jobs:worker, jobs:ui, runs:approve, completion.
 .SH COMMANDS
 .SS Project
 .TP
@@ -826,6 +826,45 @@ Show the changes, write nothing
 .TP
 \fB\-\-yes\fR
 Write without asking
+.RE
+.TP
+\fBazu runs:list [options]\fR
+List the app's durable runs (azu/runs), newest first
+.RS
+.TP
+\fB\-\-status STATE\fR
+Only runs in this state: pending, running, completed, failed, terminated, cancelled, timed_out, continued_as_new
+.TP
+\fB\-\-limit N\fR
+How many runs (1\-500, default 20)
+.RE
+.TP
+\fBazu runs:show <run\-id> [options]\fR
+Show one durable run: its steps, attempts, errors and the approval it waits on
+.TP
+\fBazu runs:cancel <run\-id> [options]\fR
+Cancel a durable run (steps not started never run)
+.RS
+.TP
+\fB\-\-reason TEXT\fR
+Why, recorded on the run
+.TP
+\fB\-\-yes\fR
+Cancel without asking
+.TP
+\fB\-\-dry\-run\fR
+Show the run, cancel nothing
+.RE
+.TP
+\fBazu runs:approve <run\-id> <step> [options]\fR
+Approve (or decline) the approval step a durable run waits on, at a terminal
+.RS
+.TP
+\fB\-\-decline\fR
+Decline: the run fails
+.TP
+\fB\-\-note TEXT\fR
+A note recorded with the decision
 .RE
 .TP
 \fBazu verify [options]\fR

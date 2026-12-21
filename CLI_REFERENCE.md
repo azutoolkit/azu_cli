@@ -9,7 +9,7 @@ themselves (`make reference`), and a spec fails when it differs from them: chang
 
 Every command takes `--help` (usage, options, notes and examples; it never runs the command) and
 `--ui MODE` (`rich`, `plain` or `json`). With `--json` a command prints exactly one JSON document on stdout;
-these stream or need a terminal and do not take it: `help`, `serve`, `dev`, `connect`, `console`, `mcp`, `joobq`, `jobs:worker`, `jobs:ui`, `completion`.
+these stream or need a terminal and do not take it: `help`, `serve`, `dev`, `connect`, `console`, `mcp`, `joobq`, `jobs:worker`, `jobs:ui`, `runs:approve`, `completion`.
 
 Exit codes: `0` success; `1` failure; `2` invalid usage: an unknown option, a bad value, or a confirmation nobody can answer.
 
@@ -659,6 +659,58 @@ Pin the app's contracts, validate rules and OpenAPI document in azu.contracts.lo
 azu contracts:accept --dry-run
 azu contracts:accept
 azu contracts:accept --yes --json
+```
+
+### `azu runs:list [options]`
+
+List the app's durable runs (azu/runs), newest first
+
+| Option | Description |
+| --- | --- |
+| `--status STATE` | Only runs in this state: pending, running, completed, failed, terminated, cancelled, timed_out, continued_as_new |
+| `--limit N` | How many runs (1-500, default 20) |
+
+```bash
+azu runs:list
+azu runs:list --status running --json
+```
+
+### `azu runs:show <run-id> [options]`
+
+Show one durable run: its steps, attempts, errors and the approval it waits on
+
+```bash
+azu runs:show 3f2c...
+azu runs:show 3f2c... --json
+```
+
+### `azu runs:cancel <run-id> [options]`
+
+Cancel a durable run (steps not started never run)
+
+| Option | Description |
+| --- | --- |
+| `--reason TEXT` | Why, recorded on the run |
+| `--yes` | Cancel without asking |
+| `--dry-run` | Show the run, cancel nothing |
+
+```bash
+azu runs:cancel 3f2c... --dry-run
+azu runs:cancel 3f2c... --reason "wrong branch"
+```
+
+### `azu runs:approve <run-id> <step> [options]`
+
+Approve (or decline) the approval step a durable run waits on, at a terminal
+
+| Option | Description |
+| --- | --- |
+| `--decline` | Decline: the run fails |
+| `--note TEXT` | A note recorded with the decision |
+
+```bash
+azu runs:approve 3f2c... ship
+azu runs:approve 3f2c... ship --decline --note "not today"
 ```
 
 ### `azu verify [options]`

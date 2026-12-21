@@ -20,7 +20,7 @@ module AzuCLI::DevServer
     private def section_group(section : Tab) : String
       case section
       when .db?, .migrations?, .auth?, .sql?, .database?, .cache?                                                                               then "Data & Access"
-      when .jobs?, .joob_q?                                                                                                                     then "Jobs"
+      when .jobs?, .joob_q?, .runs?                                                                                                             then "Jobs"
       when .console?, .commands?, .build?, .config?, .generators?, .serve?, .server?, .pipeline?, .doctor?, .components?, .mailers?, .features? then "Develop"
       else                                                                                                                                           "Observe"
       end
@@ -289,12 +289,13 @@ module AzuCLI::DevServer
                 "No samples received"
               end
       at = tab.jobs? ? @jobs_received : (tab.auth? && @auth.available? ? @auth.received : @received)
-      if {Tab::Tracing, Tab::Profiler, Tab::Cache, Tab::Components, Tab::Mailers, Tab::Features, Tab::Runtime}.includes?(tab)
+      if {Tab::Tracing, Tab::Profiler, Tab::Cache, Tab::Components, Tab::Mailers, Tab::Features, Tab::Runs, Tab::Runtime}.includes?(tab)
         name = tab.runtime? ? "process" : (tab.features? ? "flags" : section_name(tab).downcase)
         title += " · #{@dashboard.status(name)}"
         empty = "#{@dashboard.status(name)} · #{@dashboard.section(name) ? "No samples recorded" : "Application adapter not supplied"}"
       end
       empty = @jobs.try(&.error) || "No queue samples; configure config/joobq.development.yml or config/jobs.yml" if tab.jobs?
+      empty = "#{@dashboard.status("runs")} · #{@dashboard.section("runs") ? "No runs yet" : "azu/runs not loaded (the Runs view needs azu 1.13.1 or later)"}" if tab.runs?
       @inspectors[tab].draw(frame, content, "#{tab.jobs? ? jobs_status : freshness(at)} · #{title}", empty, highlighter(tab))
     end
 

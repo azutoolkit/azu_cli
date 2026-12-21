@@ -50,6 +50,7 @@ azu serve
 | `azu contracts:accept` | Pin the app's promises in `azu.contracts.lock` after a person has read the changes | [verify](azu-verify.md#a-promise-changed) |
 | `azu db:*` | Create, migrate, roll back, seed and inspect the database | [database](azu-db.md) |
 | `azu jobs:worker`, `jobs:status`, `jobs:clear`, `jobs:retry`, `jobs:ui` | Run and manage JoobQ background jobs | [jobs](azu-jobs.md) |
+| `azu runs:list`, `runs:show`, `runs:cancel`, `runs:approve` | List, inspect, cancel and approve durable runs (azu/runs) | [runs](azu-runs.md) |
 | `azu joobq` | Terminal queue, workflow and dead-letter dashboard | [joobq](azu-joobq.md) |
 | `azu session:setup`, `azu session:clear` | Configure sessions and clear them | [session](azu-session.md) |
 | `azu openapi:generate`, `azu openapi:export` | Generate code from, or export, an OpenAPI document | [openapi](azu-openapi.md) |

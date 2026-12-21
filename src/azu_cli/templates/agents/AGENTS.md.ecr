@@ -135,4 +135,8 @@ contracts, every request `validate` rule and the OpenAPI document) with that fil
 `failed_step: "contracts"`, `error: "spec_mutation"` and the before and after of each promise. Do not make the run
 green by accepting it yourself: show the person the changes (`azu contracts:accept --dry-run`) and leave
 `azu contracts:accept` to them.
+
+When the app declares durable runs (azu/runs), `azu runs:list --json` and `azu runs:show <id> --json` show what they
+are doing and which approval step waits for a person. Deciding one is not yours: tell the person the run and the
+step, and leave `azu runs:approve` to them (it needs a terminal).
 <%- end -%>

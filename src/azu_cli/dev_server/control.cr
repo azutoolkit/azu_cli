@@ -1,6 +1,7 @@
 require "../ui"
 require "../bounded_capture"
 require "../process_tree"
+require "../runs/runs"
 
 module AzuCLI
   module DevServer
@@ -50,11 +51,14 @@ module AzuCLI
       # The registered commands the panel leaves out (aliases aside): they need names, files or choices typed with
       # them, or they keep running or own the terminal.
       LEFT_OUT = {"new", "init", "help", "mcp", "generate", "undo", "contracts:accept", "session:setup", "openapi:generate",
-                  "serve", "dev", "connect", "console", "joobq", "jobs:worker", "jobs:ui", "commands", "context", "agents:init"}
+                  "serve", "dev", "connect", "console", "joobq", "jobs:worker", "jobs:ui", "commands", "context", "agents:init",
+                  "runs:show", "runs:cancel", "runs:approve"}
 
       # Every other command: they run to an end without a terminal. Commands that would ask "are you sure?" get
-      # --force: `y` here is that answer. The jobs commands are listed in JoobQ projects (config/jobs.yml).
-      def self.catalog(shell : String = Control.shell, jobs : Bool = File.exists?("config/jobs.yml")) : Array(Command)
+      # --force: `y` here is that answer. The jobs commands are listed in JoobQ projects (config/jobs.yml), runs:list
+      # when the project's azu has durable runs (azu/runs).
+      def self.catalog(shell : String = Control.shell, jobs : Bool = File.exists?("config/jobs.yml"),
+                       runs : Bool = Runs.available?) : Array(Command)
         commands = [
           Command.new("doctor", "Health", ["doctor"], Trigger::Start | Trigger::Config, check: true),
           Command.new("routes", "App", ["routes"], Trigger::Build, check: true),
@@ -83,6 +87,7 @@ module AzuCLI
           commands << Command.new("jobs:pause", "Jobs", ["jobs:pause", "--force"], confirm: true)
           commands << Command.new("jobs:resume", "Jobs", ["jobs:resume", "--force"], confirm: true)
         end
+        commands << Command.new("runs:list", "Jobs", ["runs:list"], check: true) if runs
         commands + [
           Command.new("session:clear", "Sessions", ["session:clear", "--force"], confirm: true),
           Command.new("version", "Other", ["version"], Trigger::Start, check: true),

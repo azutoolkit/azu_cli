@@ -478,9 +478,37 @@ describe MCUI::Highlight do
     AzuCLI::DevServer::PipelineTab.empty_message(nil).should eq AzuCLI::DevServer::PipelineTab::NEEDS_AZU
   end
 
+  it "shows the app's durable runs, the ones waiting for a person first, and says when azu/runs is not loaded" do
+    screen = mission
+    screen.update(MCUI::Key.new(MCUI::KeyCode::Char, 'R'))
+    screen.tab.should eq MC::Tab::Runs
+    mission_frame(screen, 220, 50).to_text.should contain "azu/runs not loaded"
+
+    snapshot = {v: 1, at: "2026-01-01T10:00:06Z", dashboard: {
+      process:  {pid: 7, started_at: "2026-01-01T09:00:00Z"},
+      features: {runs: "enabled"},
+      runs:     {total: 2, waiting: 1, failed: 1, list: [
+        {id: "run-1", name: "deploy", status: "failed", actor: "ada", agent: false, waiting: nil,
+         error: "the input is wrong", started_at: 1_767_261_600_000_i64},
+        {id: "run-2", name: "deploy", status: "running", actor: "agent-7", agent: true, waiting: "ship",
+         error: nil, started_at: 1_767_261_660_000_i64},
+      ]},
+    }}
+    screen.update(MCE::Telemetry.new(JSON.parse(snapshot.to_json)))
+
+    text = mission_frame(screen, 220, 50).to_text
+    text.should contain "Runs · enabled"
+    text.should contain "Waiting for a person"
+    text.should contain "running    deploy · agent-7 (agent) · waits on ship"
+    text.should contain "failed     deploy · ada"
+    text.index!("agent-7").should be < text.index!("· ada")
+    text.should contain "azu runs:approve run-2 ship"
+  end
+
   it "reads a malformed mail or flag row as missing fields" do
     data = JSON.parse(%({"recent": [3, {"name": 5}], "registered": ["x"], "list": [null, {"active": "yes"}]}))
     AzuCLI::DevServer::MailersTab.items(data).size.should eq 1
     AzuCLI::DevServer::FeaturesTab.items(data).map(&.label).should eq ["?   — · —"]
+    AzuCLI::DevServer::RunsTab.items(data).map(&.label).should eq ["—          — · -"]
   end
 end
