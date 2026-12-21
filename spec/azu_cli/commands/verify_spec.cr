@@ -51,11 +51,14 @@ private class FakeTools
     @calls.map { |call| tool(call[0], call[1..]) }
   end
 
-  # `crystal run` is ameba, or the contracts script (a scratch file named tmp_contracts_*).
+  # `crystal run` is ameba, or the contracts or models script (a scratch file named tmp_contracts_* or tmp_verify_*).
   private def tool(command : String, args : Array(String)) : String
     return "ameba" unless command == "crystal"
     return args.first unless args.first == "run"
-    args[1]?.try(&.includes?("tmp_contracts_")) ? "contracts" : "ameba"
+    script = args[1]? || ""
+    return "contracts" if script.includes?("tmp_contracts_")
+    return "models" if script.includes?("tmp_verify_")
+    "ameba"
   end
 end
 
@@ -103,7 +106,7 @@ describe Verify do
     end
   end
 
-  it "runs format, compile, contracts, lint and specs in order and answers one document" do
+  it "runs format, compile, contracts, models, verified, lint and specs in order and answers one document" do
     in_tmp_project(files: PROJECT.merge({"lib/ameba/bin/ameba.cr" => ""})) do
       tools = FakeTools.new({"spec" => {SPECS_PASS, 0}, "ameba" => {AMEBA_CLEAN, 0}})
       result, output = verify(tools, ["--json"])
@@ -117,7 +120,7 @@ describe Verify do
       answer["steps"].as_a.map(&.["name"].as_s).should eq Verify::STEPS
       answer["steps"].as_a.all?(&.["ok"].as_bool).should be_true
       answer["steps"][1]["main"].should eq "src/blog.cr"
-      answer["steps"][4]["examples"].should eq 3
+      answer["steps"][6]["examples"].should eq 3
       tools.calls[1].should eq ["crystal", "build", "--no-codegen", "-f", "json", "src/blog.cr"]
     end
   end
@@ -137,8 +140,7 @@ describe Verify do
       compile["diagnostics"].as_a.size.should eq 2
       compile["error"]["line"].should eq 2
       answer["steps"][2]["skipped"].should eq "earlier failure"
-      answer["steps"][3]["skipped"].should eq "earlier failure"
-      answer["steps"][4]["skipped"].should eq "earlier failure"
+      answer["steps"].as_a[3..].all?(&.["skipped"].==("earlier failure")).should be_true
     end
   end
 
@@ -151,13 +153,13 @@ describe Verify do
       tools = FakeTools.new({"ameba" => {AMEBA, 1}})
       _result, output = verify(tools, ["--json"])
       tools.calls.last.first(2).should eq ["bin/ameba", "--format"]
-      lint = document(output)["steps"][3]
+      lint = document(output)["steps"][5]
       lint["ok"].should eq false
       lint["issues"][0]["rule"].should eq "Lint/UselessAssign"
     end
     in_tmp_project(files: PROJECT) do
       _result, output = verify(FakeTools.new({"spec" => {SPECS_FAIL, 1}}), ["--json"])
-      specs = document(output)["steps"][4]
+      specs = document(output)["steps"][6]
       specs["failures"].should eq 1
       specs["failed"][0]["file"].should eq "spec/blog_spec.cr"
     end
@@ -173,8 +175,10 @@ describe Verify do
       steps = document(output)["steps"]
       steps[0]["skipped"].should eq "--skip"
       steps[2]["skipped"].as_s.should contain "azu 1.11.0"
-      steps[3]["skipped"].should eq "ameba is not installed"
-      steps[4]["skipped"].should eq "--skip"
+      steps[3]["skipped"].as_s.should contain "azu 1.14.0"
+      steps[4]["skipped"].should eq "no type is marked @[Azu::Verified]"
+      steps[5]["skipped"].should eq "ameba is not installed"
+      steps[6]["skipped"].should eq "--skip"
     end
   end
 
@@ -198,7 +202,9 @@ describe Verify do
       lines[0].should start_with "ok      format"
       lines[1].should start_with "FAILED  compile: /w/src/blog.cr:2:7 expected argument #1"
       lines[2].should eq "skipped contracts: earlier failure"
-      lines[3].should eq "skipped lint: earlier failure"
+      lines[3].should eq "skipped models: earlier failure"
+      lines[4].should eq "skipped verified: earlier failure"
+      lines[5].should eq "skipped lint: earlier failure"
     end
   end
   describe "the contracts step" do
@@ -250,6 +256,131 @@ describe Verify do
         result, output = verify(FakeTools.new({"contracts" => {"Error: undefined constant Blogg", 1}}), ["--json"])
         result.exit_code.should eq 1
         document(output)["steps"][2]["error"].as_s.should contain "could not be loaded"
+      end
+    end
+  end
+
+  describe "the models step" do
+    models_project = PROJECT.merge({"shard.yml" => "name: blog\n", AzuCLI::Models::MODULE => ""})
+    warning = %({"check":"access.agent_writes","subject":"POST /posts","message":"open to agents","severity":"warning","handler":"Blog::Posts::CreateEndpoint"})
+    error = %({"check":"runs.waits","subject":"publish/ship","message":"approval :ship waits for a decision with no timeout","severity":"error"})
+    exempt = %({"check":"access.admin_mfa","subject":"GET /admin","message":"needs admin","severity":"error","exempt":"behind the VPN"})
+    report = ->(findings : String) { {"Compiling...\nINFO - booted\n#{AzuCLI::Models::MARKER}{\"v\":1,\"ok\":true,\"findings\":[#{findings}]}\n", 0} }
+
+    it "passes with warnings and exempt errors, and lists them" do
+      in_tmp_project(files: models_project) do
+        tools = FakeTools.new({"models" => report.call("#{warning},#{exempt}")})
+        result, output = verify(tools, ["--json", "--skip", "specs"])
+        result.exit_code.should eq 0
+        tools.tools.should contain "models"
+        step = document(output)["steps"][3]
+        step["ok"].should eq true
+        step["errors"].should eq 0
+        step["warnings"].should eq 1
+        step["findings"].as_a.map(&.["check"].as_s).should eq ["access.agent_writes", "access.admin_mfa"]
+        step["findings"][1]["exempt"].should eq "behind the VPN"
+      end
+    end
+
+    it "fails on an error nothing exempts, and names it" do
+      in_tmp_project(files: models_project) do
+        tools = FakeTools.new({"models" => report.call("#{warning},#{error}")})
+        result, output = verify(tools, ["--json"])
+        result.exit_code.should eq 1
+        answer = document(output)
+        answer["failed_step"].should eq "models"
+        answer["steps"][3]["errors"].should eq 1
+        tools.tools.should_not contain "spec"
+
+        _result, plain = verify(FakeTools.new({"models" => report.call("#{warning},#{error}")}))
+        lines = plain.lines
+        lines.should contain "FAILED  models: 1 error(s), 1 warning(s)"
+        index = lines.index!("FAILED  models: 1 error(s), 1 warning(s)")
+        lines[index + 1].should start_with "error   runs.waits publish/ship"
+        lines[index + 2].should start_with "warning access.agent_writes POST /posts"
+      end
+    end
+
+    it "fails when the app cannot be loaded to check it" do
+      in_tmp_project(files: models_project) do
+        result, output = verify(FakeTools.new({"models" => {"Error: undefined constant Blogg", 1}}), ["--json"])
+        result.exit_code.should eq 1
+        document(output)["steps"][3]["error"].as_s.should contain "could not be loaded"
+      end
+    end
+
+    it "loads the app and azu/verify in its script, and reads the marker after the app's own logs" do
+      script = AzuCLI::Models.script("./src/blog.cr")
+      script.should contain %(require "./src/blog.cr")
+      script.should contain %(require "azu/verify")
+      AzuCLI::Models.parse(report.call(warning)[0]).first.subject.should eq "POST /posts"
+      expect_raises(AzuCLI::Models::Error) { AzuCLI::Models.parse("nothing here") }
+    end
+  end
+
+  describe "the verified step" do
+    marked = <<-CRYSTAL
+      module Blog
+        @[Azu::Verified]
+        struct Transfer
+          def call(id : Int64?, db)
+            id.not_nil!
+            amount = db.scalar("SELECT amount FROM t WHERE id = \#{id}").as(Int64)
+            buffer = uninitialized UInt8[4]
+            sleep 1.second
+            system("ls")
+            Process.run("ls")
+            `ls`
+            db.exec("UPDATE t SET x = $1", amount)
+            id.as?(Int64)
+          rescue
+          end
+
+          def other
+          rescue Exception
+          rescue ArgumentError
+          end
+        end
+
+        struct Free
+          def call(id : Int64?)
+            id.not_nil!
+          end
+        end
+      end
+      CRYSTAL
+
+    it "finds each rule in a marked type, and nothing in an unmarked one" do
+      issues, types = AzuCLI::Verified.check_source(marked, "src/blog/transfer.cr")
+      types.should eq 1
+      issues.map(&.rule).should eq %w[not_nil cast sql_text uninitialized sleep process process process rescue_all rescue_all]
+      issues.all?(&.type.==("Transfer")).should be_true
+      issues.first.line.should eq 5
+      issues.first.file.should eq "src/blog/transfer.cr"
+    end
+
+    it "reads ::Azu::Verified and a plain Verified, and leaves a file that does not parse to the compile step" do
+      AzuCLI::Verified.check_source("@[::Azu::Verified]\nclass A\n  def a(x)\n    x.not_nil!\n  end\nend\n", "a.cr")[0].size.should eq 1
+      AzuCLI::Verified.check_source("@[Verified]\n@[Other]\nclass A\n  def a(x)\n    x.as(Int32)\n  end\nend\n", "a.cr")[0].size.should eq 1
+      AzuCLI::Verified.check_source("class A\n  def a(\n", "a.cr").should eq({[] of AzuCLI::Verified::Issue, 0})
+    end
+
+    it "fails the run on an issue and passes a clean marked type" do
+      in_tmp_project(files: PROJECT.merge({"src/blog/transfer.cr" => marked})) do
+        result, output = verify(FakeTools.new({} of String => {String, Int32}), ["--json", "--skip", "specs"])
+        result.exit_code.should eq 1
+        answer = document(output)
+        answer["failed_step"].should eq "verified"
+        step = answer["steps"][4]
+        step["types"].should eq 1
+        step["issues"][0]["rule"].should eq "not_nil"
+        step["issues"][0]["file"].should eq "src/blog/transfer.cr"
+      end
+      clean = "@[Azu::Verified]\nstruct Clean\n  def call(x : Int32?) : Int32\n    x || 0\n  end\nend\n"
+      in_tmp_project(files: PROJECT.merge({"src/clean.cr" => clean})) do
+        result, output = verify(FakeTools.new({} of String => {String, Int32}), ["--json", "--skip", "specs"])
+        result.exit_code.should eq 0
+        document(output)["steps"][4]["types"].should eq 1
       end
     end
   end

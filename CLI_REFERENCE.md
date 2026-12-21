@@ -715,11 +715,11 @@ azu runs:approve 3f2c... ship --decline --note "not today"
 
 ### `azu verify [options]`
 
-Check that the project is done: format, compile, contracts, lint and specs, in one run
+Check that the project is done: format, compile, contracts, models, verified types, lint and specs, in one run
 
 | Option | Description |
 | --- | --- |
-| `--skip STEP` | Leave out a step: format, compile, contracts, lint, specs (repeat it, or separate them with commas) |
+| `--skip STEP` | Leave out a step: format, compile, contracts, models, verified, lint, specs (repeat it, or separate them with commas) |
 
 ```bash
 azu verify
