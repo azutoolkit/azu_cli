@@ -1,12 +1,12 @@
 # Changelog - Azu CLI
 
-## Unreleased - documentation links
+## Unreleased
+
+## v0.1.82 - documentation links
 
 - Changed: the notes `azu generate` prints link the documentation at https://azutoolkit.org/docs/ (they named
   addresses that no longer exist). Docs: the configuration of the earlier hosted site is removed; the docs are
   published only at https://azutoolkit.org/docs/cli/.
-
-## Unreleased
 
 ## v0.1.81
 
