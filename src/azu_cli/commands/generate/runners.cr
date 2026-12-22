@@ -27,7 +27,7 @@ module AzuCLI
         Logger.info("  2. Add validations to the request contracts in src/requests/")
         Logger.info("  3. Generate endpoints: azu generate endpoint #{@generator_name}")
         Logger.info("")
-        Logger.info("Documentation: https://azutoolkit.github.io/cql/")
+        Logger.info("Documentation: https://azutoolkit.org/docs/cql/")
 
         success("Generated model #{@generator_name} successfully")
       end
@@ -79,7 +79,7 @@ module AzuCLI
         Logger.info("  1. Create the requests: azu generate request #{@generator_name} <action>")
         Logger.info("  2. Create the service layer: azu generate service #{@generator_name}")
         Logger.info("")
-        Logger.info("Documentation: https://azutoolkit.github.io/azu/")
+        Logger.info("Documentation: https://azutoolkit.org/docs/azu/")
 
         success("Generated endpoint #{@generator_name} successfully")
       end
@@ -108,7 +108,7 @@ module AzuCLI
         Logger.info("  2. Call services from endpoints:")
         Logger.info("     #{Generators::Resource.plural(@generator_name).camelcase}::CreateService.new.call(create_request)")
         Logger.info("")
-        Logger.info("Documentation: https://azutoolkit.github.io/azu/")
+        Logger.info("Documentation: https://azutoolkit.org/docs/azu/")
 
         success("Generated service #{@generator_name} successfully")
       end
@@ -185,7 +185,7 @@ module AzuCLI
         Logger.info("  2. Implement job logic in the perform method")
         Logger.info("  3. Start worker: azu jobs:worker")
         Logger.info("")
-        Logger.info("Documentation: https://azutoolkit.github.io/joobq/")
+        Logger.info("Documentation: https://azutoolkit.org/docs/joobq/")
 
         success("Generated job #{@generator_name} successfully")
       end
@@ -286,7 +286,7 @@ module AzuCLI
         Logger.info("  azu db:rollback          # Rollback last migration")
         Logger.info("  azu db:rollback --steps 2  # Rollback last 2 migrations")
         Logger.info("")
-        Logger.info("Documentation: https://azutoolkit.github.io/cql/")
+        Logger.info("Documentation: https://azutoolkit.org/docs/cql/")
 
         success("Generated migration #{@generator_name} successfully")
       end

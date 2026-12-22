@@ -1,5 +1,5 @@
 ---
-description: The style guide and GitBook cheat sheet for writing and checking Azu CLI docs.
+description: The style guide and block cheat sheet for writing and checking Azu CLI docs.
 ---
 
 # Writing documentation
@@ -16,14 +16,14 @@ flowchart LR
   A["Copy a page like yours"] --> B["Write the four sections"]
   B --> C["Verify against src/"]
   C --> D["python3 scripts/check_docs.py"]
-  D --> E["Push: GitBook syncs docs/"]
+  D --> E["Push: the docs portal builds docs/"]
 ```
 
 **Tone:** an expert peer. Direct, concise, a little casual, no filler. Prefer a command, a table or a screenshot to a paragraph.
 
 ## Quickstart & command syntax
 
-Run the checker, then preview in GitBook:
+Run the checker, then preview on the docs portal (`website/portal` in the azu repository):
 
 ```bash
 python3 scripts/check_docs.py                       # every page
@@ -43,13 +43,13 @@ Start each page with front matter, then an H1:
 
 ```markdown
 ---
-description: One sentence, shown under the title in GitBook and in search results.
+description: One sentence, used by the docs portal for search engines and `llms.txt`.
 ---
 
 # azu example
 ```
 
-**GitBook blocks**, copy exactly:
+**Blocks**, copy exactly:
 
 {% tabs %}
 {% tab title="Hints" %}
@@ -110,7 +110,7 @@ Deep-dive content.
 
 </details>
 ```
-GitBook has no `{% details %}` block; the accordion is HTML `<details>`.
+There is no `{% details %}` block; the accordion is HTML `<details>`.
 {% endtab %}
 {% endtabs %}
 
@@ -166,7 +166,7 @@ Check every flag, default and path against `src/` before you write it. `azu help
 {% endhint %}
 
 {% hint style="warning" %}
-Relative links only (`../commands/new.md`), and every page must be listed in `SUMMARY.md`, or GitBook hides it.
+Relative links only (`../commands/new.md`), and every page must be listed in `SUMMARY.md`, or the docs portal does not list it.
 {% endhint %}
 
 {% hint style="danger" %}
@@ -175,11 +175,11 @@ Don't document a flag or command that isn't registered, don't invent terminal ou
 
 <details>
 
-<summary>Publishing to GitBook</summary>
+<summary>Publishing</summary>
 
-The repository holds a `.gitbook.yaml` that points GitBook at `docs/`, with `README.md` as the landing page and
-`SUMMARY.md` as the table of contents. Connect the space through GitBook's GitHub sync. Mermaid diagrams need GitBook's
-Mermaid integration enabled in the space; without it they show as code.
+The docs portal (<https://azutoolkit.org/docs/cli/>, built by `website/portal` in the azu repository) reads `docs/` from
+`master`, with `README.md` as the landing page and `SUMMARY.md` as the table of contents. Nothing is published from
+this repository: the portal's next build picks up a merged change.
 
 Page order and nesting come only from `SUMMARY.md`.
 

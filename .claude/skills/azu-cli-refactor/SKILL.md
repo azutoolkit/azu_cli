@@ -364,7 +364,7 @@ EXAMPLES:
   azu db migrate
 
 DOCUMENTATION:
-  https://azutoolkit.github.io/azu/
+  https://azutoolkit.org/docs/azu/
 ```
 
 ### Step 6.2: Generator Documentation
@@ -385,7 +385,7 @@ Next steps:
   3. Add specs in:
      spec/endpoints/users/show_spec.cr
 
-Documentation: https://azutoolkit.github.io/azu/endpoints
+Documentation: https://azutoolkit.org/docs/azu/
 ```
 
 ## Execution Checklist

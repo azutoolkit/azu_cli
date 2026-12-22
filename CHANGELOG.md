@@ -8,6 +8,12 @@
   missed (`IO::Delimited`), and `Enum.parse?` writing past its buffer on non-ASCII input in 1.22.0 to 1.22.2. The
   floor in `shard.yml` stays `>= 1.22.1`. An existing project moves by changing those three files.
 
+## v0.1.82 - documentation links
+
+- Changed: the notes `azu generate` prints link the documentation at https://azutoolkit.org/docs/ (they named
+  addresses that no longer exist). Docs: the configuration of the earlier hosted site is removed; the docs are
+  published only at https://azutoolkit.org/docs/cli/.
+
 ## v0.1.81
 
 - Added: two steps in `azu verify`, after `contracts`. `models` loads the app and asks azu/verify (azu 1.14.0 or
@@ -50,8 +56,7 @@
 
 ## v0.1.77
 
-- Changed: `azu help` links the documentation at https://azutoolkit.org/docs/cli/ instead of the GitBook site, which
-  is being retired.
+- Changed: `azu help` links the documentation at https://azutoolkit.org/docs/cli/ instead of the earlier hosted site.
 
 ## v0.1.76
 
@@ -347,10 +352,10 @@ that were documented but never registered are gone, and new projects pin JoobQ `
 - Fixed: generated logging and custom middleware called `call_next` twice, so the rest of the chain ran twice.
 - Fixed: `azu generate mailer ... --skip job` wrote the job file anyway; `azu generate` help suggested `middleware
   --type auth`, which is not a type (use `authentication`).
-- Docs: rewritten for GitBook and limited to using the CLI (`.gitbook.yaml` points GitBook at `docs/`). Every page has one
+- Docs: rewritten and limited to using the CLI. Every page has one
   layout (overview with a screenshot and a diagram, quickstart with a flags table, realistic output, do's and don'ts),
   and the command pages live in `docs/command-reference/azu-<command>.md`. `scripts/check_docs.py` (run by
-  `.github/workflows/docs.yaml`) checks the layout, the GitBook tags, the links, `SUMMARY.md` and that every
+  `.github/workflows/docs.yaml`) checks the layout, the block tags, the links, `SUMMARY.md` and that every
   `azu <command>` shown is registered. Pages that described features that do not exist (a `config/application.yml`
   system, integration guides, examples, a hot-reload page) are removed. Pages about how the CLI is built moved out of
   `docs/` to `design/` (command lifecycle, generator system, template engine, terminal UI design), the contributor guide to
@@ -1114,7 +1119,7 @@ If upgrading from a previous version:
 - **CQL ORM:** https://github.com/azutoolkit/cql
 - **JoobQ:** https://github.com/azutoolkit/joobq
 - **Session:** https://github.com/azutoolkit/session
-- **Documentation:** https://azutopia.gitbook.io/azu/
+- **Documentation:** https://azutoolkit.org/docs/
 
 ---
 
