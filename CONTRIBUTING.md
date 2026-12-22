@@ -24,7 +24,7 @@ flowchart LR
 
 ### Set up and build
 
-Fork the repository on GitHub, then clone your fork. Crystal 1.22.1 is the version the repository is pinned to (`.tool-versions`). CI also builds with the latest Crystal release.
+Fork the repository on GitHub, then clone your fork. Crystal 1.22.3 is the version the repository is pinned to (`.tool-versions`). CI also builds with the latest Crystal release.
 
 ```bash
 git clone https://github.com/<your-user>/azu_cli

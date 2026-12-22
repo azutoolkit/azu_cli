@@ -86,8 +86,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # 1.22.1 is the floor (shard.yml) and the version the repository and generated projects are pinned to
-        # (.tool-versions); latest catches language changes early. The release needs both.
+        # 1.22.1 is the floor (shard.yml); latest is the release the repository and generated projects are pinned to
+        # (.tool-versions, 1.22.3) or a newer one, and catches language changes early. The release needs both.
         crystal: ["1.22.1", "latest"]
     container:
       image: crystallang/crystal:${{ matrix.crystal }}
@@ -331,7 +331,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: crystal-lang/install-crystal@v1
         with:
-          crystal: 1.22.1
+          crystal: 1.22.3
       - name: Install the libraries the CLI links against
         run: |
           sudo apt-get update

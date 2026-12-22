@@ -10,8 +10,11 @@ module AzuCLI
       OUTPUT_DIR = "./"
 
       # The Crystal release the generated project is built and tested with (`.tool-versions`, the
-      # Dockerfile and the CI workflow); shard.yml allows newer ones.
-      CRYSTAL_VERSION = "1.22.1"
+      # Dockerfile and the CI workflow): the newest patch release, for its security fixes.
+      CRYSTAL_VERSION = "1.22.3"
+
+      # The oldest Crystal the generated project (and the CLI) builds with: the `crystal:` line of both shard.yml files.
+      CRYSTAL_FLOOR = "1.22.1"
 
       # The C compiler driver Crystal links with, in the generated CI job and Dockerfile. The
       # crystallang/crystal image is Ubuntu 26.04 with binutils 2.46, whose `ld` reads the `@` in Crystal's

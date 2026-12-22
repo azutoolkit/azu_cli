@@ -297,15 +297,16 @@ describe AzuCLI::Generate::Project do
       FileUtils.rm_rf(test_dir)
     end
 
-    it "declares one Crystal floor, the version the project is pinned to, in the generated shard.yml and doctor reads it" do
+    it "declares one Crystal floor, at or below the version the project is pinned to, in the generated shard.yml and doctor reads it" do
       test_dir = "./tmp_test_floor"
       FileUtils.mkdir_p(test_dir)
       AzuCLI::Generate::Project.new("myapp", "MyApp", "John Doe", "john@example.com").render(test_dir)
 
-      File.read(File.join(test_dir, "shard.yml")).should contain("crystal: '>= #{AzuCLI::Generate::Project::CRYSTAL_VERSION}'\n")
-      File.read("./shard.yml").should contain("crystal: '>= #{AzuCLI::Generate::Project::CRYSTAL_VERSION}'\n")
+      File.read(File.join(test_dir, "shard.yml")).should contain("crystal: '>= #{AzuCLI::Generate::Project::CRYSTAL_FLOOR}'\n")
+      File.read("./shard.yml").should contain("crystal: '>= #{AzuCLI::Generate::Project::CRYSTAL_FLOOR}'\n")
       checks = AzuCLI::Diagnostics::Checks.new(test_dir, ->(name : String) { ENV[name]? }, AzuCLI::Diagnostics::LocalSystem.new)
-      checks.crystal_floor.should eq AzuCLI::Generate::Project::CRYSTAL_VERSION
+      checks.crystal_floor.should eq AzuCLI::Generate::Project::CRYSTAL_FLOOR
+      SemanticVersion.parse(AzuCLI::Generate::Project::CRYSTAL_FLOOR).should be <= SemanticVersion.parse(AzuCLI::Generate::Project::CRYSTAL_VERSION)
     end
 
     it "defaults to SQLite: the sqlite3 driver, file URLs, and a CI workflow without a database service" do
@@ -546,7 +547,7 @@ describe AzuCLI::Generate::Project do
       dockerfile.should contain("RUN shards install\n")
       dockerfile.should_not contain("--ignore-crystal-version")
       dockerfile.should contain("mkdir -p bin && crystal build --release --no-debug src/server.cr -o bin/myapp")
-      # The crystallang/crystal:1.22.1 build stage is Ubuntu 26.04 (libxml2.so.16): the runtime stage must match it.
+      # The crystallang/crystal:1.22.3 build stage is Ubuntu 26.04 (libxml2.so.16): the runtime stage must match it.
       dockerfile.should contain("FROM ubuntu:26.04")
       dockerfile.should contain("libxml2-16")
       dockerfile.should_not contain("ubuntu:24.04")

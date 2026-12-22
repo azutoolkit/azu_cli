@@ -62,7 +62,7 @@ docker run -p 4000:4000 \
 
 {% code title="Dockerfile (generated, abridged)" %}
 ```dockerfile
-FROM crystallang/crystal:1.22.1 AS build
+FROM crystallang/crystal:1.22.3 AS build
 ...
 ENV CC="cc -fuse-ld=lld"
 ...

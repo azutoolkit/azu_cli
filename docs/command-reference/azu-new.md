@@ -279,7 +279,7 @@ Precedence, highest first: variables already in the environment, `.env.local`, `
 
 `--docker` writes a multi-stage `Dockerfile`:
 
-- the build stage is `crystallang/crystal:1.22.1`, installs the packages the CI job installs, links with lld (`ENV CC="cc -fuse-ld=lld"`, see below), runs `shards install` and `crystal build --release --no-debug` on the main file;
+- the build stage is `crystallang/crystal:1.22.3`, installs the packages the CI job installs, links with lld (`ENV CC="cc -fuse-ld=lld"`, see below), runs `shards install` and `crystal build --release --no-debug` on the main file;
 - the runtime stage is `ubuntu:26.04` with only the shared libraries the binary needs, runs as a non-root user (`app`, uid 10001), sets `CRYSTAL_ENV=production`, `HOST=0.0.0.0` and `PORT=4000`, and has a `HEALTHCHECK` on `/health`;
 - on SQLite it adds a `/data` volume and `DATABASE_URL=sqlite3:///data/<name>.db`. The image does not run migrations.
 
@@ -290,7 +290,7 @@ docker build -t blog .
 docker run -p 4000:4000 -e CSRF_SECRET=$(openssl rand -hex 32) blog
 ```
 
-`--ci "GitHub Actions"` (the default) writes `.github/workflows/ci.yml`. It runs in a `crystallang/crystal:1.22.1` container, installs the system packages and the shards, links with lld (`CC: cc -fuse-ld=lld`), checks formatting with `crystal tool format --check src spec`, runs the specs (`crystal spec`, or `crystal run spec/test_helper.cr` for minitest) and builds the main file. `--no-ci` and `--ci None` skip it. GitLab CI is not supported.
+`--ci "GitHub Actions"` (the default) writes `.github/workflows/ci.yml`. It runs in a `crystallang/crystal:1.22.3` container, installs the system packages and the shards, links with lld (`CC: cc -fuse-ld=lld`), checks formatting with `crystal tool format --check src spec`, runs the specs (`crystal spec`, or `crystal run spec/test_helper.cr` for minitest) and builds the main file. `--no-ci` and `--ci None` skip it. GitLab CI is not supported.
 
 Both link with lld because the image's `ld` (binutils 2.46, Ubuntu 26.04) reads the `@` in Crystal's symbol names as symbol versions and writes one version definition per exported symbol. Past 32767 of them the version index overflows, and the binary stops at start with `symbol lookup error: undefined symbol: environ, version ...`; a debug build of a large app gets there. A project generated before this change can add `lld` to the `apt-get install` line and set `CC: cc -fuse-ld=lld` on the job and `ENV CC="cc -fuse-ld=lld"` in the build stage.
 

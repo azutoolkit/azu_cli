@@ -21,6 +21,6 @@ jobs:
         run: python3 scripts/check_docs.py
       - uses: crystal-lang/install-crystal@v1
         with:
-          crystal: 1.22.1
+          crystal: 1.22.3
       - name: The docs pin the version in shard.yml
         run: crystal run scripts/check_versions.cr

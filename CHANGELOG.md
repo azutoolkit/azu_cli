@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Changed: generated projects are pinned to Crystal 1.22.3 (`.tool-versions`, the `Dockerfile` build stage and the
+  CI workflow's container), for its fixes: stricter HTTP request parsing in the standard library's server
+  (`Content-Length`, chunked bodies, header whitespace, `Connection: close`), a multipart boundary that could be
+  missed (`IO::Delimited`), and `Enum.parse?` writing past its buffer on non-ASCII input in 1.22.0 to 1.22.2. The
+  floor in `shard.yml` stays `>= 1.22.1`. An existing project moves by changing those three files.
+
 ## v0.1.82 - documentation links
 
 - Changed: the notes `azu generate` prints link the documentation at https://azutoolkit.org/docs/ (they named
