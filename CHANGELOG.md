@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v0.1.83
+
 - Changed: generated projects are pinned to Crystal 1.22.3 (`.tool-versions`, the `Dockerfile` build stage and the
   CI workflow's container), for its fixes: stricter HTTP request parsing in the standard library's server
   (`Content-Length`, chunked bodies, header whitespace, `Connection: close`), a multipart boundary that could be
