@@ -37,13 +37,13 @@
 
   /* ---- One shared navigation partial; match whole path segments for detail pages. ---- */
   var path = location.pathname.replace(/\/$/, "") || "/";
-  var current = $all("[data-nav-link]").map(function (link) {
+  var here = $all("[data-nav-link]").map(function (link) {
     return link.getAttribute("href");
   }).filter(function (target) {
     return path === target || (target !== "/" && path.indexOf(target + "/") === 0);
   }).sort(function (a, b) { return b.length - a.length; })[0]; // of /account and /account/agents, the longer
   $all("[data-nav-link]").forEach(function (link) {
-    var active = link.getAttribute("href") === current;
+    var active = link.getAttribute("href") === here;
     link.classList.toggle("menu-active", active);
     if (active) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
