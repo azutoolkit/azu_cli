@@ -390,6 +390,31 @@ describe AzuCLI::DevServer::Control::Runner do
   end
 end
 
+describe "the environment of a command run from the dashboard" do
+  it "leaves out what azu dev read from .env files, so that azu test reads .env.test" do
+    ENV["AZU_CLI_SPEC_DB"] = "development"
+    AzuCLI::DotEnv.applied << "AZU_CLI_SPEC_DB"
+    events = Channel(AzuCLI::UI::Message).new(64)
+    runner = Control::Runner.new(->(message : AzuCLI::UI::Message) { events.send(message); nil }, executable: "/bin/sh")
+    runner.start
+    runner.enqueue(Control::Command.new("c0", "G", ["-c", "echo ${AZU_CLI_SPEC_DB-unset}"]))
+    finished = nil
+    until finished
+      select
+      when message = events.receive
+        finished = message if message.is_a?(Ev::ControlFinished)
+      when timeout(5.seconds)
+        fail "the command did not finish"
+      end
+    end
+    finished.output.should eq "unset"
+  ensure
+    runner.try &.stop
+    ENV.delete("AZU_CLI_SPEC_DB")
+    AzuCLI::DotEnv.applied.clear
+  end
+end
+
 describe "AzuCLI::DevServer::Control::Runner while the console compiles" do
   it "holds the next command until it is no longer paused" do
     events = Channel(AzuCLI::UI::Message).new(64)

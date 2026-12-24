@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Fixed: `azu verify`, and `azu test` and `azu verify` started from the Commands panel of `azu dev`, ran the specs on
+  the development database. The CLI reads `.env.development` when it starts, and the specs inherited its `DATABASE_URL`,
+  which wins over `.env.test`: specs that empty their tables emptied the development ones. What the CLI took from
+  `.env` files is now left out of the environment of a program that reads those files itself. A variable set in your
+  shell still wins.
+
 ## v0.2.0
 
 - Added: `azu update` replaces the installed CLI with its latest release: it downloads the binary for the system, checks

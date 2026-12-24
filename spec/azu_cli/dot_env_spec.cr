@@ -294,6 +294,21 @@ describe AzuCLI::DotEnv do
       end
     end
 
+    it "does not hand a program that reads the files itself what this process took from them" do
+      with_dir do |dir|
+        File.write(File.join(dir, ".env.development"), "AZU_CLI_SPEC_DB=dev\n")
+        with_env({"AZU_CLI_SPEC_DB" => nil, "AZU_CLI_SPEC_SHELL" => "shell", "CRYSTAL_ENV" => nil}) do
+          AzuCLI.load_project_env(["verify"], dir)
+          seen = IO::Memory.new
+          script = "echo ${AZU_CLI_SPEC_DB-unset} $AZU_CLI_SPEC_SHELL $CRYSTAL_ENV"
+          Process.run("sh", ["-c", script], env: AzuCLI::DotEnv.unloaded({"CRYSTAL_ENV" => "test"}), output: seen)
+          seen.to_s.should eq "unset shell test\n"
+        ensure
+          AzuCLI::DotEnv.applied.clear
+        end
+      end
+    end
+
     it "lets the test command override a CRYSTAL_ENV of the shell" do
       with_dir do |dir|
         File.write(File.join(dir, ".env.development"), "AZU_CLI_SPEC_DB=dev\n")

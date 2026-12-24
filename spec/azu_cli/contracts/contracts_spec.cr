@@ -77,7 +77,7 @@ describe Contracts do
   it "reads the entries from the file the script writes, keeping them out of the output" do
     in_tmp_project(files: PROJECT) do
       runner = Contracts::Runner.new do |_command, _args, env|
-        File.write(env.not_nil![Contracts::OUTPUT], [entry("A.x", "t")].to_json)
+        File.write(env.not_nil![Contracts::OUTPUT].to_s, [entry("A.x", "t")].to_json)
         {"Compiling\n", 0}
       end
       Contracts.current("./src/blog.cr", runner).map(&.symbol).should eq ["A.x"]

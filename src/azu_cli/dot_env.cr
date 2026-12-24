@@ -51,6 +51,15 @@ module AzuCLI
     # Where warnings about skipped names go; specs swap it.
     class_property warning_io : IO = STDERR
 
+    # The names this process took from `.env` files. A program it starts would see them as set in the shell, where they
+    # win over the program's own `.env.<environment>`.
+    class_getter applied = Set(String).new
+
+    # For a program that reads the `.env` files itself: `env`, without what this process took from them.
+    def self.unloaded(env : Hash(String, String)) : Hash(String, String?)
+      applied.to_h { |name| {name, nil.as(String?)} }.merge(env)
+    end
+
     def self.unsafe_name?(name : String) : Bool
       name.matches?(UNSAFE_NAME)
     end
@@ -111,7 +120,7 @@ module AzuCLI
     end
 
     private def self.apply(vars : Hash(String, String), listed : Set(String)) : Array(String)
-      applied = [] of String
+      names = [] of String
       vars.each do |name, value|
         if reason = refusal(name, listed)
           warning_io.puts "warning: ignoring #{name} from a .env file: #{reason}"
@@ -120,9 +129,10 @@ module AzuCLI
         next if in_process?(name)
 
         ENV[name] = value
-        applied << name
+        names << name
       end
-      applied
+      applied.concat(names)
+      names
     end
 
     # Scans a `.env` text. One pass over the characters, so multi-line quoted values cost nothing extra.

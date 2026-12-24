@@ -13,7 +13,7 @@ module AzuCLI
     # The variable that names the file the script writes its document to.
     OUTPUT = "AZU_VERIFY_OUTPUT"
 
-    alias Runner = Proc(String, Array(String), Hash(String, String)?, {String, Int32})
+    alias Runner = Proc(String, Array(String), Hash(String, String?)?, {String, Int32})
 
     class Error < Exception
     end
@@ -73,7 +73,7 @@ module AzuCLI
       ScratchFile.with("tmp_verify_", script(app_file), dir) do |path|
         report = "#{path}.json"
         begin
-          output, code = runner.call("crystal", ["run", path], {OUTPUT => report})
+          output, code = runner.call("crystal", ["run", path], {OUTPUT => report} of String => String?)
           raise Error.new("the application could not be loaded to check it:\n#{output.lines.last(20).join('\n')}") unless code.zero?
           File.exists?(report) ? parse("#{MARKER}#{File.read(report)}") : parse(output)
         ensure
