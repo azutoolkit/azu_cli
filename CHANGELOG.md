@@ -11,8 +11,11 @@
   nothing; an edited `src/initializers/agents.cr` is left alone, and the command says what to change.
 - Fixed: the gate `azu generate mcp_tool` writes covered `/mcp` but not `/mcp/`, where the MCP server answers too: without a
   token, anyone could list the tools there (the generated tools themselves still refused to run). In a project made with
-  0.3.0, set `PATHS = ["/mcp", "/mcp/", "/agent/"]` in `src/initializers/agents.cr`.
+  0.3.0 or 0.3.1, set `PATHS = ["/mcp", "/mcp/", "/agent/"]` in `src/initializers/agents.cr`.
 - Fixed: the navigation of a new project marked `/account` as current on every page below it, also on one with a link of its own.
+
+## v0.3.1
+
 - Fixed: `azu routes` lists the routes of an app mounted in another one (`mount admin, at: "/admin"`), under the path
   it is mounted at. It listed the mount itself, once per HTTP method, and none of the app's routes.
 
