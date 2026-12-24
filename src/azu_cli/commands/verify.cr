@@ -16,7 +16,7 @@ module AzuCLI
       STEPS = %w[format compile contracts models verified lint specs]
 
       # Runs a tool and answers what it printed (stdout and stderr together) and its exit code. Specs give a fake.
-      alias Runner = Proc(String, Array(String), Hash(String, String)?, {String, Int32})
+      alias Runner = Proc(String, Array(String), Hash(String, String?)?, {String, Int32})
 
       # What a tool prints is passed on to stderr as it comes, and kept to be read.
       DEFAULT_RUNNER = Runner.new do |command, args, env|
@@ -241,7 +241,8 @@ module AzuCLI
       private def specs : Step
         return Step.new("specs", true, "no spec directory") unless Dir.exists?("spec")
         started = Time.instant
-        output, code = runner.call("crystal", ["spec", "--no-color"], {"CRYSTAL_ENV" => "test"})
+        # Without the development settings read at the start: the specs would run on the development database.
+        output, code = runner.call("crystal", ["spec", "--no-color"], DotEnv.unloaded({"CRYSTAL_ENV" => "test"}))
         run = Test::Run.from(output, code, (Time.instant - started).total_seconds)
         fields = JSON.parse(run.to_json).as_h
         %w[v ok exit_code duration_seconds].each { |key| fields.delete(key) }

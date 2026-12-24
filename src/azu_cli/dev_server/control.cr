@@ -223,7 +223,7 @@ module AzuCLI
           @report.call(Events::ControlStarted.new(command.id))
           started = Time.instant
           output = BoundedCapture.new(524_288)
-          env = {"AZU_UI" => "plain", "NO_COLOR" => "1", "AZU_CONTROL" => "1"}
+          env = DotEnv.unloaded({"AZU_UI" => "plain", "NO_COLOR" => "1", "AZU_CONTROL" => "1"})
           code = begin
             process = Process.new(@executable, command.args, env: env, chdir: @directory, input: Process::Redirect::Close, output: output, error: output)
             @process = process

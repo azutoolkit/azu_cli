@@ -12,7 +12,7 @@ module AzuCLI
     # The file an azu with contracts installs; without it the project's azu cannot list them.
     MODULE = "lib/azu/src/azu/contract/contract.cr"
 
-    alias Runner = Proc(String, Array(String), Hash(String, String)?, {String, Int32})
+    alias Runner = Proc(String, Array(String), Hash(String, String?)?, {String, Int32})
 
     class Error < Exception
     end
@@ -123,7 +123,7 @@ module AzuCLI
       ScratchFile.with("tmp_contracts_", script(app_file), dir) do |path|
         report = "#{path}.json"
         begin
-          output, code = runner.call("crystal", ["run", path], {OUTPUT => report})
+          output, code = runner.call("crystal", ["run", path], {OUTPUT => report} of String => String?)
           raise Error.new("the application could not be loaded to list its contracts:\n#{output.lines.last(20).join('\n')}") unless code.zero?
           File.exists?(report) ? parse("#{MARKER}#{File.read(report)}") : parse(output)
         ensure

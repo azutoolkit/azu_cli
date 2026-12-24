@@ -15,7 +15,7 @@ module AzuCLI
     # A run's states, as `Azu::Runs::Status#status` names them.
     STATUSES = %w[pending running completed failed terminated cancelled timed_out continued_as_new]
 
-    alias Runner = Proc(String, Array(String), Hash(String, String)?, {String, Int32})
+    alias Runner = Proc(String, Array(String), Hash(String, String?)?, {String, Int32})
 
     class Error < Exception
     end
@@ -100,7 +100,7 @@ module AzuCLI
       ScratchFile.with("tmp_runs_", script(app_file), dir) do |path|
         report = "#{path}.json"
         begin
-          output, code = runner.call("crystal", ["run", path], {REQUEST => request.to_json, OUTPUT => report})
+          output, code = runner.call("crystal", ["run", path], {REQUEST => request.to_json, OUTPUT => report} of String => String?)
           unless code.zero? && File.exists?(report)
             raise Error.new("the application could not be loaded to read its runs:\n#{output.lines.last(20).join('\n')}")
           end

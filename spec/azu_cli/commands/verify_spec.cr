@@ -35,14 +35,16 @@ private PROJECT = {"src/blog.cr" => "puts 1\n", "spec/blog_spec.cr" => "require 
 # A runner that answers each tool from `answers` (keyed by the first argument after the command) and records the calls.
 private class FakeTools
   getter calls = [] of Array(String)
+  getter environments = {} of String => Hash(String, String?)?
 
   def initialize(@answers : Hash(String, {String, Int32}))
   end
 
   def runner : Verify::Runner
-    Verify::Runner.new do |command, args, _env|
+    Verify::Runner.new do |command, args, env|
       @calls << [command] + args
       key = tool(command, args)
+      @environments[key] = env
       @answers[key]? || {"", 0}
     end
   end
@@ -122,6 +124,18 @@ describe Verify do
       answer["steps"][1]["main"].should eq "src/blog.cr"
       answer["steps"][6]["examples"].should eq 3
       tools.calls[1].should eq ["crystal", "build", "--no-codegen", "-f", "json", "src/blog.cr"]
+    end
+  end
+
+  it "runs the specs without the development settings it read from .env files" do
+    in_tmp_project(files: PROJECT) do
+      AzuCLI::DotEnv.applied.clear
+      AzuCLI::DotEnv.applied << "DATABASE_URL"
+      tools = FakeTools.new({"spec" => {SPECS_PASS, 0}, "ameba" => {AMEBA_CLEAN, 0}})
+      verify(tools, ["--json"])
+      tools.environments["spec"].should eq({"DATABASE_URL" => nil, "CRYSTAL_ENV" => "test"})
+    ensure
+      AzuCLI::DotEnv.applied.clear
     end
   end
 

@@ -20,8 +20,8 @@ private class FakeApp
     Runs::Runner.new do |_command, args, env|
       args[1].should contain "tmp_runs_"
       env = env.not_nil!
-      @requests << JSON.parse(env[Runs::REQUEST])
-      File.write(env[Runs::OUTPUT], @answers.shift? || %({"ok": false, "kind": "invalid", "error": "no answer"})) if @code.zero?
+      @requests << JSON.parse(env[Runs::REQUEST].to_s)
+      File.write(env[Runs::OUTPUT].to_s, @answers.shift? || %({"ok": false, "kind": "invalid", "error": "no answer"})) if @code.zero?
       {"Compiling\n", @code}
     end
   end
