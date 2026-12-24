@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Fixed: `azu routes` lists the routes of an app mounted in another one (`mount admin, at: "/admin"`), under the path
+  it is mounted at. It listed the mount itself, once per HTTP method, and none of the app's routes.
+
 ## v0.3.0
 
 - Added: `azu generate mcp_tool SearchPosts query:string [--read-only]`: an endpoint AI agents call as an MCP tool. The first

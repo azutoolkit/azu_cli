@@ -30,11 +30,11 @@ describe AzuCLI::RouteListing::Runner do
   end
 
   describe "#script" do
-    it "requires the app file without starting a server, and prints the router's route_info" do
+    it "requires the app file without starting a server, and prints the routes, those of mounted apps too" do
       script = AzuCLI::RouteListing::Runner.new("./src/blog.cr").script
 
       script.should contain(%(require "./src/blog.cr"))
-      script.should contain("Azu::CONFIG.router.route_info")
+      script.should contain("router.route_table")
       script.should contain("AZU_ROUTES_JSON:")
       script.should contain(%("Azu::Endpoint"))
       script.should_not contain(".start")
