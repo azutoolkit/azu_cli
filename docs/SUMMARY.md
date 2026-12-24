@@ -57,6 +57,10 @@
 * [Mailer](generators/mailer.md)
 * [Feature flag](generators/feature.md)
 * [JoobQ](generators/joobq.md)
+* [Policy](generators/policy.md)
+* [MCP tool](generators/mcp-tool.md)
+* [Model question](generators/ai.md)
+* [Durable run](generators/run.md)
 * [API Resource](generators/api-resource.md)
 
 ## Advanced

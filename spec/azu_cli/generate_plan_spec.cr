@@ -45,6 +45,37 @@ describe AzuCLI::GeneratePlan do
     end
   end
 
+  it "never shows the value of a secret the generator adds to or finds in .env" do
+    with_project do |project, shadow|
+      File.write(File.join(project, ".env"), "# local\nCSRF_SECRET=before\n")
+      File.write(File.join(project, ".env.example"), "CSRF_SECRET=\n")
+      AzuCLI::GeneratePlan.copy_project(project, shadow)
+      File.write(File.join(shadow, ".env"), "# local\nCSRF_SECRET=before\nAGENT_TOKEN=secret\n")
+      File.write(File.join(shadow, ".env.test"), "export KEY=secret\n")
+      File.write(File.join(shadow, ".env.example"), "CSRF_SECRET=\nPORT=4000\n")
+      shown = AzuCLI::GeneratePlan.compare(shadow, project).to_h { |entry| {entry.path, entry.diff.map(&.text)} }
+      shown[".env"].should eq ["# local", "CSRF_SECRET=(hidden)", "AGENT_TOKEN=(hidden)"]
+      shown[".env.test"].should eq ["export KEY=(hidden)"]
+      shown[".env.example"].should contain "PORT=4000"
+    end
+  end
+
+  it "hands on what the generator said to do next, which is no file of the plan" do
+    with_project do |project, shadow|
+      AzuCLI::GeneratePlan.copy_project(project, shadow)
+      Dir.cd(shadow) do
+        AzuCLI::GeneratePlan.note("not in the shadow run")
+        ENV[AzuCLI::GeneratePlan::SHADOW_ENV] = "1"
+        AzuCLI::GeneratePlan.note("add this:\nline")
+      ensure
+        ENV.delete(AzuCLI::GeneratePlan::SHADOW_ENV)
+      end
+      plan = AzuCLI::GeneratePlan.new(shadow, project, AzuCLI::GeneratePlan.compare(shadow, project), "")
+      plan.notes.should eq ["add this:\nline"]
+      plan.empty?.should be_true
+    end
+  end
+
   it "does not copy dependencies, builds or git history into the shadow, and links lib/" do
     with_project do |project, shadow|
       Dir.mkdir_p(File.join(project, "lib", "azu"))

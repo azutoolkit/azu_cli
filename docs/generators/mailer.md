@@ -23,7 +23,7 @@ flowchart LR
 {% hint style="warning" %}
 The mailer needs an azu release that has `azu/mail` (1.6 or newer), which is what a new project requires. A
 project generated earlier requires `~> 1.0.4`: there the command stops, says so and writes nothing. Set
-`version: ">= 1.6.1, < 2.0"` for azu in `shard.yml`, run `shards update azu` and run it again.
+`version: ">= 1.25.0, < 2.0"` for azu in `shard.yml`, run `shards update azu` and run it again.
 {% endhint %}
 
 ## Quickstart & command syntax

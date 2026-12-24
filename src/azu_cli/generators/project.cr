@@ -57,7 +57,9 @@ module AzuCLI
       # `azu/features` (the mailer and feature generators refuse an azu without them) and with `azu/vite` and
       # `azu/inertia` (the `--frontend` projects). 1.6.1 is the first whose Spark renders a state assigned records
       # that equal the old ones by key (CQL 1.2's record equality): the Spark scaffold's reloaded list relies on it.
-      AZU_VERSION = ">= 1.6.1, < 2.0"
+      # 1.25.0 is the first with everything `generate policy`, `ai`, `run` and `mcp_tool` build on, and it enforces
+      # access rules on mounted routes and in worker processes.
+      AZU_VERSION = ">= 1.25.0, < 2.0"
       # 1.2.1 is the first with what the generated migrations and the CLI's database scripts use: `change`,
       # `CQL::Database.create`/`.drop` and `MigratorConfig#schema_header`.
       CQL_VERSION = ">= 1.2.1, < 2.0"

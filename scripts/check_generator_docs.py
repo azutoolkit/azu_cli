@@ -25,6 +25,7 @@ WEB, API = "web", "api"
 RECIPES = {
     "README.md": (WEB, [["generate", "scaffold", "post", "title:string", "body:text", "published:bool"]], False),
     "api-resource.md": (API, [["generate", "api_resource", "Article", "title:string", "body:text"]], False),
+    "ai.md": (WEB, [["generate", "ai", "TicketTriage", "severity:int32", "summary:string"]], False),
     "auth.md": (WEB, [["generate", "auth"]], False),
     "channel.md": (WEB, [["generate", "channel", "Chat"]], False),
     "component.md": (WEB, [["generate", "component", "UserCard", "name:string", "age:int32", "active:bool", "tags:array"]], False),
@@ -35,6 +36,7 @@ RECIPES = {
     "feature.md": (WEB, [["generate", "feature", "new_checkout"], ["generate", "feature", "beta_search", "--percentage", "10"]], True),
     "joobq.md": (WEB, [["generate", "joobq", "--force"], ["generate", "job", "SendWelcome", "user_id:int64"]], False),
     "mailer.md": (WEB, [["generate", "mailer", "User", "welcome", "password_reset"]], True),
+    "mcp-tool.md": (WEB, [["generate", "mcp_tool", "SearchPosts", "query:string", "--read-only"]], False),
     "middleware.md": (WEB, [["generate", "middleware", "Api"]], False),
     "migration.md": (WEB, [["generate", "migration", "create_comments", "body:text", "post_id:int64:ref:posts"],
                            ["generate", "migration", "add_slug_to_posts", "slug:string"]], False),
@@ -42,9 +44,12 @@ RECIPES = {
                        ["generate", "model", "comment", "body:text", "post_id:references"]], False),
     "page.md": (WEB, [["generate", "page", "post", "index", "title:string", "body:text"]], False),
     "page.md (API)": (API, [["generate", "page", "post", "index", "--api-only"], ["generate", "page", "post", "show", "--api-only"]], False),
+    "policy.md": (WEB, [["generate", "auth"], ["generate", "model", "post", "title:string", "user_id:int64"],
+                        ["generate", "policy", "Post", "update", "destroy", "--owner", "user_id"]], False),
     "request.md": (WEB, [["generate", "request", "post", "create", "title:string", "body:text"],
                          ["generate", "request", "post", "update", "title:string", "body:text"],
                          ["generate", "request", "post", "show"]], False),
+    "run.md": (WEB, [["generate", "joobq", "--force"], ["generate", "run", "Refund", "prepare", "confirm:approval", "issue"]], False),
     "scaffold.md": (WEB, [["generate", "scaffold", "post", "title:string", "body:text", "published:bool"]], False),
     "service.md": (WEB, [["generate", "service", "post", "create", "update", "destroy", "title:string", "body:text"]], False),
 }

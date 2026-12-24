@@ -10,6 +10,9 @@ module AzuCLI
     # Not copied into the shadow: dependencies, builds, history and databases are never what a generator writes.
     SKIP       = Set{"lib", "bin", ".git", "node_modules", "tmp", "log", ".crystal", ".shards"}
     SHADOW_ENV = "AZU_GENERATE_SHADOW"
+    # Where a generator in the shadow leaves what the person has to know or do next, one JSON string per line.
+    # Below tmp/, so it is never part of the plan.
+    NOTES = "tmp/azu-generate-notes"
 
     enum Kind
       New
@@ -38,6 +41,19 @@ module AzuCLI
 
     def empty? : Bool
       entries.empty?
+    end
+
+    # Keeps *text* for the plan when this process is the shadow run; its own output is not shown.
+    def self.note(text : String) : Nil
+      return unless ENV[SHADOW_ENV]?
+      Dir.mkdir_p(File.dirname(NOTES))
+      File.open(NOTES, "a", &.puts(text.to_json))
+    end
+
+    # What the generator said the person has to know or do next.
+    getter notes : Array(String) do
+      path = File.join(shadow, NOTES)
+      File.exists?(path) ? File.read_lines(path).map { |line| String.from_json(line) } : [] of String
     end
 
     # The exit code of the last generator that refused in the shadow (2 is a usage error).
@@ -98,12 +114,20 @@ module AzuCLI
         end
         written = File.read(path)
         if !File.exists?(theirs)
-          entries << Entry.new(relative, Kind::New, written.lines.size, written.lines.first(400).map_with_index { |line, index| DiffLine.new('+', index + 1, line) })
+          entries << Entry.new(relative, Kind::New, written.lines.size, shown(relative, written).first(400).map_with_index { |line, index| DiffLine.new('+', index + 1, line) })
         elsif (before = File.read(theirs)) != written
-          entries << Entry.new(relative, Kind::Changed, written.lines.size, Diff.lines(before.lines, written.lines))
+          entries << Entry.new(relative, Kind::Changed, written.lines.size, Diff.lines(shown(relative, before), shown(relative, written)))
         end
       end
       entries
+    end
+
+    # The lines a preview may show: those of an environment file without their values, which are secrets.
+    # `.env.example` holds none.
+    private def self.shown(path : String, content : String) : Array(String)
+      name = File.basename(path)
+      return content.lines unless name == ".env" || (name.starts_with?(".env.") && name != ".env.example")
+      content.lines.map { |line| line.sub(/^(\s*(?:export\s+)?[A-Za-z_][A-Za-z0-9_]*\s*=).+/, "\\1(hidden)") }
     end
 
     # Type-checks the shadow's main target; nil when it compiles, else the compiler's output.

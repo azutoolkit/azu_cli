@@ -171,7 +171,7 @@ A Vite project needs Node.js 22 or newer: run `npm install`, then `azu dev`, whi
 generated `Dockerfile` and CI workflow run it. Scaffold and authentication pages stay server-rendered Jinja
 pages and share the style sheet.
 
-Every new project requires azu `>= 1.6.1, < 2.0`, the release line with `azu/vite` and `azu/inertia` (and with
+Every new project requires azu `>= 1.25.0, < 2.0`, the release line with `azu/vite` and `azu/inertia` (and with
 `azu/mail` and `azu/features`, which the mailer and feature generators build on).
 
 ## Do's and don'ts
@@ -242,14 +242,14 @@ targets:
 dependencies:
   azu:
     github: azutoolkit/azu
-    version: ">= 1.6.1, < 2.0"
+    version: ">= 1.25.0, < 2.0"
   cql:
     github: azutoolkit/cql
     version: ">= 1.2.1, < 2.0"
   session:
     github: azutoolkit/session
     version: ~> 1.1
-  # with JoobQ: joobq ~> 0.8 and redis
+  # with JoobQ: joobq ~> 0.9 and redis
   topia:
     github: azutoolkit/topia
   sqlite3:                    # pg ~> 0.31.0 or mysql ~> 0.18.0 for the other databases

@@ -181,6 +181,14 @@ module AzuCLI
           generate_mailer
         when "feature"
           generate_feature
+        when "policy"
+          generate_policy
+        when "ai"
+          generate_ai
+        when "run"
+          generate_run
+        when "mcp_tool", "mcp-tool"
+          generate_mcp_tool
         when "channel"
           generate_channel
         when "auth", "authentication"
@@ -207,6 +215,8 @@ module AzuCLI
         parser.on("--no-example", "Skip the JoobQ example job and queue") { @options["no-example"] = "true" }
         parser.on("--social PROVIDERS", "Authentication: social sign-in (github,google,microsoft,discord)") { |v| @options["social"] = v }
         parser.on("--percentage N", "Feature flag: on for N% of the scopes asked about") { |v| @options["percentage"] = v }
+        parser.on("--owner COLUMN", "Policy: the column with the id of the person a record belongs to") { |v| @options["owner"] = v }
+        parser.on("--read-only", "MCP tool: it only reads, so it is served as a GET") { @options["read-only"] = "true" }
 
         parser.on("--spark", "Generate a database-backed live CRUD scaffold") { @spark = true }
         parser.on("--inertia", "Generate a scaffold whose pages are Inertia page components") { @inertia = true }
