@@ -85,42 +85,6 @@ describe "database connection URLs and identifiers" do
     end
   end
 
-  it "keeps the options of DATABASE_URL, which say how to encrypt the connection" do
-    with_database_url("mysql://u:p@db.internal/ledger?ssl-mode=required&connect_timeout=2") do
-      ProbedDatabase.new.url.should eq("mysql://u:p@db.internal:3306/ledger?ssl-mode=required&connect_timeout=2")
-      ProbedDatabase.new.url("other").should eq("mysql://u:p@db.internal:3306/other?ssl-mode=required&connect_timeout=2")
-      ProbedDatabase.new.server_url.should eq("mysql://u:p@db.internal:3306/mysql?ssl-mode=required&connect_timeout=2")
-    end
-    with_database_url("postgres://u:p@db.internal/ledger?sslmode=verify-full") do
-      ProbedDatabase.new.url.should eq("postgresql://u:p@db.internal:5432/ledger?sslmode=verify-full")
-      ProbedDatabase.new.server_url.should eq("postgresql://u:p@db.internal:5432/postgres?sslmode=verify-full")
-    end
-  end
-
-  it "logs in to MySQL with the driver the project requires" do
-    dir = File.tempname("azu_mysql_driver")
-    create = AzuCLI::Commands::Database::DatabaseTask::Create
-    begin
-      Dir.mkdir_p(File.join(dir, "src/initializers"))
-      Dir.mkdir_p(File.join(dir, "lib/cql/src/cql"))
-      File.write(File.join(dir, "lib/cql/src/cql/mysql.cr"), "")
-      Dir.cd(dir) do
-        with_database_url("mysql://u:p@localhost/ledger") do
-          File.write("src/initializers/cql_config.cr", %(require "mysql"\n))
-          ProbedDatabase.new.task_script(create).should contain(%(require "mysql"\n))
-          AzuCLI::MySQLConnection.url("mysql://u:p@localhost/mysql").should eq("mysql://u:p@localhost/mysql")
-
-          File.write("src/initializers/cql_config.cr", %(require "cql/mysql"\n))
-          ProbedDatabase.new.task_script(create).should contain(%(require "cql/mysql"\n))
-          ProbedDatabase.new.task_script(create).should contain("adapter = CQL::Adapter::MySql")
-          AzuCLI::MySQLConnection.url("mysql://u:p@localhost/mysql").should eq("cql+mysql://u:p@localhost/mysql")
-        end
-      end
-    ensure
-      FileUtils.rm_rf(dir)
-    end
-  end
-
   it "refuses a --database that is not a plain name" do
     with_database_url("postgres://u:p@localhost/ledger") do
       command = ProbedDatabase.new

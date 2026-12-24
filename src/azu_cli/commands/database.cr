@@ -1,8 +1,8 @@
 require "./base"
 require "db"
 require "pg"
+require "mysql"
 require "uri"
-require "./database/mysql_connection"
 
 module AzuCLI
   module Commands
@@ -22,8 +22,6 @@ module AzuCLI
       property environment : String = "development"
       @sqlite_file : String?
       @url_database_name : String?
-      # The options of DATABASE_URL (`sslmode=require`, `ssl-mode=required`), with their `?`
-      @url_query : String = ""
       @inferred_database_name = false
 
       # Connection pool configuration
@@ -112,7 +110,6 @@ module AzuCLI
         @username = uri.user || "postgres"
         @password = uri.password || ""
         @database_name = uri.path.try(&.lstrip('/')) || ""
-        @url_query = uri.query.presence.try { |query| "?#{query}" } || ""
       end
 
       # The file a SQLite URL names (`sqlite3://./db/app.db?journal_mode=wal` is `./db/app.db`), and the
@@ -184,9 +181,9 @@ module AzuCLI
       protected def server_connection_url : String
         case @adapter
         when "postgres", "postgresql"
-          "postgresql://#{credentials}@#{@host}:#{@port}/postgres#{@url_query}"
+          "postgresql://#{credentials}@#{@host}:#{@port}/postgres"
         when "mysql"
-          "mysql://#{credentials}@#{@host}:#{@port}/mysql#{@url_query}"
+          "mysql://#{credentials}@#{@host}:#{@port}/mysql"
         when "sqlite", "sqlite3"
           "sqlite3:#{sqlite_path(@database_name || infer_database_name)}"
         else
@@ -200,9 +197,9 @@ module AzuCLI
 
         case @adapter
         when "postgres", "postgresql"
-          "postgresql://#{credentials}@#{@host}:#{@port}/#{URI.encode_path_segment(db)}#{@url_query}"
+          "postgresql://#{credentials}@#{@host}:#{@port}/#{URI.encode_path_segment(db)}"
         when "mysql"
-          "mysql://#{credentials}@#{@host}:#{@port}/#{URI.encode_path_segment(db)}#{@url_query}"
+          "mysql://#{credentials}@#{@host}:#{@port}/#{URI.encode_path_segment(db)}"
         when "sqlite", "sqlite3"
           "sqlite3:#{sqlite_path(db)}"
         else
@@ -210,21 +207,16 @@ module AzuCLI
         end
       end
 
-      # Connects as the project does.
-      private def open_database(url : String, & : ::DB::Database -> T) : T forall T
-        ::DB.open(@adapter == "mysql" ? MySQLConnection.url(url) : url) { |db| yield db }
-      end
-
       # Execute SQL on database connection
       protected def execute_on_database(sql : String, db_name : String? = nil)
-        open_database(database_connection_url(db_name)) do |db|
+        ::DB.open(database_connection_url(db_name)) do |db|
           db.exec(sql)
         end
       end
 
       # Query database and return results
       protected def query_database(sql : String, db_name : String? = nil, &)
-        open_database(database_connection_url(db_name)) do |db|
+        ::DB.open(database_connection_url(db_name)) do |db|
           db.query(sql) do |rows|
             yield rows
           end
@@ -264,7 +256,7 @@ module AzuCLI
 
         case @adapter
         when "postgres", "postgresql"
-          open_database(server_connection_url) do |db_conn|
+          ::DB.open(server_connection_url) do |db_conn|
             db_conn.query_one?(
               "SELECT 1 FROM pg_database WHERE datname = $1",
               db,
@@ -272,7 +264,7 @@ module AzuCLI
             ) == 1
           end
         when "mysql"
-          open_database(server_connection_url) do |db_conn|
+          ::DB.open(server_connection_url) do |db_conn|
             # MySQL returns COUNT(*) as a BIGINT, which crystal-db reads as Int64 (not the Int32 of PostgreSQL)
             db_conn.scalar("SELECT COUNT(*) FROM information_schema.schemata WHERE schema_name = ?", db).as(Int64) > 0
           end

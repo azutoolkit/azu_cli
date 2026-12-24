@@ -109,7 +109,7 @@ module AzuCLI
           success("Status displayed")
         end
 
-        # The applied versions; on a terminal as a task, since reading them compiles a script on SQLite.
+        # The applied versions; on a terminal as a task, since reading them compiles a script on SQLite and MySQL.
         private def read_applied_versions(db_name : String) : Array(Int64)
           return applied_migration_versions unless rich?
 
