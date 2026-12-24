@@ -112,6 +112,7 @@ module AzuCLI
         stdout.puts "Other Commands:"
         stdout.puts "  completion <shell>     Print a shell completion script (bash, zsh, fish)"
         stdout.puts "  version                Show version information"
+        stdout.puts "  update                 Update the CLI to its latest release"
         stdout.puts "  help [command]         Show this help or command help"
         stdout.puts
         stdout.puts "Generator Types:"

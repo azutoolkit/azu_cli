@@ -1,16 +1,19 @@
 #!/usr/bin/env python3
 """Prepare an atomic, CI-gated shard release; publish it idempotently with gh."""
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
 import re
 import subprocess
+import tempfile
 
 VERSION = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\Z")
 MANIFEST = re.compile(r"^version: ([0-9]+\.[0-9]+\.[0-9]+)[ \t]*$", re.MULTILINE)
 CHANGELOG = "CHANGELOG.md"
 UNRELEASED = re.compile(r"^## Unreleased(?P<topic> - .*)?[ \t]*$", re.MULTILINE)
+CHECKSUMS = "SHA256SUMS"
 SECTION = re.compile(r"^## ", re.MULTILINE)
 # What a bump commit may change: the version, and the changelog it stamps.
 BUMP_FILES = (["shard.yml"], [CHANGELOG], [CHANGELOG, "shard.yml"])
@@ -149,14 +152,48 @@ def prepare(source, dry_run=False):
     return result
 
 
-def publish(tag, latest):
+def checksums(sums):
+    return "".join(f"{sums[name]}  {name}\n" for name in sorted(sums))
+
+
+def add_missing_binaries(tag, sums, paths):
+    """A binary whose build failed the first time joins its release. One that SHA256SUMS lists stays as published:
+    a build is not reproducible, and somebody may be downloading it. SHA256SUMS goes last, as `azu update` takes only
+    what it lists; a file an interrupted run left unlisted is replaced."""
+    listed = run("gh", "release", "download", tag, "--pattern", CHECKSUMS, "--output", "-", check=False)
+    published = {}
+    if listed.returncode == 0:
+        published = {name: digest for digest, name in (line.split() for line in listed.stdout.splitlines())}
+    missing = sorted(set(sums) - set(published))
+    if not missing:
+        return
+    run("gh", "release", "upload", tag, "--clobber", *(str(paths[name]) for name in missing))
+    with tempfile.TemporaryDirectory() as directory:
+        merged = Path(directory) / CHECKSUMS
+        merged.write_text(checksums({**sums, **published}))
+        run("gh", "release", "upload", tag, "--clobber", str(merged))
+    print(f"{tag}: added {', '.join(missing)}")
+
+
+def publish(tag, latest, assets=None):
+    """Create the release with its binaries and SHA256SUMS in one step: `latest` never names a release whose binaries
+    are still on their way."""
     version(tag.removeprefix("v"))
     if not tag.startswith("v"):
         raise ValueError("Expected a v-prefixed release tag")
+    paths = {path.name: path for path in sorted(Path(assets).glob("*.tar.gz"))} if assets else {}
+    sums = {name: hashlib.sha256(path.read_bytes()).hexdigest() for name, path in paths.items()}
     if run("gh", "release", "view", tag, check=False).returncode == 0:
         print(f"{tag} already has a GitHub release")
+        if sums:
+            add_missing_binaries(tag, sums, paths)
         return
-    created = run("gh", "release", "create", tag, "--verify-tag", "--generate-notes",
+    files = [str(path) for path in paths.values()]
+    if files:
+        manifest_path = Path(assets) / CHECKSUMS
+        manifest_path.write_text(checksums(sums))
+        files.append(str(manifest_path))
+    created = run("gh", "release", "create", tag, *files, "--verify-tag", "--generate-notes",
                   "--title", f"Release {tag}", "--latest" if latest else "--latest=false", check=False)
     # Concurrent publication or an ambiguous HTTP response can still have succeeded.
     if created.returncode and run("gh", "release", "view", tag, check=False).returncode:
@@ -167,12 +204,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--publish", metavar="TAG")
+    parser.add_argument("--assets", metavar="DIRECTORY", help="the .tar.gz binaries --publish attaches")
     parser.add_argument("--latest", choices=("true", "false"), default="true")
     args = parser.parse_args()
     if args.publish:
         if args.dry_run:
             raise ValueError("--dry-run cannot publish")
-        publish(args.publish, args.latest == "true")
+        publish(args.publish, args.latest == "true", args.assets)
     else:
         result = prepare(os.environ.get("GITHUB_SHA", ""), args.dry_run)
         print(json.dumps(result))

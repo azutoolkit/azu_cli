@@ -23,6 +23,11 @@ on:
   schedule:
     - cron: "17 4 * * *"
   workflow_dispatch:
+    inputs:
+      release_binaries:
+        description: Also build the release binaries of every platform (kept as artifacts, nothing is published)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -96,7 +101,7 @@ jobs:
       - name: Install system dependencies
         run: |
           apt-get update
-          apt-get install -y libreadline-dev libevent-dev libssl-dev libxml2-dev libyaml-dev libgmp-dev
+          apt-get install -y libevent-dev libssl-dev libxml2-dev libyaml-dev libgmp-dev
       - name: Install shards
         run: shards install
       - name: Check formatting
@@ -132,7 +137,7 @@ jobs:
       - name: Install system dependencies
         run: |
           apt-get update
-          apt-get install -y libreadline-dev libevent-dev libssl-dev libxml2-dev libyaml-dev libgmp-dev
+          apt-get install -y libevent-dev libssl-dev libxml2-dev libyaml-dev libgmp-dev
       - name: Install shards
         run: shards install
       # The integration specs run `bin/azu`.
@@ -172,7 +177,7 @@ jobs:
       - name: Install system dependencies
         run: |
           apt-get update
-          apt-get install -y libreadline-dev libevent-dev libssl-dev libxml2-dev libyaml-dev libgmp-dev lld libsqlite3-dev sqlite3 curl
+          apt-get install -y libevent-dev libssl-dev libxml2-dev libyaml-dev libgmp-dev lld libsqlite3-dev sqlite3 curl
       - uses: actions/download-artifact@v4
         with:
           name: azu-cli-${{ matrix.crystal }}
@@ -201,7 +206,7 @@ jobs:
       - name: Install system dependencies
         run: |
           apt-get update
-          apt-get install -y libreadline-dev libevent-dev libssl-dev libxml2-dev libyaml-dev libgmp-dev lld libsqlite3-dev python3
+          apt-get install -y libevent-dev libssl-dev libxml2-dev libyaml-dev libgmp-dev lld libsqlite3-dev python3
       - uses: actions/download-artifact@v4
         with:
           name: azu-cli-1.22.1
@@ -240,7 +245,7 @@ jobs:
       - name: Install browser validation dependencies
         run: |
           apt-get update
-          apt-get install -y python3 python3-venv redis-server libreadline-dev libevent-dev libssl-dev libxml2-dev libyaml-dev libgmp-dev lld libsqlite3-dev
+          apt-get install -y python3 python3-venv redis-server libevent-dev libssl-dev libxml2-dev libyaml-dev libgmp-dev lld libsqlite3-dev
           python3 -m venv /tmp/spark-browser-tools
           /tmp/spark-browser-tools/bin/pip install playwright==1.62.0
           /tmp/spark-browser-tools/bin/python -m playwright install --with-deps chromium
@@ -290,7 +295,7 @@ jobs:
       - name: Install browser validation dependencies
         run: |
           apt-get update
-          apt-get install -y python3 python3-venv redis-server libreadline-dev libevent-dev libssl-dev libxml2-dev libyaml-dev libgmp-dev lld libsqlite3-dev
+          apt-get install -y python3 python3-venv redis-server libevent-dev libssl-dev libxml2-dev libyaml-dev libgmp-dev lld libsqlite3-dev
           python3 -m venv /tmp/browser-app-tools
           /tmp/browser-app-tools/bin/pip install playwright==1.62.0
           /tmp/browser-app-tools/bin/python -m playwright install --with-deps chromium
@@ -335,7 +340,7 @@ jobs:
       - name: Install the libraries the CLI links against
         run: |
           sudo apt-get update
-          sudo apt-get install -y libreadline-dev libevent-dev libssl-dev libxml2-dev libyaml-dev libgmp-dev libsqlite3-dev
+          sudo apt-get install -y libevent-dev libssl-dev libxml2-dev libyaml-dev libgmp-dev libsqlite3-dev
       - name: Build the CLI
         run: |
           shards install
@@ -369,7 +374,7 @@ jobs:
       - name: Install system dependencies
         run: |
           apt-get update
-          apt-get install -y libreadline-dev libevent-dev libssl-dev libxml2-dev libyaml-dev libgmp-dev lld libsqlite3-dev sqlite3 curl git
+          apt-get install -y libevent-dev libssl-dev libxml2-dev libyaml-dev libgmp-dev lld libsqlite3-dev sqlite3 curl git
       - uses: actions/download-artifact@v4
         with:
           name: azu-cli-1.22.1
@@ -428,7 +433,7 @@ jobs:
       - name: Install integration dependencies
         run: |
           apt-get update
-          apt-get install -y python3 redis-server redis-tools libreadline-dev libevent-dev libssl-dev libxml2-dev libyaml-dev libgmp-dev lld libsqlite3-dev
+          apt-get install -y python3 redis-server redis-tools libevent-dev libssl-dev libxml2-dev libyaml-dev libgmp-dev lld libsqlite3-dev
       - uses: actions/download-artifact@v4
         with:
           name: azu-cli-1.22.1
@@ -437,12 +442,33 @@ jobs:
       - name: Generate, migrate and exercise jobs against owned Redis
         run: python3 scripts/check_jobs_commands.py "$PWD/bin/azu"
 
+  # `azu update` with real binaries: the static one a release carries, installed over an older azu.
+  update:
+    name: azu update (static binary)
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the release archive, and the same CLI as an older version
+        run: |
+          version=$(sed -n 's/^version: //p' shard.yml)
+          build="docker run --rm -v $PWD:/work -w /work crystallang/crystal:1.22.3-alpine"
+          $build scripts/build_release_binary.sh dist "$version"
+          sed -i 's/^version: .*/version: 0.0.1/' shard.yml
+          $build scripts/build_release_binary.sh old 0.0.1
+          mkdir -p "$RUNNER_TEMP/old" && tar -xzf old/azu-linux-x86_64.tar.gz -C "$RUNNER_TEMP/old"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      - name: Update the older one, refuse a tampered archive, leave nothing behind
+        run: scripts/e2e_update.sh "$RUNNER_TEMP/old/azu" "$PWD/dist/azu-linux-x86_64.tar.gz" "$VERSION"
+
   # The one check Vintage waits for before it lands a change ("Checks that must pass" in the repository's settings).
   # It ends last, so a change cannot land after the quick jobs have passed and before the slow ones have reported.
   # A job the diff skipped does not hold it back.
   ci-passed:
     name: ci-passed
-    needs: [changes, cli, build, generated-app, generators, joobq-adapter, jobs-commands, spark-browser, browser-app, docker-app, frontend-app]
+    needs: [changes, cli, build, generated-app, generators, joobq-adapter, jobs-commands, spark-browser, browser-app, docker-app, frontend-app, update]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -455,9 +481,12 @@ jobs:
   # Every green push that changed anything beyond documentation is released. The release lifecycle checks (matching
   # manifests, atomic tags, retry recovery) run first, in this job, so they gate it without a runner of their own.
   release:
-    name: Publish release
+    name: Tag the release
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    outputs:
+      tag: ${{ steps.prepare.outputs.tag }}
+      latest: ${{ steps.prepare.outputs.latest }}
     needs:
       - cli
       - build
@@ -469,6 +498,7 @@ jobs:
       - browser-app
       - docker-app
       - frontend-app
+      - update
     if: >-
       github.event_name == 'push' &&
       github.ref == 'refs/heads/master' &&
@@ -485,10 +515,69 @@ jobs:
       - name: Commit matching shard version and atomically push master and tag
         id: prepare
         run: python3 .github/scripts/release.py
-      - name: Publish GitHub release with generated notes
-        if: steps.prepare.outputs.tag != ''
+
+  # The binaries `azu update` downloads. They are built from the tag, since the version is compiled in. One that fails
+  # does not hold the release back: `azu update` builds from source there, and re-running the failed job adds it.
+  binaries:
+    name: release binary (${{ matrix.asset }})
+    needs: release
+    if: >-
+      !cancelled() && (needs.release.outputs.tag != '' ||
+      (github.event_name == 'workflow_dispatch' && inputs.release_binaries))
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { asset: azu-linux-x86_64, runner: ubuntu-latest }
+          - { asset: azu-linux-arm64, runner: ubuntu-24.04-arm }
+          - { asset: azu-darwin-arm64, runner: macos-15 }
+          - { asset: azu-darwin-x86_64, runner: macos-15-intel }
+    env:
+      RELEASE_TAG: ${{ needs.release.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.release.outputs.tag || github.sha }}
+      # Not a job container: GitHub's actions do not run in an Alpine container on arm64.
+      - name: Build (Linux, static)
+        if: runner.os == 'Linux'
+        run: >-
+          docker run --rm -v "$PWD:/work" -w /work crystallang/crystal:1.22.3-alpine
+          scripts/build_release_binary.sh dist "${RELEASE_TAG#v}"
+      - name: Build (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          brew install crystal openssl@3 libyaml pcre2 bdw-gc
+          scripts/build_release_binary.sh dist "${RELEASE_TAG#v}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.asset }}
+          path: dist/${{ matrix.asset }}.tar.gz
+          if-no-files-found: error
+          overwrite: true
+
+  publish:
+    name: Publish release
+    needs: [release, binaries]
+    if: "!cancelled() && needs.release.outputs.tag != ''"
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: release-*
+          path: dist
+          merge-multiple: true
+      - name: Publish the GitHub release with its binaries and generated notes
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ steps.prepare.outputs.tag }}
-          RELEASE_LATEST: ${{ steps.prepare.outputs.latest }}
-        run: python3 .github/scripts/release.py --publish "$RELEASE_TAG" --latest "$RELEASE_LATEST"
+          RELEASE_TAG: ${{ needs.release.outputs.tag }}
+          RELEASE_LATEST: ${{ needs.release.outputs.latest }}
+        run: |
+          mkdir -p dist
+          python3 .github/scripts/release.py --publish "$RELEASE_TAG" --latest "$RELEASE_LATEST" --assets dist

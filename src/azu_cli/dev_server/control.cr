@@ -50,7 +50,7 @@ module AzuCLI
 
       # The registered commands the panel leaves out (aliases aside): they need names, files or choices typed with
       # them, or they keep running or own the terminal.
-      LEFT_OUT = {"new", "init", "help", "mcp", "generate", "undo", "contracts:accept", "session:setup", "openapi:generate",
+      LEFT_OUT = {"new", "init", "help", "update", "mcp", "generate", "undo", "contracts:accept", "session:setup", "openapi:generate",
                   "serve", "dev", "connect", "console", "joobq", "jobs:worker", "jobs:ui", "commands", "context", "agents:init",
                   "runs:show", "runs:cancel", "runs:approve"}
 

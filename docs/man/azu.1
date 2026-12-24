@@ -817,6 +817,23 @@ Show Azu CLI version information
 \fBazu help [command]\fR
 Show help information for Azu CLI
 .TP
+\fBazu update [options]\fR
+Update the Azu CLI to its latest release
+.RS
+.TP
+\fB\-\-check\fR
+Say whether a newer release exists, and change nothing
+.TP
+\fB\-\-version VERSION\fR
+Install this release, newer or older (0.1.90)
+.TP
+\fB\-\-source\fR
+Build the release from source, even if it has a binary for this system
+.TP
+\fB\-\-force\fR
+Install the release again when it is the installed one
+.RE
+.TP
 \fBazu contracts:accept [options]\fR
 Pin the app's contracts, validate rules and OpenAPI document in azu.contracts.lock
 .RS

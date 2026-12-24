@@ -1,6 +1,5 @@
 require "./base"
 require "option_parser"
-require "readline"
 require "../ui"
 require "../agent_files"
 

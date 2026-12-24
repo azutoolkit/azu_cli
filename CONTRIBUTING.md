@@ -68,7 +68,7 @@ Without Crystal on the host, run the web gate in the official image. This is the
 
 ```bash
 docker run --rm -v "$PWD":/work -w /work -e CC="cc -fuse-ld=lld" crystallang/crystal:1.22.1 \
-  sh -c 'apt-get update && apt-get install -y libreadline-dev libevent-dev libssl-dev libxml2-dev libyaml-dev libgmp-dev lld libsqlite3-dev sqlite3 curl \
+  sh -c 'apt-get update && apt-get install -y libevent-dev libssl-dev libxml2-dev libyaml-dev libgmp-dev lld libsqlite3-dev sqlite3 curl \
          && shards install && shards build && scripts/e2e_generated_app.sh web'
 ```
 

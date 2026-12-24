@@ -23,11 +23,6 @@ dependencies:
   redis:
     github: stefanwille/crystal-redis
     version: ~> 2.9.0
-  # Pinned to a commit: the CLI builds from shard.yml on every install, and a floating branch made that
-  # build depend on the day it ran.
-  readline:
-    github: crystal-lang/crystal-readline
-    commit: 42fb15fc28b308de6114e8ae0fe60f90bae7b08b
 development_dependencies:
   ameba:
     github: crystal-ameba/ameba

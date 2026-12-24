@@ -82,7 +82,7 @@ module AzuCLI
         prompt_text = default.empty? ? "#{question}: " : "#{question} [#{default}]: "
         Logger.prompt(prompt_text)
 
-        response = Readline.readline("", false)
+        response = STDIN.gets
         return default if response.nil? || response.strip.empty?
         response.strip
       end
@@ -96,7 +96,7 @@ module AzuCLI
         end
 
         print "Select (#{choices.join("/")}) [#{default}]: "
-        response = Readline.readline("", false)
+        response = STDIN.gets
 
         return default if response.nil? || response.strip.empty?
 
@@ -109,7 +109,7 @@ module AzuCLI
         default_text = default ? "Y/n" : "y/N"
         Logger.prompt("#{question} (#{default_text}): ")
 
-        response = Readline.readline("", false)
+        response = STDIN.gets
         return default if response.nil? || response.strip.empty?
 
         response = response.strip.downcase

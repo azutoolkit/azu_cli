@@ -646,6 +646,24 @@ azu help generate
 azu commands --json
 ```
 
+### `azu update [options]`
+
+Update the Azu CLI to its latest release
+
+| Option | Description |
+| --- | --- |
+| `--check` | Say whether a newer release exists, and change nothing |
+| `--version VERSION` | Install this release, newer or older (0.1.90) |
+| `--source` | Build the release from source, even if it has a binary for this system |
+| `--force` | Install the release again when it is the installed one |
+
+```bash
+azu update
+azu update --check
+azu update --version 0.1.90
+sudo azu update
+```
+
 ### `azu contracts:accept [options]`
 
 Pin the app's contracts, validate rules and OpenAPI document in azu.contracts.lock
