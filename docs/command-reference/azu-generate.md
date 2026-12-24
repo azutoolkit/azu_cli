@@ -80,6 +80,8 @@ Options, for every generator:
 | `--inertia` | `scaffold`, in an Inertia project: Inertia endpoints, typed props and page components instead of Jinja pages | off |
 | `--api-only`, `--web-only` | Generate API components (JSON responses) or web components (HTML pages) | detected from the project |
 | `--type TYPE` | Generator-specific: `middleware` type, `validator` kind | none |
+| `--owner COLUMN` | `policy`: the column with the id of the person a record belongs to | none |
+| `--read-only` | `mcp_tool`: it changes nothing, so it is served as a GET | off |
 | `--record RECORD` | `validator`: the model the validator is for | none |
 | `--strategy STRATEGY` | `auth`: the authentication strategy (`session` is the one listed) | none |
 | `--help` | Show the generator help | |
@@ -109,6 +111,10 @@ The generator type is the first argument. Attributes follow the name as `name:ty
 | `job` | `<name> [param:type]` | `src/jobs/` |
 | `channel` | `<name>` | `src/channels/<name>_channel.cr`, a WebSocket served at `/<name>` |
 | `mailer` | `<name> [methods]` | a mailer class |
+| `policy` | `<name> [questions] [--owner COLUMN]` | `src/policies/<name>_policy.cr`: who may do what with one record. See [Policy](../generators/policy.md) |
+| `mcp_tool` | `<name> [arg:type] [--read-only]` | an endpoint AI agents call as a tool. See [MCP tool](../generators/mcp-tool.md) |
+| `ai` | `<name> [field:type]` | `src/ai/<name>.cr`: a question to a model. See [Model question](../generators/ai.md) |
+| `run` | `<name> [step] [step:approval]` | `src/runs/<name>_run.cr`: a durable run. See [Durable run](../generators/run.md) |
 | `auth` | none | sign up, sign in, sign out and a protected page (web, session cookie) |
 | `api_resource` | `<name> [attr:type]` | a REST resource for an API project |
 | `joobq` | none | the JoobQ setup |

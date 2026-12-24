@@ -8,7 +8,7 @@ channels, session authentication, jobs and more), manages the CQL database and r
 ## Features
 
 - **Project generator** - `azu new` creates a web, API or CLI project; `--docker` adds a multi-stage Dockerfile, `--ci` a GitHub Actions workflow, `--frontend vite|inertia-react|inertia-vue|inertia-svelte` a Vite or Inertia frontend
-- **Generators** - models, endpoints, scaffolds (CRUD), migrations, services, requests, pages, channels, session authentication (with social sign-in: `--social github,google`), mailers, feature flags, jobs and more
+- **Generators** - models, endpoints, scaffolds (CRUD), migrations, services, requests, pages, channels, session authentication (with social sign-in: `--social github,google`), mailers, feature flags, jobs, and for AI: MCP tools, record policies, model questions and durable runs
 - **Database commands** - create, migrate, rollback, seed, reset, status (CQL migrations)
 - **Development server** - `azu dev` rebuilds (not a release build) and restarts when sources change; `azu serve` is the older `--production` variant
 - **Diagnostics** - `azu routes` lists the routes, `azu doctor` checks the environment, `azu console` opens Crystal's interpreter with the app loaded

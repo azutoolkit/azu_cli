@@ -32,7 +32,7 @@ Then add the dependencies the generated code uses. `azu init` does not do this f
 dependencies:
   azu:
     github: azutoolkit/azu
-    version: ">= 1.6.1, < 2.0"
+    version: ">= 1.25.0, < 2.0"
   cql:
     github: azutoolkit/cql
     version: ">= 1.2.1, < 2.0"

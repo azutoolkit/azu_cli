@@ -182,6 +182,8 @@ Generate code from templates (alias: `g`)
 | `--no-example` | Skip the JoobQ example job and queue |
 | `--social PROVIDERS` | Authentication: social sign-in (github,google,microsoft,discord) |
 | `--percentage N` | Feature flag: on for N% of the scopes asked about |
+| `--owner COLUMN` | Policy: the column with the id of the person a record belongs to |
+| `--read-only` | MCP tool: it only reads, so it is served as a GET |
 | `--spark` | Generate a database-backed live CRUD scaffold |
 | `--inertia` | Generate a scaffold whose pages are Inertia page components |
 | `--page` | Include a runnable demo page for a Spark component |
@@ -243,6 +245,10 @@ azu undo --list
 | `validator <name> [--record RECORD]` | Custom validator class | `azu generate validator EmailValidator --record User` |
 | `mailer <name> [emails]` | Azu::Mailer with a method and Jinja templates per email | `azu generate mailer User welcome password_reset` |
 | `feature <name> [--percentage N]` | Feature flag defined in src/initializers/features.cr | `azu generate feature new_checkout --percentage 10` |
+| `policy <name> [questions] [--owner COLUMN]` | Azu::Policy: who may do what with one record; no until a rule is written | `azu generate policy Post update destroy --owner user_id` |
+| `mcp_tool <name> [argument:type] [--read-only]` (mcp-tool) | Endpoint AI agents call as an MCP tool, behind a token | `azu generate mcp_tool SearchPosts query:string --read-only` |
+| `ai <name> [field:type]` | Question to a model with a checked answer (azu/ai) | `azu generate ai TicketTriage severity:int32 summary:string` |
+| `run <name> [step] [step:approval]` | Durable run of several steps that can wait for a person (azu/runs) | `azu generate run Refund prepare confirm:approval issue` |
 | `job <name> [param:type]` | JoobQ background job | `azu generate job EmailNotification user_id:int32 template:string` |
 | `joobq [--redis URL] [--queue NAME] [--workers N] [--no-example]` | JoobQ setup: initializer, configuration, worker | `azu generate joobq` |
 | `auth [--strategy session] [--social PROVIDERS]` (authentication) | Sign up, sign in, sign out and a protected page (web projects) | `azu generate auth` |

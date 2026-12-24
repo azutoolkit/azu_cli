@@ -381,12 +381,12 @@ describe AzuCLI::Generate::Project do
       FileUtils.rm_rf("./tmp_test_db_require")
     end
 
-    it "requires the azu line that has azu/mail and azu/features" do
+    it "requires the azu line the generators build on" do
       FileUtils.mkdir_p("./tmp_test_azu_pin")
       AzuCLI::Generate::Project.new("myapp", "MyApp", "John Doe", "john@example.com").render("./tmp_test_azu_pin")
 
       shard = File.read("./tmp_test_azu_pin/shard.yml")
-      shard.should match(/github: azutoolkit\/azu\n\s+version: ">= 1\.6\.1, < 2\.0"\n/)
+      shard.should match(/github: azutoolkit\/azu\n\s+version: ">= 1\.25\.0, < 2\.0"\n/)
       shard.should_not contain("1.0.4")
       shard.should_not contain("0.5.118")
       FileUtils.rm_rf("./tmp_test_azu_pin")

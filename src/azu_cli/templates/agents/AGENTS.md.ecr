@@ -57,6 +57,9 @@ azu undo --dry-run                                                           # w
 azu undo                                                                     # revert it (files edited since are kept)
 ```
 
+For work with AI: `azu generate policy` (who may do what with a record), `mcp_tool` (an endpoint agents call),
+`ai` (a question to a model) and `run` (durable steps, with a person's approval).
+
 `azu commands --json` lists the generator types (`generators`) and the field types (`field_types`). Fields are
 `name:type`, with `user:references` for a foreign key. After a generator that adds a table, run `azu db:migrate`.
 

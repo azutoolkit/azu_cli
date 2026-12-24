@@ -211,6 +211,12 @@ Authentication: social sign\-in (github,google,microsoft,discord)
 \fB\-\-percentage N\fR
 Feature flag: on for N% of the scopes asked about
 .TP
+\fB\-\-owner COLUMN\fR
+Policy: the column with the id of the person a record belongs to
+.TP
+\fB\-\-read\-only\fR
+MCP tool: it only reads, so it is served as a GET
+.TP
 \fB\-\-spark\fR
 Generate a database\-backed live CRUD scaffold
 .TP
@@ -960,6 +966,18 @@ Azu::Mailer with a method and Jinja templates per email
 .TP
 \fBazu generate feature <name> [\-\-percentage N]\fR
 Feature flag defined in src/initializers/features.cr
+.TP
+\fBazu generate policy <name> [questions] [\-\-owner COLUMN]\fR
+Azu::Policy: who may do what with one record; no until a rule is written
+.TP
+\fBazu generate mcp_tool <name> [argument:type] [\-\-read\-only]\fR
+Endpoint AI agents call as an MCP tool, behind a token
+.TP
+\fBazu generate ai <name> [field:type]\fR
+Question to a model with a checked answer (azu/ai)
+.TP
+\fBazu generate run <name> [step] [step:approval]\fR
+Durable run of several steps that can wait for a person (azu/runs)
 .TP
 \fBazu generate job <name> [param:type]\fR
 JoobQ background job

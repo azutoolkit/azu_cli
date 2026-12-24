@@ -22,6 +22,10 @@ module AzuCLI
         {"spark", "Spark live component", "counter count:int32 --page"},
         {"spark:scaffold", "Live database CRUD", "product name:string price_cents:int32"},
         {"channel", "WebSocket channel", "chat"},
+        {"policy", "who may do what with a record", "post update destroy --owner user_id"},
+        {"mcp_tool", "endpoint AI agents call", "search_posts query:string --read-only"},
+        {"ai", "question to a model", "ticket_triage summary:string"},
+        {"run", "durable run of steps", "refund prepare confirm:approval issue"},
         {"job", "JoobQ job", "publish_post post_id:int64"},
         {"migration", "schema change", "add_slug_to_posts slug:string"},
         {"mailer", "Azu::Mailer + templates", "user welcome"},
@@ -119,6 +123,7 @@ module AzuCLI
               return Result.error("The project does not compile with these files: nothing was written. #{failure.lines.find(&.starts_with?("Error:"))}")
             end
             if @dry_run
+              plan.notes.each { |text| ui.note(text) }
               stdout.puts plan_document(plan, written: false) if json?
               return success("Dry run: nothing was written")
             end
@@ -132,11 +137,11 @@ module AzuCLI
         end
       end
 
-      # The plan as data: every file with whether it is new or changed. `undo` is the command that reverts a
-      # written plan (null when nothing was written).
+      # The plan as data: every file with whether it is new or changed. `notes` is what to know or do next, `undo`
+      # the command that reverts a written plan (null when nothing was written).
       private def plan_document(plan : GeneratePlan, written : Bool) : String
         files = plan.entries.map { |entry| {path: entry.path, change: entry.kind.new? ? "new" : "changed", lines: entry.lines} }
-        {dry_run: @dry_run, written: written, files: files, undo: written ? "azu undo" : nil}.to_json
+        {dry_run: @dry_run, written: written, files: files, notes: plan.notes, undo: written ? "azu undo" : nil}.to_json
       end
 
       # The file browser; true when the person chose to write. The type-check runs while they look.
@@ -181,6 +186,7 @@ module AzuCLI
         lines << [] of UI::Seg
         lines << [UI::Seg["▸ ", UI::Token::Purple], UI::Seg["azu undo", UI::Token::Text], UI::Seg[" reverts these files (those you have not edited since)", UI::Token::Muted]]
         ui.panel("Wrote #{plan.entries.size} file#{plan.entries.size == 1 ? "" : "s"}", lines, badge: "✔", tone: UI::Token::Green)
+        plan.notes.each { |text| ui.note(text) }
       end
 
       private def file_line(entry : GeneratePlan::Entry) : Array(UI::Seg)

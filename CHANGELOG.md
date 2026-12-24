@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- Added: `azu generate mcp_tool SearchPosts query:string [--read-only]`: an endpoint AI agents call as an MCP tool. The first
+  one adds the MCP server at `/mcp` and the gate in front of it, and writes a random `AGENT_TOKEN` to `.env` (never printed).
+- Added: `azu generate policy Post update destroy [--owner user_id]`: who may do what with one record. Every answer is no
+  until a rule is written.
+- Added: `azu generate ai TicketTriage severity:int32 summary:string`: a question to a language model with a checked answer,
+  and a spec that needs no key.
+- Added: `azu generate run Refund prepare confirm:approval issue`: a durable run whose steps survive a restart, with
+  steps a person decides.
+- Changed: new projects require azu `>= 1.25.0, < 2.0` and joobq `~> 0.9`. An existing project keeps its own versions; the
+  four generators above say how to update when azu or joobq is too old.
+- Fixed: `azu generate` with a preview or `--dry-run` showed the values in `.env` next to a changed line. They now read
+  `(hidden)`.
+- Added: `azu generate --json` has `notes`, what to know or do next.
+
 ## v0.2.1
 
 - Fixed: `azu verify`, and `azu test` and `azu verify` started from the Commands panel of `azu dev`, ran the specs on

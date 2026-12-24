@@ -56,9 +56,9 @@ with tempfile.TemporaryDirectory(prefix="azu-jobs-commands-") as temporary:
         run([binary, "generate", "joobq", "--force", "--queue", "probe", "--workers", "2"])
         assert 'job_class: "ExampleJob"' in (app / "config/joobq.development.yml").read_text()
         lock = (app / "shard.lock").read_text()
-        # What the generated shard.yml allows: azu and cql 1.x, joobq ~> 0.8 (0.8 up to 1.0, the releases with the
-        # joobq:v1: keys this script reads; 0.9 only adds Pro to the shard).
-        for shard, prefixes in [('azu', ('1.',)), ('cql', ('1.',)), ('joobq', ('0.8.', '0.9.'))]:
+        # What the generated shard.yml allows: azu and cql 1.x, joobq ~> 0.9 (from 0.9 on the shard has the
+        # workflows azu/runs needs; the keys are 0.8's, joobq:v1:, which this script reads).
+        for shard, prefixes in [('azu', ('1.',)), ('cql', ('1.',)), ('joobq', ('0.9.',))]:
             version = re.search(r'  ' + shard + r':\n    git: [^\n]+\n    version: ([^\n]+)', lock)
             assert version and version[1].startswith(prefixes), lock
             print(f'{shard}: {version[1]}', flush=True)

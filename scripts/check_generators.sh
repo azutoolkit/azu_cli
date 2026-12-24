@@ -18,10 +18,10 @@ if [ -n "${CHECK_AZU_BRANCH:-}" ]; then
   grep -q "branch: $CHECK_AZU_BRANCH" shard.yml || { echo "could not pin azu to $CHECK_AZU_BRANCH" >&2; exit 1; }
 fi
 shards install
-# The azu a new project requires must have what the mailer and feature generators build on: a project as generated
-# takes both. Only an azu pinned by hand (CHECK_AZU_BRANCH) may lack them, and then both must refuse.
+# The azu a new project requires must have what the mailer, feature, policy, ai, run and mcp_tool generators build
+# on: a project as generated takes them all. Only an azu pinned by hand (CHECK_AZU_BRANCH) may lack them, and then they must refuse.
 if [ -z "${CHECK_AZU_BRANCH:-}" ]; then
-  for module in mail/mail.cr features/features.cr; do
+  for module in mail/mail.cr features/features.cr policy.cr ai/ai.cr runs/runs.cr mcp/mcp.cr handler/agent_gate.cr; do
     [ -f "lib/azu/src/azu/$module" ] || { echo "the azu a new project installs has no azu/${module%/*}: raise Project::AZU_VERSION" >&2; exit 1; }
   done
 fi
@@ -61,6 +61,15 @@ refused component '../Evil'
 refused validator Audit --record 'User; exit'
 refused mailer Notify 'Welcome-Back'
 refused migration BackfillThings name:string
+refused policy Vilain
+refused policy Post 'Update'
+refused policy Post update --owner vil_id
+refused ai Post
+refused ai Vil level:uuid
+refused run Vil confirm:approval
+refused run Vil 'Bad step'
+refused mcp_tool Vil query
+refused mcp_tool Vil class:string
 if [ -n "$(find src -name '*vil*' -o -name '*loging*')" ]; then
   echo "a refused generator wrote files" >&2
   exit 1
@@ -107,10 +116,26 @@ else
     exit 1
   fi
 fi
+# What agents and models use: who may do what with a record, a question to a model, a durable run, tools.
+"$AZU_BIN" generate policy Post update destroy
+"$AZU_BIN" generate policy Event
+"$AZU_BIN" generate ai TicketTriage severity:int32 summary:string
+"$AZU_BIN" generate ai ReleaseNotes
+"$AZU_BIN" generate run Refund prepare confirm:approval issue
+"$AZU_BIN" generate run Cleanup sweep
+"$AZU_BIN" generate mcp_tool SearchPosts query:string --read-only | tee tool.out
+"$AZU_BIN" generate mcp_tool CreateNote title:string urgent:bool >>tool.out
+token=$(sed -n 's/^AGENT_TOKEN=//p' .env)
+[ "${#token}" -ge 32 ] || { echo "the mcp_tool generator wrote no agent token to .env" >&2; exit 1; }
+if grep -qF "$token" tool.out .env.example || grep -rqF "$token" src spec; then echo "the agent token left .env" >&2; exit 1; fi
+[ "$(grep -c 'AgentAccess\.' src/generator_matrix.cr)" = 2 ] || { echo "the agent handlers must be in the app once" >&2; exit 1; }
+[ "$(grep -c 'Azu::Runs.worker' src/worker.cr)" = 1 ] || { echo "the runs worker must be started once" >&2; exit 1; }
+crystal tool format --check src/policies src/ai src/runs src/initializers src/*/agent_tools src/worker.cr src/generator_matrix.cr spec/policies spec/ai spec/runs spec/agent_tools
 crystal build src/server.cr --no-codegen --error-trace
 crystal build src/worker.cr --no-codegen --error-trace
 cat > verify_generators.cr <<'CR'
 require "./src/generator_matrix"
+require "azu/testing"
 require "./src/db/migrations/**"
 require "./src/db/data_migrations/**"
 require "./src/db/seeds/test/**"
@@ -172,10 +197,29 @@ limit = LimitMiddleware.new
 codes = (1..(LimitMiddleware::LIMIT + 1)).map { answer(limit, "/posts")[0] }
 raise "rate limiting" unless codes.count(200) == LimitMiddleware::LIMIT && codes.last == 429
 raise "logging and custom pass the request on" unless answer(TraceMiddleware.new, "/posts")[0] == 200 && answer(PlainMiddleware.new, "/posts")[0] == 200
-puts "Generated messages, validator, component and middleware passed"
+
+# A policy says no until its rules are written, and the app itself (its own handler chain) lets no one use a tool
+# without the agent's token.
+person = Azu::Auth::Identity.new("1")
+policy = GeneratorMatrix::PostPolicy.new(person, Post.new(title: "a", body: "b"))
+raise "a policy allows before a rule is written" if policy.update? || policy.destroy?
+client = Azu::Testing::Client.new(handlers: GeneratorMatrix.handlers)
+list = {jsonrpc: "2.0", id: 1, method: "tools/list"}
+raise "the MCP server answers without a token" unless client.post("/mcp", json: list).status_code == 401
+raise "a tool answers without a token" unless client.get("/agent/search_posts?query=a").status_code == 401
+raise "a tool answers without a token" unless client.post("/agent/create_note", json: {title: "a", urgent: true}).status_code == 401
+agent = client.as_agent(Azu::Env.secret("AGENT_TOKEN"))
+tools = agent.post("/mcp", json: list).json["result"]["tools"].as_a
+raise "the tools are not listed" unless tools.map(&.["name"].as_s).sort == ["create_note", "search_posts"]
+raise "only the reading tool is read-only" unless tools.map { |tool| {tool["name"].as_s, tool["annotations"]["readOnlyHint"].as_bool} }.to_h == {"create_note" => false, "search_posts" => true}
+raise "a tool answers before it is written" unless agent.post("/agent/create_note", json: {title: "a", urgent: true}).status_code == 501
+raise "a tool takes arguments that break a rule" unless agent.post("/agent/create_note", json: {title: "", urgent: true}).status_code == 422
+puts "Generated messages, validator, component, middleware, policy and tools passed"
 CR
 CRYSTAL_ENV=test crystal run verify_generators.cr --error-trace
 
-if [ "$TYPE" = web ]; then
-  crystal spec spec/components/counter_spark_spec.cr --error-trace
-fi
+# The generated specs, as they are: no key, no Redis, no agent.
+specs="spec/policies spec/ai spec/runs spec/agent_tools"
+if [ "$TYPE" = web ]; then specs="$specs spec/components/counter_spark_spec.cr"; fi
+# shellcheck disable=SC2086 # one argument per word
+crystal spec $specs --error-trace
