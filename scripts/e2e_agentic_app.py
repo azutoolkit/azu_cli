@@ -128,7 +128,9 @@ class Client:
         return ("error" if result.get("isError") else "ok"), result.get("structuredContent") or result["content"]
 
 
-def eventually(message, probe, seconds=30):
+# joobq 0.9.0 leaves a run alone for 30 s when two of its orchestrators reach for it at the same moment. It goes on by
+# itself after that, so the limit is above it.
+def eventually(message, probe, seconds=60):
     deadline = time.time() + seconds
     while time.time() < deadline:
         if probe():
