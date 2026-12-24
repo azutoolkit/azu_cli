@@ -411,6 +411,25 @@ describe AzuCLI::Commands::New do
     end
   end
 
+  describe "an agentic project" do
+    {["--no-joobq"] => "--no-joobq", ["--frontend", "inertia-react"] => "--frontend tailwind or vite",
+     ["--test", "minitest"] => "--test minitest", ["--module", "Agent"] => "another name"}.each do |options, message|
+      it "refuses #{options.join(" ")} and writes nothing" do
+        TestHelpers::TestSetup.with_temp_project("agentic_refused_test") do |temp_project|
+          Dir.cd(temp_project.path)
+          command = AzuCLI::Commands::New.new
+          command.parse_args(["--yes", "--type", "agentic", "desk"] + options)
+          TestHelpers::TestSetup.with_captured_output do |_|
+            result = command.execute
+            result.success?.should be_false
+            result.error.should contain message
+          end
+          Dir.exists?("desk").should be_false
+        end
+      end
+    end
+  end
+
   describe "project structure creation" do
     it "creates complete project structure" do
       TestHelpers::TestSetup.with_temp_project("structure_test") do |temp_project|

@@ -1,0 +1,19 @@
+module <%= app_module %>
+  struct Agents::RevokeEndpoint
+    include Azu::Endpoint(Agents::RevokeRequest, Azu::Response::Empty)
+    include Authentication
+
+    delete "/account/agents/:id"
+
+    def call : Azu::Response::Empty
+      user = current_user || return redirect(to: "/login", status: 303)
+      agent = ::Agent.find_by(id: revoke_request.id, user_id: user.id!)
+      # An agent of someone else is not said to exist.
+      raise Azu::Response::NotFound.new("/account/agents/#{revoke_request.id}") unless agent
+
+      agent.revoke if agent.revoked_at.nil?
+      Session.session.flash["notice"] = "#{agent.name} can no longer sign in"
+      redirect to: "/account/agents", status: 303
+    end
+  end
+end

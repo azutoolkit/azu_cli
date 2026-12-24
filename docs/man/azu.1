@@ -32,7 +32,7 @@ Author email
 License (MIT, Apache\-2.0, GPL\-3.0, etc.)
 .TP
 \fB\-\-type TYPE\fR
-Project type (web, api, cli) [default: web]
+Project type (web, api, cli, agentic) [default: web]
 .TP
 \fB\-\-api\fR
 Create API project (shorthand for \-\-type api)
@@ -972,6 +972,9 @@ Azu::Policy: who may do what with one record; no until a rule is written
 .TP
 \fBazu generate mcp_tool <name> [argument:type] [\-\-read\-only]\fR
 Endpoint AI agents call as an MCP tool, behind a token
+.TP
+\fBazu generate agents\fR
+Page where a signed\-in person creates and revokes their AI agents (web projects with auth)
 .TP
 \fBazu generate ai <name> [field:type]\fR
 Question to a model with a checked answer (azu/ai)

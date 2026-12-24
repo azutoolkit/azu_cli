@@ -62,6 +62,11 @@ module AzuCLI
       end
 
       protected def wire(wiring : AppWiring) : Nil
+        Run.install(wiring)
+      end
+
+      # Durable runs in the app: the initializer, `src/runs` and the worker that runs their steps.
+      def self.install(wiring : AppWiring) : Nil
         wiring.file(INITIALIZER, initializer_source)
         wiring.require_directory("runs", before: %w[components middleware channels responses pages endpoints])
         wiring.worker(WORKER, marker: "Azu::Runs.worker")
@@ -132,7 +137,7 @@ module AzuCLI
         steps.flat_map { |step| step.approval ? [step.id, "#{step.id}-decision"] : [step.id] }
       end
 
-      def initializer_source : String
+      def self.initializer_source : String
         <<-CRYSTAL
           # Durable runs (src/runs): work in several steps that survives a restart and can wait for a person's decision. They
           # are kept in JoobQ's Redis and run by the worker process (src/worker.cr). `azu runs:list` shows them. See

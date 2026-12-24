@@ -1,0 +1,35 @@
+# AI agents: who gets in, and the MCP server that offers them the endpoints with `mcp_tool`. A signed-in person creates
+# an agent at /account/agents and gives its token to the client, which connects to /mcp with the header
+# `Authorization: Bearer <token>`. Without a known token nothing answers.
+require "azu/mcp"
+
+module AgentAccess
+  # The MCP server answers at /mcp and /mcp/. Every route of an agent's tool is below /agent/, so the gate covers it too.
+  PATHS = ["/mcp", "/mcp/", "/agent/"]
+  # What every token starts with, so that a leaked one is easy to recognise.
+  PREFIX = "agt_"
+
+  # The agent with this token digest, or nil. src/models/agent.cr puts the agents table here, and the specs an agent of
+  # their own (spec/support/spec_agent.cr), so they need no database. Until then nobody gets in.
+  class_property lookup : Proc(String, Azu::Auth::Agent?) = ->(_digest : String) { nil.as(Azu::Auth::Agent?) }
+
+  # The agent a token belongs to, or nil.
+  def self.find(token : String) : Azu::Auth::Agent?
+    lookup.call(Azu::Auth::AgentToken.digest(token))
+  end
+
+  # The person the calling agent works for. Use it in a tool to read and write what belongs to that person, and
+  # nothing else: 403 for anyone who acts for nobody.
+  def self.person(principal : Azu::Auth::Principal) : Azu::Auth::Principal
+    principal.as?(Azu::Auth::Agent).try(&.delegator) ||
+      raise Azu::Response::Error.new("An agent acting for a person is needed here", HTTP::Status::FORBIDDEN, [] of String)
+  end
+
+  def self.gate : Azu::Handler::AgentGate
+    Azu::Handler::AgentGate.new(paths: PATHS, prefix: PREFIX) { |token, _context| find(token) }
+  end
+
+  def self.mcp : Azu::MCP::Handler
+    Azu::MCP::Handler.new(Azu::App.default, info: Azu::MCP::Info.new("<%= server_name %>", "1.0.0"))
+  end
+end

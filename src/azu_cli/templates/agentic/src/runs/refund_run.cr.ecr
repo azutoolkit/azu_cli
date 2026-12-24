@@ -1,0 +1,100 @@
+module <%= app_module %>
+  # The durable run `refund`: a model assesses the request, the agent's person decides, and the refund is issued. Each
+  # finished step is kept in Redis, so a worker that restarts goes on where the last one stopped.
+  #
+  # A step can run twice (delivery is at least once): give an outside effect `Azu::Runs.current.dedupe_key`.
+  module RefundRun
+    NAME = "refund"
+
+    # Only the id: what a run is started with is stored in Redis.
+    struct Input
+      include JSON::Serializable
+
+      getter id : Int64
+    end
+
+    def self.refund!(id : Int64) : ::Refund
+      ::Refund.find?(id) || raise JoobQPro::Workflows::NonRetryableError.new("refund #{id} does not exist")
+    end
+
+    # Only there to be done: a step that is done is undone when the run ends early, so whatever fails after it closes
+    # the refund (`CloseStep`), also a failing assessment.
+    class OpenStep
+      def perform(input : Input, context : JoobQPro::Workflows::ActivityContext) : Bool
+        true
+      end
+    end
+
+    # Without a key, or when the model fails, the person decides without an assessment.
+    class AssessStep
+      def perform(input : Input, context : JoobQPro::Workflows::ActivityContext) : String
+        refund = RefundRun.refund!(input.id)
+        answer = begin
+          RefundAssessment.new.call(refund)
+        rescue ex : Azu::AI::Error | Azu::Structured::Invalid
+          Log.warn { "No assessment for refund #{input.id}: #{ex.class.name}" }
+          nil
+        end
+        ::Refund.assess(input.id, answer.try(&.summary) || "", answer.try(&.concern))
+        answer.try(&.concern) || "none"
+      end
+    end
+
+    # Runs when a later step ends the run: the person said no, nobody answered in time, or it could not be issued.
+    class CloseStep
+      def perform(input : Input, context : JoobQPro::Workflows::ActivityContext) : Bool
+        ::Refund.move(input.id, from: ["requested", "approved"], to: "closed")
+      end
+    end
+
+    class IssueStep
+      def perform(input : Input, context : JoobQPro::Workflows::ActivityContext) : String
+        refund = RefundRun.refund!(input.id)
+        return "issued" if refund.status == "issued"
+        # The person's answer reaches the run first: the page may not have noted it yet. From here on nothing else
+        # changes this refund.
+        ::Refund.move(input.id, from: ["requested"], to: "approved")
+        unless RefundRun.refund!(input.id).status == "approved"
+          raise JoobQPro::Workflows::NonRetryableError.new("refund #{input.id} is not approved")
+        end
+
+        # No money moves yet. Call your payment provider here, with a key that is the same when this step runs again:
+        #   Payments.refund(refund.order_number, refund.amount_cents, idempotency_key: Azu::Runs.current.dedupe_key)
+
+        ::Refund.move(input.id, from: ["approved"], to: "issued")
+        "issued"
+      end
+    end
+
+    Azu::Runs.define NAME, timeout: 7.days do
+      step :open, OpenStep, input: input, compensate: compensation(CloseStep)
+      step :assess, AssessStep, input: input, retry: retry_policy(attempts: 3)
+      # An agent never decides. Which person may is `RefundPolicy#decide?`, asked by the endpoint.
+      approval :confirm, timeout: 2.days
+      step :issue, IssueStep, input: input, retry: retry_policy(attempts: 3)
+    end
+
+    # A refund keeps the id of its run, so starting it again for the same refund does nothing.
+    def self.start(refund : ::Refund, principal : Azu::Auth::Principal) : String
+      Azu::Runs.start(NAME, {id: refund.id!}, principal: principal, id: refund.run_id)
+    end
+
+    # Whether the refund's run has ended. *principal* is its person or the agent that asked.
+    def self.over?(refund : ::Refund, principal : Azu::Auth::Principal) : Bool
+      status(refund, principal).try(&.done?) || false
+    end
+
+    # Whether the refund has a run, perhaps started by another request.
+    def self.started?(refund : ::Refund, principal : Azu::Auth::Principal) : Bool
+      !status(refund, principal).nil?
+    end
+
+    # Nil when there is no run, and when Redis does not answer.
+    private def self.status(refund : ::Refund, principal : Azu::Auth::Principal) : Azu::Runs::Status?
+      Azu::Runs.status(refund.run_id, principal: principal)
+    rescue ex
+      Log.warn(exception: ex) { "The run of refund #{refund.id} could not be read" }
+      nil
+    end
+  end
+end

@@ -1,0 +1,18 @@
+module <%= app_module %>
+  struct AgentTools::RefundStatusEndpoint
+    include Azu::Endpoint(AgentTools::RefundStatusRequest, AgentTools::RefundResponse)
+
+    get "/agent/refund_status"
+    description "Read where a refund stands: requested (waits for a person), approved, issued, declined or closed."
+    mcp_tool "refund_status", title: "Read a refund"
+
+    def call : AgentTools::RefundResponse
+      content_type "application/json"
+      # Only among the refunds of the person the agent works for.
+      person = AgentAccess.person(principal!).id.to_i64
+      refund = ::Refund.find_by(user_id: person, order_number: refund_status_request.order_number)
+      raise Azu::Response::NotFound.new("/agent/refund_status", message: "There is no refund for this order") unless refund
+      AgentTools::RefundResponse.new(refund)
+    end
+  end
+end

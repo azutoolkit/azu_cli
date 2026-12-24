@@ -113,6 +113,7 @@ The generator type is the first argument. Attributes follow the name as `name:ty
 | `mailer` | `<name> [methods]` | a mailer class |
 | `policy` | `<name> [questions] [--owner COLUMN]` | `src/policies/<name>_policy.cr`: who may do what with one record. See [Policy](../generators/policy.md) |
 | `mcp_tool` | `<name> [arg:type] [--read-only]` | an endpoint AI agents call as a tool. See [MCP tool](../generators/mcp-tool.md) |
+| `agents` | none | a page where a signed-in person creates and revokes their AI agents (web projects with `auth`). See [Agents](../generators/agents.md) |
 | `ai` | `<name> [field:type]` | `src/ai/<name>.cr`: a question to a model. See [Model question](../generators/ai.md) |
 | `run` | `<name> [step] [step:approval]` | `src/runs/<name>_run.cr`: a durable run. See [Durable run](../generators/run.md) |
 | `auth` | none | sign up, sign in, sign out and a protected page (web, session cookie) |

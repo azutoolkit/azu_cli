@@ -1,0 +1,59 @@
+require "cql"
+
+# An AI agent a person lets in. Only the digest of its token is kept, so the token cannot be read back from here.
+class Agent
+  include CQL::ActiveRecord::Model(Int64)
+  db_context <%= database %>, :agents
+
+  property user_id : Int64
+  property name : String
+  property token_digest : String
+  # The last four characters, to tell tokens apart on the page.
+  property token_hint : String
+  property last_used_at : Time?
+  property revoked_at : Time?
+  property created_at : Time?
+  property updated_at : Time?
+
+  belongs_to :user, User, foreign_key: :user_id
+
+  def initialize(@user_id : Int64, @name : String, @token_digest : String, @token_hint : String, @last_used_at : Time? = nil, @revoked_at : Time? = nil)
+  end
+
+  # The agent with this token digest, unless its person revoked it.
+  def self.active(digest : String) : Agent?
+    agent = find_by(token_digest: digest)
+    agent if agent && agent.revoked_at.nil?
+  end
+
+  # Who calls with the token that has this digest, or nil: what the gate asks (src/initializers/agents.cr).
+  def self.admit(digest : String) : Azu::Auth::Agent?
+    agent = active(digest) || return
+    principal = agent.principal || return
+    agent.used
+    principal
+  end
+
+  # Who calls when this agent does: the agent, acting for its person. Nil when the person is gone. If you give the
+  # person roles in `SessionPrincipal`, decide here whether an agent acting for them has the same ones.
+  def principal : Azu::Auth::Agent?
+    person = User.find?(user_id) || return
+    Azu::Auth::Agent.new("agent-#{id}", name,
+      delegator: Azu::Auth::Identity.new(person.id.to_s, person.email), supervisor: person.email)
+  end
+
+  # Notes when the agent last called, at most once a minute. It writes this one column: saving the whole record could
+  # undo a revocation made meanwhile.
+  def used : Nil
+    now = Time.utc
+    return if (last = last_used_at) && now - last < 1.minute
+    Agent.update_by({:id => id!} of Symbol => DB::Any, {:last_used_at => now} of Symbol => DB::Any)
+  end
+
+  # From here on the token opens nothing.
+  def revoke : Nil
+    Agent.update_by({:id => id!} of Symbol => DB::Any, {:revoked_at => Time.utc} of Symbol => DB::Any)
+  end
+end
+
+AgentAccess.lookup = ->(digest : String) { Agent.admit(digest) }

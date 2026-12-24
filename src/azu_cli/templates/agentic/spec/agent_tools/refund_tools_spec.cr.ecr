@@ -1,0 +1,34 @@
+require "../spec_helper"
+require "azu/testing"
+require "../support/spec_agent"
+
+describe "The refund tools" do
+  # A chain of its own, because a handler belongs to one chain only.
+  chain = -> { [Azu::Handler::Rescuer.new, AgentAccess.gate, AgentAccess.mcp] of HTTP::Handler }
+  asked = {order_number: "A-1", amount_cents: 1250, reason: "It arrived broken"}
+
+  it "take nobody without an agent's token" do
+    client = Azu::Testing::Client.new(handlers: chain.call)
+
+    client.post("/agent/request_refund", json: asked).status_code.should eq 401
+    client.get("/agent/refund_status", params: {order_number: "A-1"}).status_code.should eq 401
+  end
+
+  it "are offered to an agent, and approving is not among them" do
+    client = Azu::Testing::Client.new(handlers: chain.call).as_agent(SpecAgent::TOKEN)
+
+    answer = client.post("/mcp", json: {jsonrpc: "2.0", id: 1, method: "tools/list"})
+    names = answer.json["result"]["tools"].as_a.map(&.["name"].as_s)
+    names.should contain "request_refund"
+    names.should contain "refund_status"
+    names.none?(&.matches?(/approve|decide|decision/)).should be_true
+  end
+
+  it "refuse arguments that break a rule" do
+    client = Azu::Testing::Client.new(handlers: chain.call).as_agent(SpecAgent::TOKEN)
+
+    client.post("/agent/request_refund", json: asked.merge(amount_cents: 0)).status_code.should eq 422
+    client.post("/agent/request_refund", json: asked.merge(reason: "")).status_code.should eq 422
+    client.post("/agent/request_refund", json: asked.merge(order_number: "A 1; drop")).status_code.should eq 422
+  end
+end

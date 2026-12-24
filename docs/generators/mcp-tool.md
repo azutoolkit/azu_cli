@@ -122,8 +122,11 @@ mcp_tool "show_post", title: "Show a post"
 
 ### More than one agent
 
-`AgentAccess.find` gets a token and answers with the agent it belongs to. Replace its body with a lookup in a table to
-give each agent a token of its own.
+In a web project where people sign in, [`azu generate agents`](agents.md) gives every person agents of their own, with a page
+to create and revoke them. The tools you generated keep working. After it, a new tool adds no `AGENT_TOKEN`, and
+`AgentAccess.person(principal!)` is the person the calling agent works for.
+
+Elsewhere, replace the body of `AgentAccess.find`: it gets a token and answers with the agent it belongs to.
 
 ## Do's and don'ts
 
@@ -137,5 +140,6 @@ Don't let a tool do what no agent should: ask a [policy](policy.md), or let a pe
 
 ## See also
 
+- [Agents](agents.md)
 - [Policy](policy.md)
 - [MCP reference](https://github.com/azutoolkit/azu/blob/master/docs/reference/api/mcp.md)

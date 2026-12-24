@@ -1,0 +1,17 @@
+module <%= app_module %>
+  # Who may do what with one refund.
+  struct RefundPolicy
+    include Azu::Policy(::Refund)
+
+    # Its person, and the agents that work for that person.
+    def show? : Bool
+      person = principal.as?(Azu::Auth::Agent).try(&.delegator) || principal
+      person.human? && record.user_id.to_s == person.id
+    end
+
+    # Its person, and never an agent.
+    def decide? : Bool
+      human? && record.user_id.to_s == principal.id
+    end
+  end
+end

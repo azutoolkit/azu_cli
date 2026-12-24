@@ -1,0 +1,36 @@
+{% extends "app_layout.jinja" %}
+{% block title %}Refunds{% endblock %}
+{% block content %}
+<div class="mx-auto max-w-4xl space-y-6">
+  <div><p class="text-xs font-semibold uppercase tracking-widest text-primary">Your workspace</p><h1 class="mt-2 text-3xl font-semibold tracking-tight">Refunds</h1><p class="mt-2 text-sm text-base-content/70">What your agents asked for. Nothing is issued until you approve it.</p></div>
+  {% if messages.notice %}<p class="alert alert-success alert-soft text-sm" role="status">{{ messages.notice | e }}</p>{% endif %}
+  {% if messages.error %}<p class="alert alert-error alert-soft text-sm" role="alert">{{ messages.error | e }}</p>{% endif %}
+  {% if refunds | length > 0 %}
+  {% for refund in refunds %}
+  <section class="card border border-base-300 bg-base-100 shadow-sm" aria-labelledby="refund-{{ refund.id }}"><div class="card-body gap-4 p-6">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <h2 class="text-xl font-semibold break-words" id="refund-{{ refund.id }}">{{ refund.amount | e }} for order {{ refund.order_number | e }}</h2>
+      <span class="badge badge-soft {% if refund.open %}badge-primary{% else %}badge-ghost{% endif %}">{% if refund.assessing %}Being assessed{% else %}{{ refund.state | e }}{% endif %}</span>
+    </div>
+    <div><p class="text-sm font-semibold">{{ refund.agent | e }} wrote</p><p class="mt-1 text-sm whitespace-pre-wrap break-words">{{ refund.reason | e }}</p></div>
+    {% if refund.assessment != "" %}
+    <div class="rounded-box border border-base-300 p-4"><p class="text-sm font-semibold">A model wrote, from the agent's words only</p><p class="mt-1 text-sm break-words">{{ refund.assessment | e }}</p><p class="mt-2 text-sm text-base-content/70">Concern: {{ refund.concern | e }}. It can be wrong: check the order before you decide.</p></div>
+    {% endif %}
+    {% if refund.assessing %}<p class="text-sm text-base-content/70">You can decide in a moment. If this stays, start the worker: <code>azu jobs:worker</code></p>{% endif %}
+    {% if refund.open %}
+    <form action="/refunds/{{ refund.id }}/decision" method="post" class="flex flex-wrap gap-3">
+      {{ csrf_tag | safe }}
+      <button class="btn btn-primary" type="submit" name="decision" value="approve" aria-describedby="refund-{{ refund.id }}">Approve</button>
+      <button class="btn btn-outline" type="submit" name="decision" value="decline" aria-describedby="refund-{{ refund.id }}">Decline</button>
+    </form>
+    {% endif %}
+  </div></section>
+  {% endfor %}
+  {% else %}
+  <section class="card border border-dashed border-base-300 bg-base-100"><div class="card-body items-center gap-4 px-6 py-16 text-center">
+    <div><h2 class="text-xl font-semibold">No refunds yet</h2><p class="mt-2 max-w-sm text-sm text-base-content/70">Add an agent, connect it, and tell it to ask for a refund.</p></div>
+    <a class="btn btn-primary btn-sm" href="/account/agents">Add an agent</a>
+  </div></section>
+  {% endif %}
+</div>
+{% endblock %}
