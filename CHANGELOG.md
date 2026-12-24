@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v0.3.0
+
 - Added: `azu generate mcp_tool SearchPosts query:string [--read-only]`: an endpoint AI agents call as an MCP tool. The first
   one adds the MCP server at `/mcp` and the gate in front of it, and writes a random `AGENT_TOKEN` to `.env` (never printed).
 - Added: `azu generate policy Post update destroy [--owner user_id]`: who may do what with one record. Every answer is no
