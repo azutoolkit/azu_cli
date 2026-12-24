@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v0.2.0
+
 - Added: `azu update` replaces the installed CLI with its latest release: it downloads the binary for the system, checks
   it against the release's `SHA256SUMS`, runs it once and swaps it in; a failure leaves the installed one as it was.
   `--check` only reports, `--version X` installs a given release (older ones too), `--source` builds it. Where a
