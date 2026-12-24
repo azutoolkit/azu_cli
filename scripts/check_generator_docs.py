@@ -59,6 +59,9 @@ BLOCK = re.compile(r'(\{% code title="([^"]+)" %\}\n```[\w+-]*\n)(.*?)(```\n\{% 
 VERSION = re.compile(r"\d{14}")
 GENERATED_AT = re.compile(r"Generated at \d{4}-\d\d-\d\d \d\d:\d\d:\d\d UTC")
 
+# --write leaves a block that shows a part of a file alone
+BY_HAND = " (it shows a part of the file: change it by hand)"
+
 
 def normalize(text):
     return GENERATED_AT.sub("Generated at <time>", VERSION.sub("<version>", text))
@@ -138,7 +141,8 @@ def check_page(page, project, write):
         if ok:
             return match.group(0)
         line = source[:match.start()].count("\n") + 1
-        problems.append(f"docs/generators/{page.split(' (')[0]}:{line}: `{title}` is not what the generator writes")
+        by_hand = BY_HAND if excerpt else ""
+        problems.append(f"docs/generators/{page.split(' (')[0]}:{line}: `{title}` is not what the generator writes{by_hand}")
         if excerpt or not write:
             return match.group(0)
         return head + keep_versions(body, text) + tail
@@ -166,8 +170,12 @@ def main():
     if problems and not write:
         print(f"{len(problems)} block(s) differ: run python3 scripts/check_generator_docs.py --write, then review the diff")
         return 1
-    print("generator docs match the generators" if not problems else f"rewrote {len(problems)} block(s); excerpts are not rewritten")
-    return 1 if problems and any("(excerpt)" in p for p in problems) else 0
+    if not problems:
+        print("generator docs match the generators")
+        return 0
+    left = sum(problem.endswith(BY_HAND) for problem in problems)
+    print(f"rewrote {len(problems) - left} block(s), {left} left to change by hand")
+    return 1 if left else 0
 
 
 if __name__ == "__main__":
