@@ -87,7 +87,7 @@ require "azu/mcp"
 
 module AgentAccess
   # Every route of an agent's tool is below /agent/, so the gate covers it too.
-  PATHS = ["/mcp", "/agent/"]
+  PATHS = ["/mcp", "/mcp/", "/agent/"]
   # AGENT_TOKEN comes from the environment or the git-ignored .env. Development falls back to a random one that
   # nobody knows; production refuses to boot without it.
   DIGEST = Azu::Auth::AgentToken.digest(Azu::Env.secret("AGENT_TOKEN"))

@@ -62,8 +62,8 @@ spec/support/spec_agent.cr             the agent the specs use
 require "azu/mcp"
 
 module AgentAccess
-  # Every route of an agent's tool is below /agent/, so the gate covers it too.
-  PATHS = ["/mcp", "/agent/"]
+  # The MCP server answers at /mcp and /mcp/. Every route of an agent's tool is below /agent/, so the gate covers it too.
+  PATHS = ["/mcp", "/mcp/", "/agent/"]
   # What every token starts with, so that a leaked one is easy to recognise.
   PREFIX = "agt_"
 
