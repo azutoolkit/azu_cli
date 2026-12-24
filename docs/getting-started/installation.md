@@ -59,7 +59,7 @@ mkdir -p ~/.local/bin
 install -m 755 azu ~/.local/bin/azu
 ```
 
-`~/.local/bin` must be on your `PATH`. There, `azu update` needs no `sudo`. [The systems with a binary](../command-reference/azu-update.md#quickstart-and-command-syntax).
+`~/.local/bin` must be on your `PATH`. There, `azu update` needs no `sudo`. [The systems with a binary](../command-reference/azu-update.md#quickstart--command-syntax).
 {% endtab %}
 
 {% tab title="From source, system-wide" %}
