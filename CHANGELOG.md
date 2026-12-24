@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v0.4.0
+
 - Added: `azu new support --type agentic`: a web app that AI agents use for the people who sign in, with an MCP server at
   `/mcp`, a page to add and revoke agents, durable runs, and a working example: an agent asks for a refund, a model assesses
   it, the agent's person approves, and a run issues it once (no money moves). It needs Redis; in production the example
