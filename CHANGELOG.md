@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Fixed: the generator previews of the MCP server work in a project with a built Nuxt console. They were refused because of
+  the links in `frontend/node_modules` and the link `frontend/dist`, which a preview never copies.
+
 ## v0.4.0
 
 - Added: `azu new support --type agentic`: a web app that AI agents use for the people who sign in, with an MCP server at

@@ -46,6 +46,18 @@ describe AzuCLI::MCPBridge do
     FileUtils.rm_rf(root) if root
   end
 
+  it "passes over what is never copied: packages at any depth, and links that stay inside the project" do
+    root = File.join(Dir.tempdir, "azu-mcp-frontend-#{Random::Secure.hex(6)}")
+    Dir.mkdir_p(File.join(root, "frontend/node_modules"))
+    Dir.mkdir_p(File.join(root, "frontend/.output/public"))
+    File.symlink("/tmp", File.join(root, "frontend/node_modules/package"))
+    File.symlink(File.join(root, "frontend/.output/public"), File.join(root, "frontend/dist"))
+    # `true` stands in for a generator that writes nothing
+    AzuCLI::MCPBridge.generate_plan(["model", "Widget"], root, "true")["files"].as_a.should be_empty
+  ensure
+    FileUtils.rm_rf(root) if root
+  end
+
   it "rejects symlink parents for new output paths" do
     root = File.join(Dir.tempdir, "azu-mcp-symlink-#{Random::Secure.hex(6)}")
     Dir.mkdir_p(root)

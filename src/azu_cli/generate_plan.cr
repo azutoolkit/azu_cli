@@ -84,7 +84,7 @@ module AzuCLI
 
     private def self.copy_entries(from : String, to : String) : Nil
       Dir.each_child(from) do |name|
-        next if SKIP.includes?(name) || storage_file?(name)
+        next if skipped?(name)
         source = File.join(from, name)
         next if File.symlink?(source)
         if File.directory?(source)
@@ -95,6 +95,11 @@ module AzuCLI
           File.copy(source, File.join(to, name))
         end
       end
+    end
+
+    # What the shadow never holds, at any depth.
+    def self.skipped?(name : String) : Bool
+      SKIP.includes?(name) || storage_file?(name)
     end
 
     private def self.storage_file?(name : String) : Bool
