@@ -2,7 +2,8 @@ require "../generate"
 
 module AzuCLI
   module Commands
-    # The generators for an app that works with AI agents and models: `policy`, `ai`, `run` and `mcp_tool`.
+    # The generators for an app that works with AI agents and models: `policy`, `ai`, `run`, `mcp_tool` and
+    # `agents`.
     class Generate < Base
       private def generate_policy : Result
         if message = azu_lacks("policy.cr", "Azu::Policy")
@@ -62,8 +63,29 @@ module AzuCLI
         end
         generator = Generators::McpTool.new(@generator_name, @attributes, Utils.project_module_name, read_only: @options.has_key?("read-only"))
         write_app_files(generator)
-        note("An agent connects to /mcp with `Authorization: Bearer <#{Generators::McpTool::TOKEN}>`; the token is in the git-ignored .env")
+        if generator.agents_table?
+          note("Your agents have the tool as soon as the app runs with it. In it, AgentAccess.person(principal!) is the person the agent works for")
+        else
+          note("An agent connects to /mcp with `Authorization: Bearer <#{Generators::McpTool::TOKEN}>`; the token is in the git-ignored .env")
+        end
         success("Generated MCP tool #{generator.snake_case_name} successfully")
+      rescue ex : ArgumentError
+        usage_error(ex.message.to_s)
+      end
+
+      private def generate_agents : Result
+        if message = azu_lacks("mcp/mcp.cr", "azu/mcp") || azu_lacks("handler/agent_gate.cr", "Azu::Handler::AgentGate")
+          return error(message)
+        end
+        if ProjectDetector.new.api_project?
+          return error("People create their agents on a page of the app, after signing in: that is for web projects. In an API project, azu generate mcp_tool takes one agent, by AGENT_TOKEN")
+        end
+        if problem = Generators::Agents.problem
+          return error(problem)
+        end
+        write_app_files(Generators::Agents.new(Utils.project_module_name))
+        note("Run azu db:migrate, sign in and create an agent at #{Generators::Agents::ROUTE}: its token is shown once")
+        success("Generated the agents page successfully")
       rescue ex : ArgumentError
         usage_error(ex.message.to_s)
       end

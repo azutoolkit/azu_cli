@@ -206,6 +206,7 @@ raise "a policy allows before a rule is written" if policy.update? || policy.des
 client = Azu::Testing::Client.new(handlers: GeneratorMatrix.handlers)
 list = {jsonrpc: "2.0", id: 1, method: "tools/list"}
 raise "the MCP server answers without a token" unless client.post("/mcp", json: list).status_code == 401
+raise "the MCP server answers at /mcp/ without a token" unless client.post("/mcp/", json: list).status_code == 401
 raise "a tool answers without a token" unless client.get("/agent/search_posts?query=a").status_code == 401
 raise "a tool answers without a token" unless client.post("/agent/create_note", json: {title: "a", urgent: true}).status_code == 401
 agent = client.as_agent(Azu::Env.secret("AGENT_TOKEN"))
@@ -223,3 +224,19 @@ specs="spec/policies spec/ai spec/runs spec/agent_tools"
 if [ "$TYPE" = web ]; then specs="$specs spec/components/counter_spark_spec.cr"; fi
 # shellcheck disable=SC2086 # one argument per word
 crystal spec $specs --error-trace
+
+# From the one AGENT_TOKEN to agents people create: the initializer and the specs of the tools move with it.
+if [ "$TYPE" = web ]; then
+  "$AZU_BIN" generate agents 2>&1 | tee agents.out
+  grep -q "AGENT_TOKEN opens nothing any more" agents.out || { echo "the agents generator did not say that AGENT_TOKEN is out of use" >&2; exit 1; }
+  sed -i '/^AGENT_TOKEN=/d' .env .env.example
+  "$AZU_BIN" generate mcp_tool CloseNote id:int64
+  if grep -rq AGENT_TOKEN src spec .env .env.example; then echo "AGENT_TOKEN is still in use" >&2; exit 1; fi
+  [ "$(grep -c 'AgentAccess\.' src/generator_matrix.cr)" = 2 ] || { echo "the agent handlers must be in the app once" >&2; exit 1; }
+  if "$AZU_BIN" generate agents >/dev/null 2>&1; then echo "the agents table was generated twice" >&2; exit 1; fi
+  crystal tool format --check src/models/agent.cr src/initializers src/*/agents src/*/agent_tools spec/agents spec/agent_tools spec/support
+  crystal spec spec/agents spec/agent_tools --error-trace
+elif "$AZU_BIN" generate agents; then
+  echo "the agents page must be rejected in an API project" >&2
+  exit 1
+fi

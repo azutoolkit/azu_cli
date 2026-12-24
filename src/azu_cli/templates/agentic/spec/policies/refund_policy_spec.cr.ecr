@@ -1,0 +1,22 @@
+require "../spec_helper"
+
+describe <%= app_module %>::RefundPolicy do
+  refund = Refund.new(1_i64, "Support assistant", "A-1", 1250_i64, "It arrived broken")
+  person = Azu::Auth::Identity.new("1")
+  stranger = Azu::Auth::Identity.new("2")
+
+  it "shows a refund to its person and their agents, and to nobody else" do
+    <%= app_module %>::RefundPolicy.new(person, refund).show?.should be_true
+    <%= app_module %>::RefundPolicy.new(Azu::Auth::Agent.new("agent-1", delegator: person), refund).show?.should be_true
+    <%= app_module %>::RefundPolicy.new(stranger, refund).show?.should be_false
+    <%= app_module %>::RefundPolicy.new(Azu::Auth::Agent.new("agent-2", delegator: stranger), refund).show?.should be_false
+    <%= app_module %>::RefundPolicy.new(Azu::Auth::Agent.new("1"), refund).show?.should be_false
+  end
+
+  it "lets its person decide, and never an agent" do
+    <%= app_module %>::RefundPolicy.new(person, refund).decide?.should be_true
+    <%= app_module %>::RefundPolicy.new(stranger, refund).decide?.should be_false
+    <%= app_module %>::RefundPolicy.new(Azu::Auth::Agent.new("agent-1", delegator: person), refund).decide?.should be_false
+    <%= app_module %>::RefundPolicy.new(Azu::Auth::Agent.new("1", delegator: person), refund).decide?.should be_false
+  end
+end

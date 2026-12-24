@@ -1,0 +1,17 @@
+require "../spec_helper"
+
+describe <%= app_module %>::RefundRun do
+  it "has its steps in order" do
+    run = Azu::Runs.blueprints.map(&.definition).find! { |definition| definition.name == <%= app_module %>::RefundRun::NAME }
+    run.steps.map(&.id).should eq ["open", "assess", "confirm", "confirm-decision", "issue"]
+  end
+
+  it "waits for a person before anything is issued" do
+    Azu::Runs.gate?(<%= app_module %>::RefundRun::NAME, "confirm").should_not be_nil
+  end
+
+  it "has a run of its own for each refund" do
+    runs = Array.new(2) { Refund.new(1_i64, "Support assistant", "A-1", 1250_i64, "It arrived broken").run_id }
+    runs.uniq.size.should eq 2
+  end
+end

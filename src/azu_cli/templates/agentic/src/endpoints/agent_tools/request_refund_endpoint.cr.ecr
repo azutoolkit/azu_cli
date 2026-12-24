@@ -1,0 +1,64 @@
+module <%= app_module %>
+  # A tool for AI agents: at /mcp by its name, and at /agent/request_refund. Both take the agent's token
+  # (src/initializers/agents.cr).
+  @[Azu::Verify::Exempt("access.agent_writes", because: "AgentAccess.person refuses an agent that acts for nobody")]
+  struct AgentTools::RequestRefundEndpoint
+    include Azu::Endpoint(AgentTools::RequestRefundRequest, AgentTools::RefundResponse)
+
+    post "/agent/request_refund"
+    description "Ask for a refund. The person you work for decides; nothing is paid before that. An order has one " \
+                "refund: asking again for the same order gives back the one there is. Follow it with refund_status."
+    mcp_tool "request_refund", title: "Request a refund", idempotent: true
+
+    # How many refunds may wait for one person: an agent that keeps asking must not bury them, and a model is asked
+    # about each.
+    MOST_WAITING = 20
+
+    def call : AgentTools::RefundResponse
+      content_type "application/json"
+      agent = principal!
+      person = AgentAccess.person(agent).id.to_i64
+      refund = find(person)
+      if refund.nil?
+        refund, created = create(person, agent.name || agent.id)
+        start(refund, created, agent)
+      elsif refund.status == "requested"
+        start(refund, false, agent)
+        # Its run ended without a word (no worker ran for days): nobody can decide it any more.
+        if RefundRun.over?(refund, agent) && ::Refund.move(refund.id!, from: ["requested"], to: "closed")
+          refund.status = "closed"
+        end
+      end
+      AgentTools::RefundResponse.new(refund)
+    end
+
+    private def find(person : Int64) : ::Refund?
+      ::Refund.find_by(user_id: person, order_number: request_refund_request.order_number)
+    end
+
+    private def create(person : Int64, agent : String) : {::Refund, Bool}
+      if ::Refund.where(user_id: person, status: "requested").count >= MOST_WAITING
+        raise Azu::Response::Error.new("Too many refunds wait for this person", HTTP::Status::CONFLICT, ["They decide some of them first"])
+      end
+
+      asked = request_refund_request
+      refund = ::Refund.new(person, agent, asked.order_number, asked.amount_cents, asked.reason)
+      begin
+        refund.save!
+      rescue ex
+        # Another request for the same order came first: the table takes one per person and order.
+        return {find(person) || raise(ex), false}
+      end
+      {refund, true}
+    end
+
+    # Starting the run of a refund that has one does nothing. Without Redis there is no run, so no refund either.
+    private def start(refund : ::Refund, created : Bool, agent : Azu::Auth::Principal) : Nil
+      RefundRun.start(refund, principal: agent)
+    rescue ex
+      Log.error(exception: ex) { "The run of refund #{refund.id} did not start" }
+      refund.delete! if created && !RefundRun.started?(refund, agent)
+      raise Azu::Response::Error.new("The refund could not be filed", HTTP::Status::SERVICE_UNAVAILABLE, ["Try again later"])
+    end
+  end
+end

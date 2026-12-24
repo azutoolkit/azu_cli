@@ -1,0 +1,25 @@
+require "../spec_helper"
+require "azu/ai/testing"
+
+# Nothing is asked here: the fake answers in place of the model, without a key.
+describe <%= app_module %>::RefundAssessment do
+  after_each { Azu::AI.unfake }
+
+  refund = Refund.new(1_i64, "Support assistant", "A-1", 1250_i64, "It arrived broken")
+
+  it "reads the model's answer" do
+    model = Azu::AI.fake { |_request| {summary: "Ask for a photo.", concern: "low"}.to_json }
+
+    answer = <%= app_module %>::RefundAssessment.new.call(refund)
+    answer.summary.should eq "Ask for a photo."
+    answer.concern.should eq "low"
+    model.requests.first.prompt.should contain "It arrived broken"
+    model.requests.first.prompt.should contain "12.50"
+  end
+
+  it "refuses an answer that breaks a rule" do
+    Azu::AI.fake { |_request| {summary: "Fine.", concern: "approve it"}.to_json }
+
+    expect_raises(Azu::Structured::Invalid) { <%= app_module %>::RefundAssessment.new.call(refund) }
+  end
+end

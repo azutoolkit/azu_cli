@@ -93,6 +93,8 @@ module AzuCLI
             @generator_name = "Templates"
           when "joobq"
             @generator_name = "JoobQ"
+          when "agents"
+            @generator_name = "Agents"
           else # auth, authentication
             @generator_name = "Auth"
           end
@@ -189,6 +191,8 @@ module AzuCLI
           generate_run
         when "mcp_tool", "mcp-tool"
           generate_mcp_tool
+        when "agents"
+          generate_agents
         when "channel"
           generate_channel
         when "auth", "authentication"
@@ -333,8 +337,8 @@ module AzuCLI
       RESOURCE_GENERATORS = %w(model migration scaffold spark spark:component spark:scaffold api_resource api-resource request page response template service endpoint)
       # Those among them whose name is the resource (a migration is named for what it does).
       RESOURCE_NAMED_GENERATORS = RESOURCE_GENERATORS - %w(migration)
-      # The generators that write a schema migration (a model, its scaffold, the users and identities of auth).
-      MIGRATION_GENERATORS = %w(model migration scaffold spark:scaffold api_resource api-resource auth authentication)
+      # The generators that write a schema migration (a model, its scaffold, the users and identities of auth, the agents).
+      MIGRATION_GENERATORS = %w(model migration scaffold spark:scaffold api_resource api-resource auth authentication agents)
       SCAFFOLD_TYPES       = %w(string text int32 integer int64 float32 float64 float bool boolean time datetime date json uuid email url references belongs_to)
 
       # Render a generator to its appropriate output directory

@@ -1,0 +1,21 @@
+module <%= app_module %>
+  # The refunds of the signed-in person's agents: all that wait for an answer, then the newest others.
+  struct Refunds::IndexEndpoint
+    include Azu::Endpoint(Refunds::IndexRequest, Refunds::IndexPage)
+    include Authentication
+
+    get "/refunds"
+
+    def call : Refunds::IndexPage
+      unless user = current_user
+        status 303
+        header "Location", "/login"
+        return Refunds::IndexPage.new(nil, "", {} of String => String)
+      end
+
+      waiting = ::Refund.where(user_id: user.id!, status: "requested").order(id: :desc).all
+      newest = ::Refund.where(user_id: user.id!).order(id: :desc).limit(50).all
+      Refunds::IndexPage.new(waiting + newest.reject { |refund| refund.status == "requested" }, csrf_tag, flash_messages)
+    end
+  end
+end

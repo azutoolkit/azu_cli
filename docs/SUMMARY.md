@@ -6,6 +6,7 @@
 
 * [Installation](getting-started/installation.md)
 * [Quickstart](getting-started/quickstart.md)
+* [An app AI agents use](getting-started/agentic-app.md)
 * [Project Structure](getting-started/project-structure.md)
 * [Generated UI and Navigation](generators/ui.md)
 * [Terminal UI](getting-started/terminal-ui.md)
@@ -59,6 +60,7 @@
 * [JoobQ](generators/joobq.md)
 * [Policy](generators/policy.md)
 * [MCP tool](generators/mcp-tool.md)
+* [Agents](generators/agents.md)
 * [Model question](generators/ai.md)
 * [Durable run](generators/run.md)
 * [API Resource](generators/api-resource.md)

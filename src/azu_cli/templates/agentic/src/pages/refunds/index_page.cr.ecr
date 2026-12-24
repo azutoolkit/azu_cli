@@ -1,0 +1,38 @@
+module <%= app_module %>
+  struct Refunds::IndexPage
+    include Azu::Response::Negotiable
+    include Azu::Templates::Renderable
+
+    STATES = {
+      "requested" => "Waits for you",
+      "approved"  => "Approved, being issued",
+      "issued"    => "Issued",
+      "declined"  => "Declined",
+      "closed"    => "Closed, not issued",
+    }
+
+    # *refunds* is nil for a visitor who is not signed in: the endpoint redirects them.
+    def initialize(@refunds : Array(::Refund)?, @csrf_tag : String, @messages : Hash(String, String))
+    end
+
+    def render_html : String
+      return "" unless refunds = @refunds
+      view data: {"refunds" => refunds.map { |refund| row(refund) }, "csrf_tag" => @csrf_tag, "messages" => @messages}
+    end
+
+    private def row(refund : ::Refund) : Hash(String, String | Bool)
+      {
+        "id"           => refund.id.to_s,
+        "agent"        => refund.agent,
+        "order_number" => refund.order_number,
+        "amount"       => refund.amount,
+        "reason"       => refund.reason,
+        "state"        => STATES[refund.status]? || refund.status,
+        "assessing"    => refund.status == "requested" && refund.assessment.nil?,
+        "open"         => refund.status == "requested" && !refund.assessment.nil?,
+        "assessment"   => refund.assessment || "",
+        "concern"      => refund.concern || "",
+      } of String => String | Bool
+    end
+  end
+end

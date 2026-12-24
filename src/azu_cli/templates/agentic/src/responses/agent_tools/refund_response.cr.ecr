@@ -1,0 +1,22 @@
+module <%= app_module %>
+  # What both refund tools answer. Its fields are the tools' output schema.
+  struct AgentTools::RefundResponse
+    include Azu::Response
+    include JSON::Serializable
+
+    getter order_number : String
+    getter amount_cents : Int64
+    # requested, approved, issued, declined or closed
+    getter status : String
+
+    def initialize(refund : ::Refund)
+      @order_number = refund.order_number
+      @amount_cents = refund.amount_cents
+      @status = refund.status
+    end
+
+    def render
+      to_json
+    end
+  end
+end

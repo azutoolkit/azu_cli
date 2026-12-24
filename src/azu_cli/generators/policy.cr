@@ -59,7 +59,7 @@ module AzuCLI
 
       protected def wire(wiring : AppWiring) : Nil
         wiring.require_directory("policies", before: %w[requests validators services endpoints])
-        wiring.file(SESSION_PRINCIPAL, session_principal_source) if Policy.session_users?(wiring.root)
+        wiring.file(SESSION_PRINCIPAL, Policy.session_principal_source(app_module)) if Policy.session_users?(wiring.root)
       end
 
       def policy_source : String
@@ -115,7 +115,7 @@ module AzuCLI
         io << "  end\n"
       end
 
-      def session_principal_source : String
+      def self.session_principal_source(app_module : String) : String
         <<-CRYSTAL
           module #{app_module}
             # Makes the signed-in user the principal of an endpoint, so that `authorize` and `allowed?` can ask a policy
