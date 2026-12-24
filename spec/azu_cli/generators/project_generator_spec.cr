@@ -341,8 +341,8 @@ describe AzuCLI::Generate::Project do
       FileUtils.mkdir_p(test_dir)
       AzuCLI::Generate::Project.new("myapp", "MyApp", "John Doe", "john@example.com", database: "mysql").render(test_dir)
 
-      File.read(File.join(test_dir, ".env.development")).should contain("DATABASE_URL=mysql://root@localhost:3306/myapp_development_db\n")
-      File.read(File.join(test_dir, ".env.test")).should contain("DATABASE_URL=mysql://root@localhost:3306/myapp_test_db\n")
+      File.read(File.join(test_dir, ".env.development")).should contain("DATABASE_URL=mysql://root@localhost:3306/myapp_development_db?ssl-mode=required\n")
+      File.read(File.join(test_dir, ".env.test")).should contain("DATABASE_URL=mysql://root@localhost:3306/myapp_test_db?ssl-mode=required\n")
     end
 
     it "uses the mysql and sqlite3 drivers in the initializer" do

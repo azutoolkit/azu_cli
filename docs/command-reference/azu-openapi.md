@@ -38,7 +38,7 @@ azu openapi:generate openapi.yaml --force
 | `--models-only`      | Only the models from the component schemas                | off     |
 | `--endpoints-only`   | Only the endpoints, requests and pages from the paths     | off     |
 
-It writes `src/models/` (from schemas), and `src/endpoints/<resource>/`, `src/requests/<resource>/` and `src/pages/<resource>/` (from paths and bodies). The resource is the first path segment that is not `api`, a version like `v1`, or a parameter. An existing file is skipped with a warning unless you pass `--force`. Exit `0` on success, `1` when the spec is missing or generation fails.
+It writes `src/models/` (from schemas), and `src/endpoints/<resource>/`, `src/requests/<resource>/` and `src/pages/<resource>/` (from paths and bodies). The resource is the first path segment that is not `api`, a version like `v1`, or a parameter. An existing file is skipped with a warning unless you pass `--force`. The files it wrote are then formatted with `crystal tool format`; if that fails, they stay as written and a warning gives the command to run. Exit `0` on success, `1` when the spec is missing or generation fails.
 
 Generated models are JSON data-transfer structs. Required constructor arguments precede optional arguments even when the schema lists them in a different order. JSON field names such as `displayName` remain unchanged on the wire while Crystal accessors use `display_name`. Responses have typed constructors; array responses accept a `data` array and render it directly. The generator resolves the 200 response first, then another documented 2xx response such as 201.
 

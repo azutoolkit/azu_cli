@@ -36,12 +36,17 @@ module AzuCLI
 
           Logger.info("Parsing OpenAPI specification: #{@spec_path}")
           generator = AzuCLI::OpenAPI::CodeGenerator.new(@spec_path, @force)
-          if @models_only
-            generator.generate_models
-          elsif @endpoints_only
-            generator.generate_endpoints
-          else
-            generator.generate_all
+          begin
+            if @models_only
+              generator.generate_models
+            elsif @endpoints_only
+              generator.generate_endpoints
+            else
+              generator.generate_all
+            end
+          ensure
+            # Also when a name in the specification stops it halfway: the files written before that stay.
+            AzuCLI::OpenAPI::SourceFile.format(generator.written)
           end
           success("Code generation completed successfully")
         rescue ex : AzuCLI::OpenAPI::Names::Invalid
@@ -57,7 +62,7 @@ module AzuCLI
               endpoints in src/endpoints/, requests in src/requests/ and responses in src/pages/ from the paths
 
             An existing file is kept unless --force. A schema, property or path whose name is not a Crystal
-            name is refused.
+            name is refused. The files written are formatted with `crystal tool format`.
 
             Exit codes: 0 generated, 1 the specification could not be read or used, 2 invalid usage.
             HELP
