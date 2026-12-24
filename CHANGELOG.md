@@ -4,6 +4,8 @@
 
 - Fixed: `azu routes` lists the routes of an app mounted in another one (`mount admin, at: "/admin"`), under the path
   it is mounted at. It listed the mount itself, once per HTTP method, and none of the app's routes.
+- Fixed: the generator previews of the MCP server work in a project with a built Nuxt console. They were refused because of
+  the links in `frontend/node_modules` and the link `frontend/dist`, which a preview never copies.
 
 ## v0.3.0
 

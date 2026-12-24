@@ -67,22 +67,33 @@ module AzuCLI
       end
     end
 
-    # cp_r can preserve nested symlinks. Reject them before a generator runs in
-    # the shadow, otherwise a preview could write through to the real project.
+    # The shadow has no links, so a generator could write a file in it where the project has a link to somewhere else.
+    # Such a project is refused before a generator runs. A link inside the project, and what is never copied (packages
+    # installed under frontend/, say), are passed over.
     private def self.validate_shadow_tree(root : String) : Nil
+      base = File.realpath(root)
       directories = [root]
       visited = 0
       until directories.empty?
         directory = directories.pop
         Dir.each_child(directory) do |name|
-          next if directory == root && (GeneratePlan::SKIP.includes?(name) || name.ends_with?(".db") || name.ends_with?(".sqlite3"))
+          next if GeneratePlan.skipped?(name)
           path = File.join(directory, name)
-          raise "Generator preview refuses symlinks in copied project files: #{Path[path].relative_to(root)}" if File.symlink?(path)
+          if File.symlink?(path)
+            next if inside?(base, path)
+            raise "Generator preview refuses symlinks that leave the project: #{Path[path].relative_to(root)}"
+          end
           visited += 1
           raise "Generator preview exceeds 20,000 project entries" if visited > 20_000
           directories << path if File.directory?(path)
         end
       end
+    end
+
+    private def self.inside?(base : String, link : String) : Bool
+      File.realpath(link).starts_with?(base + "/")
+    rescue File::Error
+      false # it points nowhere
     end
 
     def self.apply(plan : JSON::Any, project = Dir.current) : JSON::Any
