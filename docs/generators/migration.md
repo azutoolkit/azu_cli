@@ -111,7 +111,7 @@ class CreateComments < CQL::Migration(20261218032631_i64)
   def change
     create_table :comments do
       primary :id, Int64, auto_increment: true
-      text :body
+      text :body, sql_type: :text
       column :post_id, Int64
       timestamps
       foreign_key [:post_id], references: :posts, references_columns: [:id]

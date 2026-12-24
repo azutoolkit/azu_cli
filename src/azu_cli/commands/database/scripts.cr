@@ -197,7 +197,7 @@ module AzuCLI
 
       # The `CQL::Adapter` member for the project's adapter.
       protected def cql_adapter : String
-        adapter_shard == "mysql" ? "MySql" : "Postgres"
+        @adapter == "mysql" ? "MySql" : "Postgres"
       end
 
       # What a seed script starts with: the project's configuration, schema and models, and the schema under the
@@ -222,7 +222,7 @@ module AzuCLI
       protected def adapter_shard : String
         case @adapter
         when "mysql"
-          "mysql"
+          MySQLConnection.project_driver
         when "sqlite", "sqlite3"
           "sqlite3"
         else
@@ -237,11 +237,11 @@ module AzuCLI
 
       # Versions recorded in `cql_schema_migrations`, oldest first.
       #
-      # The CLI links only the PostgreSQL driver, so for SQLite and MySQL the project reads them itself
-      # (a runner script, like the migrations). A missing table is "nothing applied yet"; any other
-      # failure is reported rather than shown as an empty list.
+      # The CLI links no SQLite driver, so for SQLite the project reads them itself (a runner script, like the
+      # migrations). A missing table is "nothing applied yet"; any other failure is reported rather than shown as an
+      # empty list.
       protected def applied_migration_versions : Array(Int64)
-        return applied_versions_from_project if {"sqlite", "sqlite3", "mysql"}.includes?(@adapter)
+        return applied_versions_from_project if sqlite?
 
         versions = [] of Int64
         query_database("SELECT version FROM cql_schema_migrations ORDER BY version") do |rows|

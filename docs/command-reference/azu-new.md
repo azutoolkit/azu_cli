@@ -97,7 +97,9 @@ azu new shop --db postgresql --yes
 {% endtab %}
 
 {% tab title="MySQL" %}
-`--db mysql`. Start the server before `azu db:setup`.
+`--db mysql`, for MySQL 8.0 or later. Start the server before `azu db:setup`.
+
+`.env.development` and `.env.test` connect as `root` without a password and with `ssl-mode=required`: encrypted, but without checking the certificate a local server makes for itself. In production, leave `ssl-mode` out of `DATABASE_URL`: the app then verifies the server's certificate and host name. `ssl-ca=/path/ca.pem` names a certificate authority of your own.
 
 ```bash
 azu new shop --db mysql --yes

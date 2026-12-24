@@ -80,10 +80,16 @@ module AzuCLI
         return "date :#{name}#{options}" if kind == "date"
 
         case base_type
-        when "String", "UUID" then "text :#{name}#{options}"
+        when "String", "UUID" then "text :#{name}#{options}#{", sql_type: :text" if long_text?}"
         when "Bool"           then "boolean :#{name}, default: false#{options}"
         else                       "column :#{name}, #{base_type}#{options}"
         end
+      end
+
+      # CQL's `text` column is a VARCHAR(255) on MySQL, too short for a body or a reason. A column with an index stays
+      # one: MySQL cannot index a whole TEXT.
+      private def long_text? : Bool
+        kind == "text" && !modifiers.includes?("unique") && !modifiers.includes?("index")
       end
 
       # The CQL table DSL line that constrains a `user_id:references` or `:ref:users` column.
