@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v0.4.1
+
 - Fixed: the generator previews of the MCP server work in a project with a built Nuxt console. They were refused because of
   the links in `frontend/node_modules` and the link `frontend/dist`, which a preview never copies.
 
