@@ -58,8 +58,8 @@ module AzuCLI
           Logger.step(7, 9, "Database: #{@database}")
         end
 
-        # Test framework
-        @test_framework = prompt_choice("Test framework", ["spec", "minitest"], @test_framework)
+        # Test framework (the specs of an agentic project are written for `spec`)
+        @test_framework = prompt_choice("Test framework", ["spec", "minitest"], @test_framework) unless agentic?
 
         # CI setup
         @ci_setup = prompt_choice("CI setup", AzuCLI::Generate::Project::CI_SETUPS, @ci_setup)
@@ -69,8 +69,8 @@ module AzuCLI
         @git_init = prompt_boolean("Initialize Git repository?", @git_init)
         @include_example = prompt_boolean("Include example #{get_example_description}?", @include_example)
 
-        # Ask about background jobs (only for web/api projects)
-        unless @project_type == "cli"
+        # Ask about background jobs (a cli project has none, an agentic one needs them)
+        unless @project_type == "cli" || agentic?
           @include_joobq = prompt_boolean("Include JoobQ for background job processing?", @include_joobq)
         end
 

@@ -1,0 +1,30 @@
+require "../spec_helper"
+require "azu/testing"
+require "../support/spec_agent"
+
+describe AgentAccess do
+  # A chain of its own, because a handler belongs to one chain only.
+  chain = -> { [Azu::Handler::Rescuer.new, AgentAccess.gate, AgentAccess.mcp] of HTTP::Handler }
+  list = {jsonrpc: "2.0", id: 1, method: "tools/list"}
+
+  it "lets nobody in without a known token" do
+    client = Azu::Testing::Client.new(handlers: chain.call)
+
+    client.post("/mcp", json: list).status_code.should eq 401
+    client.post("/mcp/", json: list).status_code.should eq 401
+    client.as_agent(Azu::Auth::AgentToken.generate(AgentAccess::PREFIX)).post("/mcp", json: list).status_code.should eq 401
+    <%= app_module %>.handlers.map(&.class).should contain Azu::Handler::AgentGate
+  end
+
+  it "lets an agent in with its token" do
+    client = Azu::Testing::Client.new(handlers: chain.call).as_agent(SpecAgent::TOKEN)
+
+    client.post("/mcp", json: list).status_code.should eq 200
+  end
+
+  it "knows the person an agent acts for, and refuses one that acts for nobody" do
+    AgentAccess.person(SpecAgent::AGENT).id.should eq SpecAgent::PERSON.id
+    expect_raises(Azu::Response::Error) { AgentAccess.person(Azu::Auth::Agent.new("agent-2")) }
+    expect_raises(Azu::Response::Error) { AgentAccess.person(SpecAgent::PERSON) }
+  end
+end

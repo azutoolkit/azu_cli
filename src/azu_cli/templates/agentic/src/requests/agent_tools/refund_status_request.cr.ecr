@@ -1,0 +1,10 @@
+module <%= app_module %>
+  struct AgentTools::RefundStatusRequest
+    include Azu::Request
+
+    @[Azu::Doc("The order the refund was asked for")]
+    getter order_number : String
+
+    validate order_number, presence: true, size: 1..40
+  end
+end

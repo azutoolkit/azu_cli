@@ -1,0 +1,49 @@
+{% extends "app_layout.jinja" %}
+{% block title %}Agents{% endblock %}
+{% block content %}
+<div class="mx-auto max-w-4xl space-y-6">
+  <div><p class="text-xs font-semibold uppercase tracking-widest text-primary">Your workspace</p><h1 class="mt-2 text-3xl font-semibold tracking-tight">Agents</h1><p class="mt-2 text-sm text-base-content/70">An AI agent uses this app for you, with a token of its own. It can do what the app's tools allow, and you can end that at any time.</p></div>
+  {% if messages.notice %}<p class="alert alert-success alert-soft text-sm" role="status">{{ messages.notice | e }}</p>{% endif %}
+  {% if token != "" %}
+  <section class="card border border-base-300 bg-base-100 shadow-sm"><div class="card-body gap-4 p-6">
+    <h2 class="text-xl font-semibold">Copy the token now</h2>
+    <p class="text-sm text-base-content/70">It is shown only this once. Anyone who has it can act as this agent, so keep it out of chats and code.</p>
+    <p class="rounded-box border border-base-300 p-4 break-all"><code id="agent-token">{{ token | e }}</code></p>
+    <p class="text-sm font-semibold">In Claude Code, for example:</p>
+    <p class="rounded-box border border-base-300 p-4 break-all text-sm"><code>claude mcp add --transport http {{ app_name | e }} {{ address | e }} --header "Authorization: Bearer {{ token | e }}"</code></p>
+  </div></section>
+  {% endif %}
+  <section class="card border border-base-300 bg-base-100 shadow-sm"><div class="card-body gap-4 p-6">
+    <h2 class="text-xl font-semibold">Add an agent</h2>
+    <form action="/account/agents" method="post" class="space-y-5">
+      {{ csrf_tag | safe }}
+      <label class="fieldset block space-y-2"><span class="fieldset-legend p-0">Name</span>
+        <input class="input w-full" type="text" name="name" maxlength="60" placeholder="Support assistant" autocomplete="off" required>
+      </label>
+      <button class="btn btn-primary" type="submit">Create agent</button>
+    </form>
+  </div></section>
+  <section class="card border border-base-300 bg-base-100 shadow-sm"><div class="card-body gap-4 p-6">
+    <h2 class="text-xl font-semibold">Your agents</h2>
+    {% if no_agents %}<p class="text-sm text-base-content/70">None yet. Nothing gets in at <code>{{ address | e }}</code> until you add one.</p>{% else %}
+    <p class="text-sm text-base-content/70 break-words">They connect to <code class="break-all">{{ address | e }}</code> with the header <code>Authorization: Bearer</code> and their token.</p>
+    <ul class="divide-y divide-base-300">
+      {% for agent in agents %}
+      <li class="flex flex-wrap items-center justify-between gap-3 py-5">
+        <div class="min-w-0"><p class="font-medium break-words">{{ agent.name | e }}</p><p class="mt-1 text-sm text-base-content/70">Token ends in {{ agent.hint | e }} · created {{ agent.created | e }} · {% if agent.used != "" %}last used {{ agent.used | e }}{% else %}never used{% endif %}</p></div>
+        <form action="/account/agents/{{ agent.id | e }}" method="post">
+          {{ csrf_tag | safe }}<input type="hidden" name="_method" value="delete"><button class="btn btn-sm btn-outline" type="submit" aria-label="Revoke {{ agent.name | e }}">Revoke</button>
+        </form>
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+    {% if revoked | length > 0 %}
+    <h3 class="text-sm font-semibold">Revoked</h3>
+    <ul class="space-y-2 text-sm text-base-content/70">
+      {% for agent in revoked %}<li class="break-words">{{ agent.name | e }}, ending in {{ agent.hint | e }}, on {{ agent.revoked | e }}</li>{% endfor %}
+    </ul>
+    {% endif %}
+  </div></section>
+</div>
+{% endblock %}

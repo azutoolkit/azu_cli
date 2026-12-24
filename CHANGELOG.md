@@ -4,6 +4,17 @@
 
 - Fixed: the generator previews of the MCP server work in a project with a built Nuxt console. They were refused because of
   the links in `frontend/node_modules` and the link `frontend/dist`, which a preview never copies.
+- Added: `azu new support --type agentic`: a web app that AI agents use for the people who sign in, with an MCP server at
+  `/mcp`, a page to add and revoke agents, durable runs, and a working example: an agent asks for a refund, a model assesses
+  it, the agent's person approves, and a run issues it once (no money moves). It needs Redis; in production the example
+  needs `AI_API_KEY`. `--no-example` leaves the refunds out.
+- Added: `azu generate agents`: that page and its table for a web project with `azu generate auth`. The app stores only the
+  digest of a token and shows the token once. It replaces the one `AGENT_TOKEN` of `azu generate mcp_tool`, which then opens
+  nothing; an edited `src/initializers/agents.cr` is left alone, and the command says what to change.
+- Fixed: the gate `azu generate mcp_tool` writes covered `/mcp` but not `/mcp/`, where the MCP server answers too: without a
+  token, anyone could list the tools there (the generated tools themselves still refused to run). In a project made with
+  0.3.0 or 0.3.1, set `PATHS = ["/mcp", "/mcp/", "/agent/"]` in `src/initializers/agents.cr`.
+- Fixed: the navigation of a new project marked `/account` as current on every page below it, also on one with a link of its own.
 
 ## v0.3.1
 

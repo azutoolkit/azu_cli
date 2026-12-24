@@ -13,7 +13,7 @@ module AzuCLI
             author: @author,
             email: @email,
             license: @license,
-            project_type: @project_type,
+            project_type: base_type,
             database: @database,
             test_framework: @test_framework,
             ci_setup: @ci_setup,
@@ -31,7 +31,8 @@ module AzuCLI
           Dir.mkdir_p(@project_name, 0o700)
           generator.render(@project_name, force: false, interactive: false, list: false, color: true)
           generator.render_frontend(@project_name)
-          AzuCLI::AgentFiles.new(@project_name, @module_name, @project_type).write(@project_name) if @agent_files
+          AzuCLI::AgentFiles.new(@project_name, @module_name, base_type, agents: agentic?).write(@project_name) if @agent_files
+          add_agentic_parts if agentic?
           File.chmod(@project_name, 0o755)
 
           # Remove JoobQ files if not included
@@ -48,6 +49,13 @@ module AzuCLI
             names = File.read_lines(env_file).compact_map { |line| line.split('=', 2).first.strip if line.includes?("_SECRET=") }
             task.finish(detail: ".env (0600)#{names.empty? ? "" : " · #{names.join(", ")}"}")
           end
+        end
+      end
+
+      # The generators read the project they write into, so they run inside it.
+      private def add_agentic_parts
+        Dir.cd(@project_name) do
+          AzuCLI::Generate::Agentic.new(@module_name, example: @include_example).render
         end
       end
 

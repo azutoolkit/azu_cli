@@ -26,7 +26,7 @@ module AzuCLI
         context = ProjectContext.new
         return Result.error("shard.yml not found: run 'azu agents:init' in the root of a project") unless context.project?
 
-        files = AgentFiles.new(context.name, context.module_name, context.kind, ENV["AZU_MCP_BINARY"]? || "azu-mcp")
+        files = AgentFiles.new(context.name, context.module_name, context.kind, ENV["AZU_MCP_BINARY"]? || "azu-mcp", agents: AzuCLI::Generate::Agents.installed?)
         kept = @force ? [] of String : files.existing(Dir.current, @mcp)
         written = @dry_run ? files.files(@mcp).keys - kept : files.write(Dir.current, @mcp, @force)
 

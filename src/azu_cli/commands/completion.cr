@@ -113,7 +113,7 @@ module AzuCLI
                       return 0
                       ;;
                   --type)
-                      COMPREPLY=( $(compgen -W "web api cli" -- ${cur}) )
+                      COMPREPLY=( $(compgen -W "web api cli agentic" -- ${cur}) )
                       return 0
                       ;;
                   *)
@@ -201,7 +201,7 @@ module AzuCLI
           complete -c azu -l force -d 'Force operation'
 
           # New command options
-          complete -c azu -n '__fish_seen_subcommand_from new' -l type -d 'Project type' -xa 'web api cli'
+          complete -c azu -n '__fish_seen_subcommand_from new' -l type -d 'Project type' -xa 'web api cli agentic'
           complete -c azu -n '__fish_seen_subcommand_from new' -l db -d 'Database' -xa 'postgresql mysql sqlite'
           complete -c azu -n '__fish_seen_subcommand_from new' -l no-git -d 'Skip git initialization'
           complete -c azu -n '__fish_seen_subcommand_from new' -l no-docker -d 'Skip docker support'

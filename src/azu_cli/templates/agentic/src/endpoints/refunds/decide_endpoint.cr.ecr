@@ -1,0 +1,53 @@
+module <%= app_module %>
+  # The person's answer to one refund.
+  struct Refunds::DecideEndpoint
+    include Azu::Endpoint(Refunds::DecideRequest, Azu::Response::Empty)
+    include SessionPrincipal
+
+    post "/refunds/:id/decision"
+
+    def call : Azu::Response::Empty
+      return redirect(to: "/login", status: 303) unless current_user
+      refund = ::Refund.find?(decide_request.id)
+      # A refund of someone else is not said to exist.
+      raise Azu::Response::NotFound.new("/refunds/#{decide_request.id}") unless refund && allowed?(refund, RefundPolicy, :show?)
+      authorize refund, RefundPolicy, :decide?
+
+      decide(refund)
+      redirect to: "/refunds", status: 303
+    end
+
+    # The run takes the answer first and the refund notes it after. So a crash in between loses nothing: the run goes on
+    # and marks the refund itself.
+    private def decide(refund : ::Refund) : Nil
+      flash = Session.session.flash
+      unless refund.status == "requested"
+        flash["error"] = "This refund was decided already"
+        return
+      end
+
+      begin
+        Azu::Runs.approve(refund.run_id, "confirm", principal: principal!, approve: decide_request.approve?)
+      rescue ex
+        Log.warn(exception: ex) { "The decision about refund #{refund.id} was not taken" }
+        flash["error"] = not_taken(refund)
+        return
+      end
+
+      if decide_request.approve?
+        ::Refund.move(refund.id!, from: ["requested"], to: "approved")
+        flash["notice"] = "The refund is approved"
+      else
+        # The run may have ended by now and closed it.
+        ::Refund.move(refund.id!, from: ["requested", "closed"], to: "declined")
+        flash["notice"] = "The refund is declined"
+      end
+    end
+
+    private def not_taken(refund : ::Refund) : String
+      return "This refund cannot be decided right now. Try again in a moment" unless RefundRun.over?(refund, principal!)
+      ::Refund.move(refund.id!, from: ["requested"], to: "closed")
+      "It is too late to decide this refund: it was closed and not issued"
+    end
+  end
+end

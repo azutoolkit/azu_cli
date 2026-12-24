@@ -19,6 +19,7 @@ module AzuCLI
           UI::Option.new("web", "web", "pages + JSON", "Endpoints that render Jinja pages and JSON, with Spark live views, sessions and CSRF."),
           UI::Option.new("api", "api", "JSON only", "Endpoints that answer JSON: no templates, no static files."),
           UI::Option.new("cli", "cli", "a command", "A command-line program: no server, no database setup."),
+          UI::Option.new("agentic", "agentic", "AI agents and approvals", "A web project where people sign in and add their AI agents, and a durable run waits for a person's approval. Needs Redis."),
         ], command.project_type)
         @database_step = UI::ChoiceStep.new("Database", "Where does CQL keep your data?", [
           UI::Option.new("sqlite", "SQLite", "a file, no server", "A file in the project: nothing to install or run."),
@@ -28,11 +29,11 @@ module AzuCLI
         @tests_step = UI::ChoiceStep.new("Tests", "Which test framework?", [
           UI::Option.new("spec", "spec", "Crystal's built-in"),
           UI::Option.new("minitest", "minitest", "minitest.cr"),
-        ], command.test_framework)
+        ], command.test_framework, skip: -> { agentic? })
         @jobs_step = UI::ChoiceStep.new("Jobs", "Background jobs?", [
           UI::Option.new("joobq", "JoobQ", "Redis-backed queues", "Adds config/jobs.yml, an initializer and src/worker.cr; run workers with azu jobs:worker."),
           UI::Option.new("none", "None", "no queue"),
-        ], command.include_joobq ? "joobq" : "none", skip: -> { cli? })
+        ], command.include_joobq ? "joobq" : "none", skip: -> { cli? || agentic? })
         @extras_step = UI::ToggleStep.new("Extras", "Space switches an option on or off", [
           UI::Toggle.new("docker", "Docker", "Dockerfile (web, api)", command.docker_support),
           UI::Toggle.new("ci", "GitHub Actions", "CI workflow", command.ci_setup != "None"),
@@ -47,6 +48,11 @@ module AzuCLI
         @type_step.value == "cli"
       end
 
+      # Its runs need JoobQ and its specs are written for `spec`, so the wizard asks about neither.
+      private def agentic? : Bool
+        @type_step.value == "agentic"
+      end
+
       # Copies the answers onto the command.
       def apply : Nil
         @command.module_name = @module_step.value
@@ -55,8 +61,8 @@ module AzuCLI
         @command.license = @license_step.value
         @command.project_type = @type_step.value
         @command.database = cli? ? "sqlite" : @database_step.value
-        @command.test_framework = @tests_step.value
-        @command.include_joobq = !cli? && @jobs_step.value == "joobq"
+        @command.test_framework = agentic? ? "spec" : @tests_step.value
+        @command.include_joobq = agentic? || (!cli? && @jobs_step.value == "joobq")
         @command.docker_support = !cli? && @extras_step.on?("docker")
         @command.ci_setup = @extras_step.on?("ci") ? "GitHub Actions" : "None"
         @command.git_init = @extras_step.on?("git")

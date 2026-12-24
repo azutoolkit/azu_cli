@@ -17,8 +17,8 @@ end
 describe AzuCLI::AgentFiles do
   it "names only commands and options the CLI has" do
     registry = AzuCLI::CLI.new.registry
-    %w[web api cli].each do |kind|
-      calls = azu_calls(AzuCLI::AgentFiles.new("blog", "Blog", kind).agents_md)
+    {"web" => false, "api" => false, "cli" => false, "web with agents" => true}.each do |kind, agents|
+      calls = azu_calls(AzuCLI::AgentFiles.new("blog", "Blog", kind.split.first, agents: agents).agents_md)
       calls.should_not be_empty
       calls.each do |call|
         command_class = registry[call.first]? || fail "AGENTS.md (#{kind}) names 'azu #{call.first}', which is not registered"

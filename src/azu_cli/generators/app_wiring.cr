@@ -104,6 +104,12 @@ module AzuCLI
         changed << path
       end
 
+      # Writes *content* over *path*, for a caller that knows what is there.
+      def replace(path : String, content : String) : Nil
+        File.write(absolute(path), content)
+        changed << path unless changed.includes?(path)
+      end
+
       # The block gets the file's text and gives the new one, the same one (nothing to do) or nil (no line to edit at).
       private def edit(path : String?, help : String, & : String -> String?) : Nil
         unless path && File.exists?(absolute(path))

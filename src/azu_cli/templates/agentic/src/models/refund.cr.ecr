@@ -1,0 +1,47 @@
+require "cql"
+
+# A refund an agent asked for. `status` goes from requested to approved to issued, or ends as declined (its person said
+# no) or closed (nobody answered in time, or it could not be issued).
+class Refund
+  include CQL::ActiveRecord::Model(Int64)
+  db_context <%= database %>, :refunds
+
+  # The person the agent works for, who decides.
+  property user_id : Int64
+  # The agent's name when it asked.
+  property agent : String
+  property order_number : String
+  property amount_cents : Int64
+  property reason : String
+  property status : String
+  # Its durable run. Not made from the id: ids start again when the database is reset, and Redis still has the old runs.
+  property run_id : String
+  # What a model wrote about the reason: nil until it was asked, empty when it gave no answer.
+  property assessment : String?
+  property concern : String?
+  property created_at : Time?
+  property updated_at : Time?
+
+  belongs_to :user, User, foreign_key: :user_id
+
+  def initialize(@user_id : Int64, @agent : String, @order_number : String, @amount_cents : Int64, @reason : String, @status : String = "requested", @run_id : String = "refund-#{Random::Secure.hex(8)}", @assessment : String? = nil, @concern : String? = nil)
+  end
+
+  # Moves refund *id* from one of the *from* states to *to*; false when it is in none of them. One UPDATE that names the
+  # old state, so of two that try at the same time one wins.
+  def self.move(id : Int64, from : Array(String), to : String) : Bool
+    from.any? do |status|
+      update_by({:id => id, :status => status} of Symbol => DB::Any,
+        {:status => to, :updated_at => Time.utc} of Symbol => DB::Any).rows_affected == 1
+    end
+  end
+
+  def self.assess(id : Int64, assessment : String, concern : String?) : Nil
+    update_by({:id => id} of Symbol => DB::Any,
+      {:assessment => assessment, :concern => concern, :updated_at => Time.utc} of Symbol => DB::Any)
+  end
+
+  def amount : String
+    "#{amount_cents // 100}.#{(amount_cents % 100).to_s.rjust(2, '0')}"
+  end
+end

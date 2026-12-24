@@ -29,6 +29,7 @@ azu new blog                 # the wizard on a terminal
 azu new blog --yes           # no prompts: the defaults
 azu new shop --type api --db postgresql --yes
 azu new file_tool --type cli --yes
+azu new support --type agentic --yes
 ```
 
 For a web or API app, the next steps are:
@@ -56,6 +57,18 @@ JSON endpoints. The main file is `src/api.cr`; `--api` is shorthand for `--type 
 ```bash
 azu new shop --api --yes
 ```
+{% endtab %}
+
+{% tab title="agentic" %}
+A web app that AI agents use for the people who sign in: accounts, a page where a person adds and revokes their agents, an
+MCP server at `/mcp`, durable runs, and a working example in which an agent asks for a refund and its person approves it.
+
+```bash
+azu new support --type agentic --yes
+```
+
+It needs Redis. `--no-example` leaves out the refunds; `--no-joobq`, `--test minitest` and the Inertia frontends are refused.
+Afterwards it is a web project like any other. See [An app AI agents use](../getting-started/agentic-app.md).
 {% endtab %}
 
 {% tab title="cli" %}
@@ -94,7 +107,7 @@ azu new shop --db mysql --yes
 
 | Option | Meaning | Default |
 | --- | --- | --- |
-| `--type TYPE` | `web`, `api` or `cli` | `web` |
+| `--type TYPE` | `web`, `api`, `cli` or `agentic` | `web` |
 | `--api` | Shorthand for `--type api` | off |
 | `--db DATABASE` | `sqlite`, `postgresql` or `mysql` | `sqlite` |
 | `--test TEST` | `spec` or `minitest` | `spec` |
@@ -102,8 +115,8 @@ azu new shop --db mysql --yes
 | `--docker`, `--no-docker` | `Dockerfile` and `.dockerignore` (web and api only) | off |
 | `--ci CI`, `--no-ci` | `"GitHub Actions"` or `"None"` | `GitHub Actions` |
 | `--git`, `--no-git` | `git init` and a first commit | on |
-| `--example`, `--no-example` | Example code (for web and api it only changes the `tasks` target in `shard.yml`) | on |
-| `--joobq`, `--no-joobq` | JoobQ background jobs (web and api only) | on |
+| `--example`, `--no-example` | Example code (for web and api it only changes the `tasks` target in `shard.yml`; for agentic, the refunds) | on |
+| `--joobq`, `--no-joobq` | JoobQ background jobs (web and api; agentic always has them) | on |
 | `--name NAME` | Project name; the positional argument works too | none |
 | `--module MODULE` | Module name | from the name: `my_app` becomes `MyApp` |
 | `--author`, `--email` | Written to `shard.yml` and `LICENSE` | your git config |
@@ -196,7 +209,7 @@ Don't commit `.env`. It holds the generated `CSRF_SECRET`, it is git-ignored and
 
 <summary>The wizard</summary>
 
-The wizard asks for the module, author, email, license, type, database, test framework, jobs and extras (Docker, GitHub Actions, git, example code). Steps that do not apply are skipped: a cli project has no database or jobs step. The review screen checks that `crystal`, `shards` and `git` are on the `PATH`, and prints the same choices as one `azu new … --yes` line.
+The wizard asks for the module, author, email, license, type, database, test framework, jobs and extras (Docker, GitHub Actions, git, example code). Steps that do not apply are skipped: a cli project has no database or jobs step, an agentic one no tests or jobs step. The review screen checks that `crystal`, `shards` and `git` are on the `PATH`, and prints the same choices as one `azu new … --yes` line.
 
 Keys: arrows (or `j` and `k`) move, Space toggles, Enter goes on, Shift-Tab goes back, Esc cancels. Esc writes nothing.
 

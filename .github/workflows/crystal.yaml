@@ -190,6 +190,49 @@ jobs:
           E2E_REDIS_URL: redis://redis:6379
         run: E2E_DB=${{ matrix.db }} scripts/e2e_generated_app.sh ${{ matrix.type }}
 
+  agentic-app:
+    name: generated agentic app (${{ matrix.db }})
+    needs: cli
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        db: [sqlite, postgresql]
+    container:
+      image: crystallang/crystal:1.22.1
+    services:
+      redis:
+        image: redis:7
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    # Link the generated project with lld, as its own CI workflow does (binutils 2.46 in this image overflows the
+    # symbol version index past 32767 exported Crystal symbols).
+    env:
+      CC: cc -fuse-ld=lld
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install system dependencies
+        run: |
+          apt-get update
+          apt-get install -y libevent-dev libssl-dev libxml2-dev libyaml-dev libgmp-dev lld libsqlite3-dev postgresql-client python3
+      - uses: actions/download-artifact@v4
+        with:
+          name: azu-cli-1.22.1
+          path: bin
+      - run: chmod +x bin/azu
+      # A person signs up and adds an agent; the agent asks for refunds over MCP; the person decides; a worker issues them.
+      - name: Generate the project and take refunds through its server and worker
+        env:
+          E2E_DB: ${{ matrix.db }}
+          E2E_REDIS_URL: redis://redis:6379/0
+          DATABASE_URL: ${{ matrix.db == 'postgresql' && 'postgres://postgres:postgres@postgres:5432/e2e_desk_development' || '' }}
+        run: python3 scripts/e2e_agentic_app.py
+
   generators:
     name: all generators (web and api)
     needs: cli
@@ -468,7 +511,7 @@ jobs:
   # A job the diff skipped does not hold it back.
   ci-passed:
     name: ci-passed
-    needs: [changes, cli, build, generated-app, generators, joobq-adapter, jobs-commands, spark-browser, browser-app, docker-app, frontend-app, update]
+    needs: [changes, cli, build, generated-app, agentic-app, generators, joobq-adapter, jobs-commands, spark-browser, browser-app, docker-app, frontend-app, update]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -491,6 +534,7 @@ jobs:
       - cli
       - build
       - generated-app
+      - agentic-app
       - generators
       - joobq-adapter
       - jobs-commands

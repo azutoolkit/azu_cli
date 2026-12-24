@@ -46,7 +46,7 @@ module AzuCLI
       end
 
       def examples : Array(String)
-        ["azu new blog", "azu new shop --frontend inertia-react --yes", "azu new shop_api --type api --db postgresql --yes", "azu new tool --type cli --no-git --yes --json"]
+        ["azu new blog", "azu new shop --frontend inertia-react --yes", "azu new shop_api --type api --db postgresql --yes", "azu new support --type agentic --yes", "azu new tool --type cli --no-git --yes --json"]
       end
 
       def execute : Result
@@ -118,7 +118,7 @@ module AzuCLI
         parser.on("--author AUTHOR", "Author name") { |author| @author = author }
         parser.on("--email EMAIL", "Author email") { |email| @email = email }
         parser.on("--license LICENSE", "License (MIT, Apache-2.0, GPL-3.0, etc.)") { |license| @license = license }
-        parser.on("--type TYPE", "Project type (web, api, cli) [default: web]") { |type| @project_type = type }
+        parser.on("--type TYPE", "Project type (web, api, cli, agentic) [default: web]") { |type| @project_type = type }
         parser.on("--api", "Create API project (shorthand for --type api)") { @project_type = "api" }
         parser.on("--db DATABASE", "Database adapter (postgresql, mysql, sqlite) [default: sqlite]") { |db| @database = db }
         parser.on("--test TEST", "Test framework (spec, minitest) [default: spec]") { |test| @test_framework = test }
@@ -193,6 +193,8 @@ module AzuCLI
           "endpoint"
         when "api"
           "API endpoint"
+        when "agentic"
+          "refunds: an agent asks, a person approves"
         when "cli"
           "command"
         else
@@ -249,7 +251,9 @@ module AzuCLI
         true
       end
 
-      PROJECT_TYPES = ["web", "api", "cli"]
+      # agentic is a web project with sign-in, agents and durable runs in it: a start, not a kind of its own. Every other
+      # command takes the finished project for the web project it is.
+      PROJECT_TYPES = ["web", "api", "cli", "agentic"]
       # The adapters Generate::Project knows, with the aliases it accepts
       DATABASES = ["sqlite", "sqlite3", "postgresql", "postgres", "pg", "mysql"]
 
@@ -266,14 +270,36 @@ module AzuCLI
         unless AzuCLI::Generate::Frontend::KINDS.includes?(@frontend)
           return "Unknown frontend '#{@frontend}'. Choose one of: #{AzuCLI::Generate::Frontend::KINDS.join(", ")}."
         end
+        return agentic_error if @project_type == "agentic"
         if @frontend != AzuCLI::Generate::Frontend::DEFAULT && @project_type != "web"
           return "--frontend #{@frontend} is for web projects; a #{@project_type} project renders no pages."
         end
         "--docker is for web and api projects; a cli project has no server to run in a container." if @docker_support && @project_type == "cli"
       end
 
+      private def agentic_error : String?
+        return "An agentic project keeps its runs in JoobQ: leave out --no-joobq." unless @include_joobq
+        if @frontend.starts_with?("inertia")
+          return "The pages of an agentic project are Jinja templates: use --frontend tailwind or vite."
+        end
+        taken = @include_example ? %w[Agent User Refund] : %w[Agent User]
+        if taken.includes?(@module_name)
+          return "An agentic project has a model #{@module_name}, so its module needs another name: choose one with --module."
+        end
+        "The specs of an agentic project are written for Crystal's spec: leave out --test #{@test_framework}." unless @test_framework == "spec"
+      end
+
+      def agentic? : Bool
+        @project_type == "agentic"
+      end
+
+      # The type the generators know: agentic adds to a web project.
+      def base_type : String
+        agentic? ? "web" : @project_type
+      end
+
       def main_file : String
-        case @project_type
+        case base_type
         when "web"
           "server.cr"
         when "api"
@@ -292,10 +318,12 @@ module AzuCLI
 
         url = "http://localhost:#{AzuCLI::Config::Ports::DEV_SERVER}"
         steps = ["cd #{@project_name}", "azu db:setup"]
+        steps.unshift("Start Redis: redis-server") if agentic?
         # A Vite frontend has no committed build: `azu dev` runs Vite beside the app once the packages are installed.
         steps += @frontend == AzuCLI::Generate::Frontend::DEFAULT ? ["azu serve"] : ["npm install", "azu dev"]
         steps << (@project_type == "api" ? "Test: curl #{url}/health" : "Visit: #{url}")
-        steps << "Start background workers: azu jobs:worker" if @include_joobq
+        steps << "#{agentic? ? "In another terminal" : "Start background workers"}: azu jobs:worker" if @include_joobq
+        steps << "Sign up, then add an agent: #{url}/account/agents" if agentic?
         steps
       end
 
@@ -317,7 +345,7 @@ module AzuCLI
         end
         database_hint.try { |hint| lines << [UI::Seg["  ▲ #{hint}", UI::Token::Amber]] }
 
-        if @include_joobq && (@project_type == "web" || @project_type == "api")
+        if @include_joobq && (base_type == "web" || base_type == "api")
           lines << [] of UI::Seg
           lines << [UI::Seg["JoobQ  ", UI::Token::Purple], UI::Seg["config/jobs.yml · src/initializers/joobq.cr · src/worker.cr", UI::Token::Muted]]
           lines << [UI::Seg["       azu generate job <name> [params]", UI::Token::Muted]]

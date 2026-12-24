@@ -18,6 +18,8 @@ module AzuCLI
       property table_name_for_template : String
       property file_stem : String
       property id_type : String
+      # Further lines of the table block, for what a field cannot say (an index over two columns).
+      property table_options = [] of String
 
       # `table` names the table when the generator knows it; otherwise it is read from the migration name.
       def initialize(@name : String, @attributes : Hash(String, String), @timestamps : Bool = true, @id_type : String = "Int64", table : String? = nil)
@@ -39,6 +41,7 @@ module AzuCLI
         lines = ["#{prefix}table :#{table_name} do", "  primary :id, #{@id_type}, auto_increment: true"]
         fields.each { |field| lines << "  #{field.column}" }
         lines << "  timestamps" if @timestamps
+        table_options.each { |option| lines << "  #{option}" }
         fields.each { |field| field.foreign_key.try { |foreign_key| lines << "  #{foreign_key}" } }
         lines << "end"
         lines.map { |line| "#{indent}#{line}" }.join("\n")

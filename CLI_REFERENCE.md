@@ -26,7 +26,7 @@ Create a new Azu project
 | `--author AUTHOR` | Author name |
 | `--email EMAIL` | Author email |
 | `--license LICENSE` | License (MIT, Apache-2.0, GPL-3.0, etc.) |
-| `--type TYPE` | Project type (web, api, cli) [default: web] |
+| `--type TYPE` | Project type (web, api, cli, agentic) [default: web] |
 | `--api` | Create API project (shorthand for --type api) |
 | `--db DATABASE` | Database adapter (postgresql, mysql, sqlite) [default: sqlite] |
 | `--test TEST` | Test framework (spec, minitest) [default: spec] |
@@ -48,6 +48,7 @@ Create a new Azu project
 azu new blog
 azu new shop --frontend inertia-react --yes
 azu new shop_api --type api --db postgresql --yes
+azu new support --type agentic --yes
 azu new tool --type cli --no-git --yes --json
 ```
 
@@ -247,6 +248,7 @@ azu undo --list
 | `feature <name> [--percentage N]` | Feature flag defined in src/initializers/features.cr | `azu generate feature new_checkout --percentage 10` |
 | `policy <name> [questions] [--owner COLUMN]` | Azu::Policy: who may do what with one record; no until a rule is written | `azu generate policy Post update destroy --owner user_id` |
 | `mcp_tool <name> [argument:type] [--read-only]` (mcp-tool) | Endpoint AI agents call as an MCP tool, behind a token | `azu generate mcp_tool SearchPosts query:string --read-only` |
+| `agents` | Page where a signed-in person creates and revokes their AI agents (web projects with auth) | `azu generate agents` |
 | `ai <name> [field:type]` | Question to a model with a checked answer (azu/ai) | `azu generate ai TicketTriage severity:int32 summary:string` |
 | `run <name> [step] [step:approval]` | Durable run of several steps that can wait for a person (azu/runs) | `azu generate run Refund prepare confirm:approval issue` |
 | `job <name> [param:type]` | JoobQ background job | `azu generate job EmailNotification user_id:int32 template:string` |

@@ -26,6 +26,7 @@ RECIPES = {
     "README.md": (WEB, [["generate", "scaffold", "post", "title:string", "body:text", "published:bool"]], False),
     "api-resource.md": (API, [["generate", "api_resource", "Article", "title:string", "body:text"]], False),
     "ai.md": (WEB, [["generate", "ai", "TicketTriage", "severity:int32", "summary:string"]], False),
+    "agents.md": (WEB, [["generate", "auth"], ["generate", "agents"]], False),
     "auth.md": (WEB, [["generate", "auth"]], False),
     "channel.md": (WEB, [["generate", "channel", "Chat"]], False),
     "component.md": (WEB, [["generate", "component", "UserCard", "name:string", "age:int32", "active:bool", "tags:array"]], False),

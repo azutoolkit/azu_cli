@@ -45,6 +45,11 @@ module AzuCLI
       end
 
       protected def wire(wiring : AppWiring) : Nil
+        AI.install(wiring)
+      end
+
+      # The model client in the app: its initializer, `src/ai` and the settings it reads.
+      def self.install(wiring : AppWiring) : Nil
         wiring.file(INITIALIZER, initializer_source)
         wiring.require_directory("ai", before: %w[services components endpoints])
         wiring.document_setting("AI_API_KEY", SETTINGS)
@@ -111,7 +116,7 @@ module AzuCLI
         end
       end
 
-      def initializer_source : String
+      def self.initializer_source : String
         <<-CRYSTAL
           # The model the app asks: AI_PROVIDER (anthropic by default), AI_API_KEY and AI_MODEL, from the environment or the
           # git-ignored .env. In production the app does not boot without a key. In specs nothing is asked: use

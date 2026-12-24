@@ -1,0 +1,14 @@
+module <%= app_module %>
+  struct Refunds::DecideRequest
+    include Azu::Request
+
+    getter id : Int64
+    getter decision : String
+
+    validate decision, in: ["approve", "decline"]
+
+    def approve? : Bool
+      decision == "approve"
+    end
+  end
+end

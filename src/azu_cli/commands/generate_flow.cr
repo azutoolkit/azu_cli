@@ -24,6 +24,7 @@ module AzuCLI
         {"channel", "WebSocket channel", "chat"},
         {"policy", "who may do what with a record", "post update destroy --owner user_id"},
         {"mcp_tool", "endpoint AI agents call", "search_posts query:string --read-only"},
+        {"agents", "a person's own AI agents", ""},
         {"ai", "question to a model", "ticket_triage summary:string"},
         {"run", "durable run of steps", "refund prepare confirm:approval issue"},
         {"job", "JoobQ job", "publish_post post_id:int64"},
