@@ -173,7 +173,7 @@ class CreatePosts < CQL::Migration(20261027205952_i64)
     create_table :posts do
       primary :id, Int64, auto_increment: true
       text :title
-      text :body, sql_type: :text
+      text :body
       boolean :published, default: false
       timestamps
     end

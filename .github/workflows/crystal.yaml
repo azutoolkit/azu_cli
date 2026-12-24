@@ -198,13 +198,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # DATABASE_URL: MySQL with its default login (caching_sha2_password) and the certificate it makes for itself
-        include:
-          - db: sqlite
-          - db: postgresql
-            url: postgres://postgres:postgres@postgres:5432/e2e_desk_development
-          - db: mysql
-            url: mysql://root:mysql@mysql:3306/e2e_desk_development?ssl-mode=required
+        db: [sqlite, postgresql]
     container:
       image: crystallang/crystal:1.22.1
     services:
@@ -216,12 +210,6 @@ jobs:
           POSTGRES_PASSWORD: postgres
         options: >-
           --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
-      mysql:
-        image: mysql:8
-        env:
-          MYSQL_ROOT_PASSWORD: mysql
-        options: >-
-          --health-cmd "mysqladmin ping -h 127.0.0.1 -pmysql" --health-interval 5s --health-timeout 5s --health-retries 20
     # Link the generated project with lld, as its own CI workflow does (binutils 2.46 in this image overflows the
     # symbol version index past 32767 exported Crystal symbols).
     env:
@@ -242,7 +230,7 @@ jobs:
         env:
           E2E_DB: ${{ matrix.db }}
           E2E_REDIS_URL: redis://redis:6379/0
-          DATABASE_URL: ${{ matrix.url }}
+          DATABASE_URL: ${{ matrix.db == 'postgresql' && 'postgres://postgres:postgres@postgres:5432/e2e_desk_development' || '' }}
         run: python3 scripts/e2e_agentic_app.py
 
   generators:

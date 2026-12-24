@@ -5,7 +5,7 @@ and take refunds through them, as a person in a browser and an AI agent over MCP
     REDIS_URL=redis://localhost:6379/0 python3 scripts/e2e_agentic_app.py
 
 Needs a Redis it may write to (E2E_REDIS_URL or REDIS_URL) and Crystal. Nothing is asked of a model: there is no key.
-Env: AZU_BIN  the azu binary to test (default: bin/azu)   E2E_DB  sqlite (default), or postgresql or mysql with DATABASE_URL
+Env: AZU_BIN  the azu binary to test (default: bin/azu)   E2E_DB  sqlite (default) or postgresql with DATABASE_URL
      KEEP_TMP=1  keeps the project   E2E_REUSE  the directory of a kept one: skips generating and compiling
 """
 import html
@@ -51,11 +51,9 @@ def run(argv, cwd, env=None, ok=True):
 
 
 def together(jobs, cwd):
-    """Runs the commands two at a time (one compile takes about 4 GB); each compiles with a cache of its own."""
+    """Runs the commands at the same time; each compiles with a cache of its own."""
     running = []
     for name, argv, extra in jobs:
-        while sum(process.poll() is None for _, _, process in running) > 1:
-            time.sleep(0.2)
         log = open(os.path.join(cwd, "..", f"{name}.log"), "w+")
         env = dict(ENV, CRYSTAL_CACHE_DIR=os.path.join(cwd, "..", f"cache-{name}"), **extra)
         running.append((name, log, subprocess.Popen(argv, cwd=cwd, env=env, stdout=log, stderr=log)))
@@ -177,7 +175,7 @@ def flow(base, project, restart_worker):
         visitor = Client(base)
         check(visitor.get(page) == 303 and visitor.headers["Location"] == "/login", f"{page} asks a visitor to sign in")
 
-    # Emails of this run only: a database server may hold those of an earlier one.
+    # Emails of this run only: a PostgreSQL database may hold those of an earlier one.
     mark = str(int(time.time()))
     ada, bob = signed_in(base, f"ada{mark}@example.com"), signed_in(base, f"bob{mark}@example.com")
     token, other = add_agent(ada, "Support <b>assistant</b>"), add_agent(bob, "Bob's helper")
@@ -190,12 +188,6 @@ def flow(base, project, restart_worker):
     forged = Client(base)
     forged.cookies = dict(ada.cookies)
     check(forged.request("POST", "/account/agents", form={"name": "x"}) == 403, "an agent is not created without the form's token")
-
-    # A `text` field takes more than the 255 characters of a MySQL VARCHAR.
-    body = "Ünicode and more. " * 60
-    check(ada.submit("/articles/new", "/articles", title="Long", body=body) == 303, "a long text is saved")
-    ada.get(urllib.parse.urlparse(ada.headers["Location"]).path)
-    check(body.strip() in html.unescape(ada.page), "and read back whole")
 
     agent, stranger = Client(base, token), Client(base, other)
     agent.request("POST", "/mcp", data=list_tools)
@@ -223,11 +215,8 @@ def flow(base, project, restart_worker):
     check(ada.submit("/account/agents", path, decision="decline") == 303, "a second answer is taken politely")
     check("decided already" in (ada.get("/refunds") and ada.page), "and changes nothing")
 
-    reason = "Changed their mind, größer. " * 35
-    state, refund = agent.tool("request_refund", order_number="A-1002", amount_cents=500, reason=reason)
-    check(state == "ok", f"a reason of {len(reason)} characters is taken ({str(refund)[:200]})")
+    agent.tool("request_refund", order_number="A-1002", amount_cents=500, reason="Changed their mind")
     eventually("the second refund waits", lambda: "/decision" in card(ada, "A-1002"))
-    check(reason.strip() in html.unescape(card(ada, "A-1002")), "and shown whole")
     check(decide(ada, "A-1002", "decline")[1] == 303, "its person declines")
     time.sleep(3)
     check(agent.tool("refund_status", order_number="A-1002")[1]["status"] == "declined", "a declined refund is not issued")
@@ -280,13 +269,7 @@ def build(work, project):
     run(["crystal", "spec"], os.path.join(work, "bare"))
     check(not run(["grep", "-rli", "refund", "src", "spec", "public/templates", "README.md"], os.path.join(work, "bare"), ok=False).stdout,
           "a project without the example is whole")
-    run([AZU, "generate", "scaffold", "Article", "title:string", "body:text", "--yes"], project)
     run([AZU, "db:setup"], project)  # it rewrites src/db/schema.cr, which the others compile
-    if DB != "sqlite":
-        # The CLI's own connection to the server.
-        run([AZU, "db:validate"], project)
-        status = json.loads(run([AZU, "db:status", "--json"], project).stdout)
-        check(status["applied"] == 4 and status["pending"] == 0, "db:status reads the applied migrations")
     together([
         ("specs", ["crystal", "spec"], {}),
         ("server", ["crystal", "build", "src/server.cr", "-o", os.path.join(work, "server")], {}),

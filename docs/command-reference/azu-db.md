@@ -41,7 +41,7 @@ The first of these that is set wins:
 
 | Source                                                       | Used for                                            |
 | ------------------------------------------------------------ | --------------------------------------------------- |
-| `DATABASE_URL`                                               | The whole connection. Its path is the database name; its options (`?sslmode=...` on PostgreSQL, `?ssl-mode=...` on MySQL) apply to every `db:` command |
+| `DATABASE_URL`                                               | The whole connection. Its path is the database name |
 | `AZU_DATABASE_URL`                                           | The same, when `DATABASE_URL` is not set            |
 | `AZU_DB_HOST`, `AZU_DB_PORT`, `AZU_DB_USER`, `AZU_DB_PASSWORD`, `AZU_DB_NAME` | The parts, when no URL is set. `DATABASE_NAME`, `DATABASE_USER` and `DATABASE_PASSWORD` are read as fallbacks |
 | `AZU_DB_ADAPTER`                                             | The adapter. Without it, the driver in `shard.yml` decides (`pg`, then `sqlite3` or `mysql`) |

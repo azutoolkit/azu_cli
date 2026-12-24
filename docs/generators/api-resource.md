@@ -215,7 +215,7 @@ class CreateArticles < CQL::Migration(20261027210011_i64)
     create_table :articles do
       primary :id, Int64, auto_increment: true
       text :title
-      text :body, sql_type: :text
+      text :body
       timestamps
     end
   end

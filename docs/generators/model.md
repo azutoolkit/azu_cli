@@ -65,8 +65,7 @@ azu g model post title:string --skip-tests          # no migration; you write it
 
 | Type                 | Crystal type | Column                                      |
 | -------------------- | ------------ | ------------------------------------------- |
-| `string`             | `String`     | `text :name`: up to 255 characters on MySQL, any length on the others |
-| `text`               | `String`     | `text :name, sql_type: :text`: long text on every database. With `:unique` or `:index` it is the column of `string`, since MySQL cannot index a whole text |
+| `string`, `text`     | `String`     | `text :name`                                |
 | `int32`, `integer`   | `Int32`      | `column :name, Int32`                       |
 | `int64`              | `Int64`      | `column :name, Int64`                       |
 | `float32`            | `Float32`    | `column :name, Float32`                     |
@@ -138,7 +137,7 @@ class CreatePosts < CQL::Migration(20261027120000_i64)
     create_table :posts do
       primary :id, Int64, auto_increment: true
       text :title
-      text :body, sql_type: :text
+      text :body
       boolean :published, default: false
       timestamps
     end

@@ -160,7 +160,7 @@ module AzuCLI
         when "postgresql", "postgres", "pg"
           %(postgresql://localhost/#{@project}_\#{ENV["CRYSTAL_ENV"]? || "development"})
         when "mysql"
-          %(mysql://root@localhost/#{@project}_\#{ENV["CRYSTAL_ENV"]? || "development"}?ssl-mode=required)
+          %(mysql://localhost/#{@project}_\#{ENV["CRYSTAL_ENV"]? || "development"})
         when "sqlite", "sqlite3"
           %(sqlite3://./db/#{@project}_\#{ENV["CRYSTAL_ENV"]? || "development"}.db)
         else

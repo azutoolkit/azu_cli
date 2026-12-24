@@ -85,8 +85,9 @@ module AzuCLI
           # Test basic read permission
           query_database("SELECT 1") { }
 
-          # Test write permission: a temporary table, which is gone with the connection
-          execute_on_database("CREATE TEMPORARY TABLE _azu_validation_test (id INT)")
+          # Test write permission (create a temporary table)
+          execute_on_database("CREATE TEMP TABLE _azu_validation_test (id INT)")
+          execute_on_database("DROP TABLE _azu_validation_test")
 
           true
         rescue ex
