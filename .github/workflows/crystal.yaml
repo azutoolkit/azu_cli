@@ -549,7 +549,11 @@ jobs:
       - name: Build (macOS)
         if: runner.os == 'macOS'
         run: |
-          brew install crystal openssl@3 libyaml pcre2 bdw-gc
+          archive=crystal-1.22.3-1-darwin-universal.tar.gz
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/$archive" "https://github.com/crystal-lang/crystal/releases/download/1.22.3/$archive"
+          echo "a37341e3caca06790bd89447e0c264d9f0d9824e0eae050e35bdebb027796433  $RUNNER_TEMP/$archive" | shasum -a 256 -c -
+          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP"
+          export PATH="$RUNNER_TEMP/crystal-1.22.3-1/bin:$RUNNER_TEMP/crystal-1.22.3-1/embedded/bin:$PATH"
           scripts/build_release_binary.sh dist "${RELEASE_TAG#v}"
       - uses: actions/upload-artifact@v4
         with:

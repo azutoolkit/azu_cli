@@ -6,7 +6,8 @@
 # Usage: scripts/build_release_binary.sh OUT [VERSION]     VERSION: fail unless the binary says it is this one
 #
 # Linux: run it in crystallang/crystal:<version>-alpine, whose musl and static libraries make a binary for every
-# distribution. macOS: it needs Homebrew's crystal, openssl@3, libyaml, pcre2 and bdw-gc.
+# distribution. macOS: Crystal's own archive (crystal-<version>-darwin-universal.tar.gz, which brings static libraries;
+# Homebrew has no Crystal for Intel any more) and Homebrew's openssl@3.
 set -eu
 
 out=${1:?usage: $0 OUT [VERSION]}
@@ -35,8 +36,14 @@ if [ "$os" = linux ]; then
   linked=$(readelf -d "$work/azu" | grep NEEDED || true)
 else
   # The linker takes the first directory that has a library, and there is no .dylib in this one.
-  for formula in openssl@3 libyaml pcre2 bdw-gc; do
-    ln -s "$(brew --prefix "$formula")"/lib/*.a "$work/static/"
+  for library in ssl crypto; do
+    ln -s "$(brew --prefix openssl@3)/lib/lib$library.a" "$work/static/"
+  done
+  for library in gc pcre2-8 yaml; do
+    ln -s "$(crystal env CRYSTAL_LIBRARY_PATH | tr : '\n' | tail -n 1)/lib$library.a" "$work/static/"
+  done
+  for file in "$work"/static/*.a; do
+    [ -f "$file" ] || { echo "no static library at $(readlink "$file")" >&2; exit 1; }
   done
   crystal build src/azu_cli.cr -o "$work/azu" --no-debug --link-flags "-L$work/static"
   linked=$(otool -L "$work/azu" | tail -n +2 | grep -vE '^[[:space:]]+(/usr/lib/|/System/)' || true)
