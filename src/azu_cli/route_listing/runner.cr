@@ -4,7 +4,7 @@ require "./entry"
 module AzuCLI
   module RouteListing
     # Asks the application for its routes: compiles and runs a small script that requires the app (without
-    # starting its server) and prints `Router#route_info` as JSON. A script has to be compiled because the
+    # starting its server) and prints `Router#route_table` as JSON. A script has to be compiled because the
     # routes only exist once the application's code is loaded.
     class Runner
       MARKER = "AZU_ROUTES_JSON:"
@@ -17,7 +17,8 @@ module AzuCLI
       def initialize(@app_file : String)
       end
 
-      # The script. `Router#route_info` knows the method, the path and the endpoint class; the request
+      # The script. `Router#route_table` knows the method, the path and the endpoint class, also of mounted apps (an
+      # Azu without it has `route_info`, which lists a mount instead of what is mounted); the request
       # and response types are the type arguments of the `Azu::Endpoint(Request, Response)` each endpoint includes,
       # collected at compile time.
       def script : String
@@ -34,9 +35,15 @@ module AzuCLI
             {% end %}
           {% end %}
 
-          routes = Azu::CONFIG.router.route_info.map do |route|
-            request, response = ENDPOINT_TYPES[route["handler"]]? || {"", ""}
-            {method: route["method"], path: route["path"], endpoint: route["handler"], request: request, response: response}
+          router = Azu::CONFIG.router
+          found = if router.responds_to?(:route_table)
+                    router.route_table.map { |route| {route.method.to_s.upcase, route.pattern, route.handler} }
+                  else
+                    router.route_info.map { |route| {route["method"], route["path"], route["handler"]} }
+                  end
+          routes = found.map do |(method, path, endpoint)|
+            request, response = ENDPOINT_TYPES[endpoint]? || {"", ""}
+            {method: method, path: path, endpoint: endpoint, request: request, response: response}
           end
           puts "#{MARKER}\#{routes.to_json}"
           CRYSTAL
