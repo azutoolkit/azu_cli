@@ -33,6 +33,7 @@
 * [azu session:*](command-reference/azu-session.md)
 * [azu openapi:*](command-reference/azu-openapi.md)
 * [azu completion](command-reference/azu-completion.md)
+* [azu update](command-reference/azu-update.md)
 * [Scripts and AI agents](command-reference/scripts-and-agents.md)
 * [Production Builds](command-reference/building-for-production.md)
 

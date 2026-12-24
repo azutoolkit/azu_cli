@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Release lifecycle tests use disposable local Git remotes, never GitHub."""
+import hashlib
 import importlib.util
 import os
 from pathlib import Path
@@ -247,6 +248,72 @@ class Publication(unittest.TestCase):
         with patch.object(release, "run", return_value=self.result(1)):
             with self.assertRaises(RuntimeError):
                 release.publish("v1.0.0", True)
+
+
+class Binaries(unittest.TestCase):
+    """The binaries of a release, against a `gh` that keeps the release in a dictionary."""
+
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.assets = Path(directory.name)
+        self.release = None
+        patcher = patch.object(release, "run", side_effect=self.gh)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def gh(self, *args, check=True):
+        def done(code=0, output=""):
+            return subprocess.CompletedProcess(args, code, output, "")
+
+        action, files = args[2], [Path(arg) for arg in args[4:] if arg.startswith(str(self.assets.parent))]
+        if action == "view":
+            return done(0 if self.release is not None else 1)
+        if action == "download":
+            return done(0, self.release["SHA256SUMS"]) if "SHA256SUMS" in self.release else done(1)
+        if action == "create":
+            self.release = {}
+        self.release.update({file.name: file.read_text() for file in files})
+        return done()
+
+    def build(self, **contents):
+        for stale in self.assets.iterdir():
+            stale.unlink()
+        for name, content in contents.items():
+            (self.assets / f"{name}.tar.gz").write_text(content)
+
+    def listed(self):
+        return {name: digest for digest, name in (line.split() for line in self.release["SHA256SUMS"].splitlines())}
+
+    def assert_sums_match(self):
+        self.assertEqual(self.listed(), {name: hashlib.sha256(content.encode()).hexdigest()
+                                         for name, content in self.release.items() if name != "SHA256SUMS"})
+
+    def test_a_release_is_created_with_its_binaries_and_their_checksums(self):
+        self.build(linux="l1", darwin="d1")
+        release.publish("v1.0.0", True, str(self.assets))
+        self.assertEqual(set(self.release), {"linux.tar.gz", "darwin.tar.gz", "SHA256SUMS"})
+        self.assert_sums_match()
+
+    def test_a_retry_adds_the_missing_binary_and_keeps_the_published_one(self):
+        self.build(linux="l1")
+        release.publish("v1.0.0", True, str(self.assets))
+        self.build(linux="l2", darwin="d2")
+        release.publish("v1.0.0", True, str(self.assets))
+        self.assertEqual((self.release["linux.tar.gz"], self.release["darwin.tar.gz"]), ("l1", "d2"))
+        self.assert_sums_match()
+
+    def test_a_binary_an_interrupted_run_left_unlisted_is_replaced(self):
+        self.release = {"linux.tar.gz": "partial"}
+        self.build(linux="l2")
+        release.publish("v1.0.0", True, str(self.assets))
+        self.assertEqual(self.release["linux.tar.gz"], "l2")
+        self.assert_sums_match()
+
+    def test_a_release_whose_builds_all_failed_has_no_checksums(self):
+        self.build()
+        release.publish("v1.0.0", True, str(self.assets))
+        self.assertEqual(self.release, {})
 
 
 if __name__ == "__main__":

@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- Added: `azu update` replaces the installed CLI with its latest release: it downloads the binary for the system, checks
+  it against the release's `SHA256SUMS`, runs it once and swaps it in; a failure leaves the installed one as it was.
+  `--check` only reports, `--version X` installs a given release (older ones too), `--source` builds it. Where a
+  release has no binary for the system, it is built from source. An installed CLI without the command has to be
+  installed by hand once more.
+- Added: releases carry binaries for Linux (x86_64 and arm64, static) and macOS 15+ (Apple Silicon and Intel).
+- Added: on a terminal, a command ends with one line when a newer release exists. GitHub is asked at most once a day,
+  in the background; `AZU_NO_UPDATE_CHECK=1` turns it off.
+- Changed: the CLI no longer links GNU Readline. The line prompts of `azu new` (used without the wizard) have no
+  arrow-key editing; the wizard is unchanged.
+
 ## v0.1.83
 
 - Changed: generated projects are pinned to Crystal 1.22.3 (`.tool-versions`, the `Dockerfile` build stage and the

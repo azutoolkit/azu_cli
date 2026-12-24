@@ -533,6 +533,19 @@ channel with two clients, a 390px viewport, no JavaScript, migrations, a restart
 Playwright (`CHROMIUM_PATH` names a Chromium of your own). CI runs it as the `browser-app` job, which is among
 the release's `needs`.
 
+`scripts/e2e_update.sh OLD_AZU ARCHIVE NEW_VERSION` updates a real binary with a real release archive through a fake `curl`
+on `PATH` (`--check`, a tampered archive, the swap, a second run). CI runs it as the `update` job.
+
+Self-update: `azu update` (`commands/update.cr`, `self_update/`) installs the release's `azu-<os>-<cpu>.tar.gz` (static on
+Linux, built by `scripts/build_release_binary.sh`, which fails on a library the system lacks: add no shard that links one,
+GNU Readline was removed for that and its licence). `SelfUpdate::System` is the seam specs replace
+(`spec/support/fake_update_system.cr`). Only a missing or unusable binary leads to a source build; a checksum mismatch never
+does. `SelfUpdate::Notice` prints the daily notice from `$XDG_STATE_HOME/azu/latest-release` and never makes a command wait.
+In CI the `release` job tags, `binaries` builds from that tag (the version is compiled in), `publish` creates the GitHub
+release with the binaries and `SHA256SUMS`; a platform that failed is added by re-running its job. The archive names are in
+the workflow matrix, the script and `Release::PLATFORM_ASSET`: change them together, and old CLIs stop finding them.
+A manual run with `release_binaries` builds all four and publishes nothing.
+
 Releases: every green push to master is released by `.github/scripts/release.py` (tested by `test_release.py`, which
 the `release` job runs first). Its one bump commit changes `shard.yml` and stamps `CHANGELOG.md`: every
 `## Unreleased` section with entries becomes `## v<version>` (a ` - topic` suffix is kept) under a fresh empty
@@ -542,7 +555,7 @@ Running them locally with Docker (no Crystal on the host):
 
 ```bash
 docker run --rm -v "$PWD":/work -w /work -e CC="cc -fuse-ld=lld" crystallang/crystal:1.22.1 \
-  sh -c 'apt-get update && apt-get install -y libreadline-dev libevent-dev libssl-dev libxml2-dev libyaml-dev libgmp-dev lld libsqlite3-dev sqlite3 curl \
+  sh -c 'apt-get update && apt-get install -y libevent-dev libssl-dev libxml2-dev libyaml-dev libgmp-dev lld libsqlite3-dev sqlite3 curl \
          && shards install && shards build && scripts/e2e_generated_app.sh web'
 scripts/e2e_docker.sh web      # on the host
 ```

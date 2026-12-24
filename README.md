@@ -17,13 +17,25 @@ channels, session authentication, jobs and more), manages the CQL database and r
 
 ## Installation
 
+Download the binary of a release (Linux or macOS 15+, x86_64 or arm64):
+
+```bash
+os=$(uname -s | tr A-Z a-z); cpu=$(uname -m); [ "$cpu" = aarch64 ] && cpu=arm64
+curl -fLO "https://github.com/azutoolkit/azu_cli/releases/latest/download/azu-$os-$cpu.tar.gz"
+tar -xzf "azu-$os-$cpu.tar.gz" azu
+mkdir -p ~/.local/bin && install -m 755 azu ~/.local/bin/azu
+```
+
+Or build it from source:
+
 ```bash
 git clone https://github.com/azutoolkit/azu_cli
 cd azu_cli
 shards install
-shards build
 sudo make install
 ```
+
+Afterwards `azu update` keeps it current (`sudo azu update` when it is in `/usr/local/bin`).
 
 ## Quick Start
 

@@ -231,6 +231,7 @@ module AzuCLI
         when "test", "t"            then "Run tests"
         when "help"                 then "Show help"
         when "version"              then "Show version"
+        when "update"               then "Update the CLI to its latest release"
         when "db:create"            then "Create database"
         when "db:drop"              then "Drop database"
         when "db:migrate"           then "Run migrations"

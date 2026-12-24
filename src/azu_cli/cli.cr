@@ -28,6 +28,7 @@ module AzuCLI
       register_command("init", Commands::Init)
       register_command("version", Commands::Version)
       register_command("help", Commands::Help)
+      register_command("update", Commands::Update)
 
       # Code generation commands
       register_command("generate", Commands::Generate)
@@ -141,7 +142,9 @@ module AzuCLI
       command_args = args[1..-1]
 
       if command_class = @commands[command_name]?
-        execute_command(command_class, command_name, command_args)
+        code = execute_command(command_class, command_name, command_args)
+        SelfUpdate::Notice.after(command_name, command_args)
+        code
       else
         Logger.error("Unknown command: #{command_name}. Run 'azu help' (or 'azu commands') to see what exists.")
         Config::EXIT_INVALID_USAGE

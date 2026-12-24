@@ -19,7 +19,7 @@ flowchart LR
   A --> F["Data: db:*"]
   A --> G["Background: jobs:*, session:*"]
   A --> H["API: openapi:*"]
-  A --> I["Help: help, version, completion"]
+  A --> I["Help: help, version, update, completion"]
 ```
 
 ## Quickstart & command syntax
@@ -55,6 +55,7 @@ azu serve
 | `azu session:setup`, `azu session:clear` | Configure sessions and clear them | [session](azu-session.md) |
 | `azu openapi:generate`, `azu openapi:export` | Generate code from, or export, an OpenAPI document | [openapi](azu-openapi.md) |
 | `azu completion` | Print a shell completion script for bash, zsh or fish | [completion](azu-completion.md) |
+| `azu update` | Update the CLI itself to its latest release | [update](azu-update.md) |
 | `azu context` | Describe the project from its files (versions, models, routes, env names); `--json` for an agent | [scripts and agents](scripts-and-agents.md) |
 | `azu agents:init` | Write `AGENTS.md` and `CLAUDE.md` into an existing project (`--mcp` adds `.mcp.json`) | [scripts and agents](scripts-and-agents.md) |
 | `azu commands` | List every command with its options; `--json` is the machine-readable catalog | [scripts and agents](scripts-and-agents.md) |
@@ -65,6 +66,7 @@ Global behaviour, from the environment:
 | Setting | Effect |
 | --- | --- |
 | `--ui MODE` or `AZU_UI` | Output mode: `rich` draws cards on a color terminal, `plain` prints lines, `json` prints one JSON event per line where a command reports progress |
+| `AZU_NO_UPDATE_CHECK` | `1` turns off the line that names a newer release, and the daily question to GitHub behind it ([update](azu-update.md)) |
 | `NO_COLOR` | Turns color off. `FORCE_COLOR` keeps it on in a pipe |
 | `CI` | Turns the cards off: the commands print plain lines |
 | `CRYSTAL_ENV` | The environment. Azu reads this variable only |

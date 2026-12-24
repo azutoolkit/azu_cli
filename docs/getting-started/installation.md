@@ -1,10 +1,10 @@
 ---
-description: Build Azu CLI from source, check it, and add shell completion.
+description: Install the Azu CLI binary or build it from source, keep it up to date, and add shell completion.
 ---
 
 # Installation
 
-Azu CLI is one binary, built from source with Crystal. There is no Homebrew formula and no prebuilt release binary yet.
+Azu CLI is one binary. Download it from a release, or build it from source with Crystal. After that, [`azu update`](../command-reference/azu-update.md) keeps it current. There is no Homebrew formula yet.
 
 ## Overview & visual demo
 
@@ -14,10 +14,11 @@ Install Crystal and Azu CLI, then verify both versions before creating a project
 
 ```mermaid
 flowchart LR
-  A["Install Crystal 1.22.1+"] --> B["git clone azu_cli"]
-  B --> C["shards install"]
-  C --> D["make install"]
-  D --> E["azu version"]
+  A["Install Crystal 1.22.1+"] --> B["Download the release binary"]
+  A --> C["Or clone azu_cli and make install"]
+  B --> D["azu version"]
+  C --> D
+  D --> E["Later: azu update"]
 ```
 
 ## Quickstart & command syntax
@@ -35,7 +36,7 @@ brew install crystal sqlite
 Follow the [official instructions](https://crystal-lang.org/install/), then:
 
 ```bash
-sudo apt install libsqlite3-dev libreadline-dev libevent-dev libssl-dev libxml2-dev libyaml-dev libgmp-dev
+sudo apt install libsqlite3-dev libevent-dev libssl-dev libxml2-dev libyaml-dev libgmp-dev
 ```
 {% endtab %}
 
@@ -49,7 +50,19 @@ sudo pacman -S crystal shards sqlite
 ### 2. The CLI
 
 {% tabs %}
-{% tab title="System-wide" %}
+{% tab title="Release binary" %}
+```bash
+os=$(uname -s | tr A-Z a-z); cpu=$(uname -m); [ "$cpu" = aarch64 ] && cpu=arm64
+curl -fLO "https://github.com/azutoolkit/azu_cli/releases/latest/download/azu-$os-$cpu.tar.gz"
+tar -xzf "azu-$os-$cpu.tar.gz" azu
+mkdir -p ~/.local/bin
+install -m 755 azu ~/.local/bin/azu
+```
+
+`~/.local/bin` must be on your `PATH`. There, `azu update` needs no `sudo`. [The systems with a binary](../command-reference/azu-update.md#quickstart-and-command-syntax).
+{% endtab %}
+
+{% tab title="From source, system-wide" %}
 ```bash
 git clone https://github.com/azutoolkit/azu_cli.git
 cd azu_cli
@@ -58,7 +71,7 @@ sudo make install      # builds a release binary, copies it to /usr/local/bin/az
 ```
 {% endtab %}
 
-{% tab title="Your home directory" %}
+{% tab title="From source, home directory" %}
 ```bash
 git clone https://github.com/azutoolkit/azu_cli.git
 cd azu_cli
@@ -81,6 +94,14 @@ azu version
 | `make install`     | build, then copy to `$(PREFIX)/bin` (default `/usr/local`) and install the man page |
 | `make install-man` | the man page only                                    |
 | `make clean`       | uninstall                                            |
+
+### 4. Keep it up to date
+
+```bash
+azu update             # sudo azu update when it is in /usr/local/bin
+```
+
+An `azu` that does not know `update` is older than the command: install it once more with the steps above.
 
 ## Shell completion
 
@@ -158,6 +179,6 @@ project's own code.
 
 **Linker errors about `sqlite3`, `ssl` or `yaml`**: install the development packages from the Ubuntu tab above.
 
-**Permission denied on `make install`**: use `sudo`, or the "Your home directory" tab.
+**Permission denied on `make install`**: use `sudo`, or the "From source, home directory" tab.
 
 </details>
