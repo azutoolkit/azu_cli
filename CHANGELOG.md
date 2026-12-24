@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v0.3.1
+
 - Fixed: `azu routes` lists the routes of an app mounted in another one (`mount admin, at: "/admin"`), under the path
   it is mounted at. It listed the mount itself, once per HTTP method, and none of the app's routes.
 
