@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v0.4.3
+
 - Fixed: a new project with `--db mysql` could not create its database on MySQL 8 or later. `azu db:create`, `db:setup` and
   the other `db:` commands now log in as the app does (`caching_sha2_password`, encrypted), and `DATABASE_URL` in
   `.env.development` and `.env.test` has `ssl-mode=required`. In a project made earlier, add `?ssl-mode=required` to both.
