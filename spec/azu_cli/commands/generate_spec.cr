@@ -110,7 +110,7 @@ describe AzuCLI::Commands::Generate do
             result = command.execute
             result.exit_code.should eq(2)
             result.error.should contain("no reversible migrations")
-            result.error.should contain(%(require cql `>= 1.2.1, < 2.0`))
+            result.error.should contain(%(require cql `>= 1.2.8, < 2.0`))
           end
         end
         Dir.exists?("src/db/migrations").should be_false

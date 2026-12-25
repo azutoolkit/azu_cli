@@ -273,6 +273,24 @@ class App:
                 print(f"--- {name} ---\n{open(path).read()[-3000:]}", file=sys.stderr)
 
 
+def migrated(project, applied, pending, message):
+    status = json.loads(run([AZU, "db:status", "--json"], project).stdout)
+    check(status["applied"] == applied and status["pending"] == pending, message)
+
+
+def migrate_again(project):
+    """A database with migrations applied takes another one, and gives it back (cql before 1.2.8 could not on MySQL)."""
+    run([AZU, "generate", "migration", "AddSummaryToArticles", "summary:text", "--yes"], project)
+    run([AZU, "db:migrate"], project)
+    migrated(project, 5, 0, "a second db:migrate applies the new migration")
+    run([AZU, "db:rollback", "--yes"], project)
+    migrated(project, 4, 1, "db:rollback takes it back")
+    run([AZU, "db:migrate"], project)
+    migrated(project, 5, 0, "and db:migrate applies it again")
+    schema = open(os.path.join(project, "src", "db", "schema.cr")).read()
+    check("text :body, sql_type: :text" in schema, "schema.cr keeps the type of a long text")
+
+
 def build(work, project):
     run([AZU, "new", NAME, "--type", "agentic", "--db", DB, "--yes", "--no-git", "--author", "E2E", "--email", "e2e@example.com"], work)
     run(["crystal", "tool", "format", "--check", "src", "spec"], project)
@@ -287,8 +305,8 @@ def build(work, project):
     if DB != "sqlite":
         # The CLI's own connection to the server.
         run([AZU, "db:validate"], project)
-        status = json.loads(run([AZU, "db:status", "--json"], project).stdout)
-        check(status["applied"] == 4 and status["pending"] == 0, "db:status reads the applied migrations")
+        migrated(project, 4, 0, "db:status reads the applied migrations")
+        migrate_again(project)
     together([
         ("specs", ["crystal", "spec"], {}),
         ("server", ["crystal", "build", "src/server.cr", "-o", os.path.join(work, "server")], {}),
