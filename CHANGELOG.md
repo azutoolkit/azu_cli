@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v0.4.4
+
 - Changed: new projects require cql `>= 1.2.8`, which fixes MySQL: a database with an applied migration can be migrated
   further and rolled back, and `src/db/schema.cr` keeps a `TEXT` column. In an existing MySQL project, set that version for
   cql in `shard.yml`, run `shards update cql`, then `azu db:migrate`.
