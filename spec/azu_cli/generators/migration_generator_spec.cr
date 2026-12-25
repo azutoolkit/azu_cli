@@ -445,6 +445,11 @@ describe AzuCLI::Generate::Migration do
           File.read(File.join("db/migrations", generator.migration_filename)).should contain(line)
         end
 
+        # CQL refuses `sql_type:` with `String?`.
+        generator = AzuCLI::Generate::Migration.new("add_note_to_products", {"note" => "text?"})
+        generator.render("db/migrations")
+        File.read(File.join("db/migrations", generator.migration_filename)).should contain("add_column :products, :note, String, sql_type: :text, null: true\n")
+
         # MySQL cannot index a whole TEXT, so a column that will have an index stays a VARCHAR.
         generator = AzuCLI::Generate::Migration.new("add_code_to_products", {"code" => "text:index"})
         generator.render("db/migrations")
