@@ -426,7 +426,34 @@ describe AzuCLI::Generate::Migration do
         content.should contain("def change")
         content.should contain("add_column :products, :name, String, null: true")
         # The fields given are the columns, whatever the name says ("add_name_to_products" does not drop description)
-        content.should contain("add_column :products, :description, String, null: true")
+        content.should contain("add_column :products, :description, String, sql_type: :text, null: true")
+      end
+    end
+
+    it "keeps a long text long on an existing table, and in the rollback of its removal" do
+      TestHelpers::TestSetup.with_temp_project do |temp_project|
+        temp_project.create_shard_yml
+        Dir.mkdir_p("db/migrations")
+
+        {
+          "add_body_to_products"      => "add_column :products, :body, String, sql_type: :text, null: true\n",
+          "remove_body_from_products" => "remove_column :products, :body, String, sql_type: :text\n",
+          "change_body_in_products"   => "change_column :products, :body, String, sql_type: :text\n",
+        }.each do |name, line|
+          generator = AzuCLI::Generate::Migration.new(name, {"body" => "text"})
+          generator.render("db/migrations")
+          File.read(File.join("db/migrations", generator.migration_filename)).should contain(line)
+        end
+
+        # CQL refuses `sql_type:` with `String?`.
+        generator = AzuCLI::Generate::Migration.new("add_note_to_products", {"note" => "text?"})
+        generator.render("db/migrations")
+        File.read(File.join("db/migrations", generator.migration_filename)).should contain("add_column :products, :note, String, sql_type: :text, null: true\n")
+
+        # MySQL cannot index a whole TEXT, so a column that will have an index stays a VARCHAR.
+        generator = AzuCLI::Generate::Migration.new("add_code_to_products", {"code" => "text:index"})
+        generator.render("db/migrations")
+        File.read(File.join("db/migrations", generator.migration_filename)).should contain("add_column :products, :code, String, null: true\n")
       end
     end
 

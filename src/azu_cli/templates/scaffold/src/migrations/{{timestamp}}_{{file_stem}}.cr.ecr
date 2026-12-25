@@ -27,17 +27,17 @@ class <%= migration_class_name %> < CQL::Migration(<%= timestamp.to_i64 %>_i64)
 <%= table_definition("    ", "create_") %>
 <% elsif migration_type == "add_columns" -%>
 <% column_names.each do |col| -%>
-    add_column :<%= table_name %>, :<%= col %>, <%= Field.new(col, attributes[col]? || "String").crystal_type %>, null: true
+    add_column :<%= table_name %>, :<%= col %>, <%= Field.new(col, attributes[col]? || "String").alter_arguments %>, null: true
 <% end -%>
 <% elsif migration_type == "remove_columns" -%>
     # The type makes the removal reversible: a rollback adds the column back (empty).
 <% column_names.each do |col| -%>
-    remove_column :<%= table_name %>, :<%= col %>, <%= Field.new(col, attributes[col]? || "String").crystal_type %>
+    remove_column :<%= table_name %>, :<%= col %>, <%= Field.new(col, attributes[col]? || "String").alter_arguments %>
 <% end -%>
 <% elsif migration_type == "change_columns" -%>
     # Add `from: OldType` to make this reversible; without it, a rollback raises CQL::IrreversibleMigration.
 <% column_names.each do |col| -%>
-    change_column :<%= table_name %>, :<%= col %>, <%= Field.new(col, attributes[col]? || "String").crystal_type %>
+    change_column :<%= table_name %>, :<%= col %>, <%= Field.new(col, attributes[col]? || "String").alter_arguments %>
 <% end -%>
 <% elsif migration_type == "drop_table" || migration_type == "delete_table" -%>
     # Give the table's definition in a block (as create_table takes it) to make this reversible; without it, a

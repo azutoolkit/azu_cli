@@ -80,10 +80,20 @@ module AzuCLI
         return "date :#{name}#{options}" if kind == "date"
 
         case base_type
-        when "String", "UUID" then "text :#{name}#{options}#{", sql_type: :text" if long_text?}"
+        when "String", "UUID" then "text :#{name}#{options}#{sql_type_option}"
         when "Bool"           then "boolean :#{name}, default: false#{options}"
         else                       "column :#{name}, #{base_type}#{options}"
         end
+      end
+
+      # The type arguments of `add_column`, `remove_column` and `change_column` for this column. CQL takes `sql_type:`
+      # with `String` only, not `String?`; `null:` says what may be empty.
+      def alter_arguments : String
+        "#{long_text? ? base_type : crystal_type}#{sql_type_option}"
+      end
+
+      private def sql_type_option : String
+        long_text? ? ", sql_type: :text" : ""
       end
 
       # CQL's `text` column is a VARCHAR(255) on MySQL, too short for a body or a reason. A column with an index stays
