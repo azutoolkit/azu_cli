@@ -5,6 +5,8 @@
 - Changed: new projects require cql `>= 1.2.8`, which fixes MySQL: a database with an applied migration can be migrated
   further and rolled back, and `src/db/schema.cr` keeps a `TEXT` column. In an existing MySQL project, set that version for
   cql in `shard.yml`, run `shards update cql`, then `azu db:migrate`.
+- Fixed: `azu generate migration` with a `text` field on an existing table (`add_`, `remove_` and `change_` names) wrote
+  a `VARCHAR(255)` column on MySQL. It now writes `sql_type: :text`, as a new table has since v0.4.3.
 
 ## v0.4.3
 

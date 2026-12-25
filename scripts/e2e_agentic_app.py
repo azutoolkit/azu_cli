@@ -288,7 +288,7 @@ def migrate_again(project):
     run([AZU, "db:migrate"], project)
     migrated(project, 5, 0, "and db:migrate applies it again")
     schema = open(os.path.join(project, "src", "db", "schema.cr")).read()
-    check("text :body, sql_type: :text" in schema, "schema.cr keeps the type of a long text")
+    check(all(re.search(rf"text :{column}\b.*sql_type: :text", schema) for column in ["body", "summary"]), "schema.cr keeps the type of a long text")
 
 
 def build(work, project):
