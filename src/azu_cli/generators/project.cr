@@ -61,8 +61,9 @@ module AzuCLI
       # access rules on mounted routes and in worker processes.
       AZU_VERSION = ">= 1.25.0, < 2.0"
       # 1.2.1 is the first with what the generated migrations and the CLI's database scripts use: `change`,
-      # `CQL::Database.create`/`.drop` and `MigratorConfig#schema_header`.
-      CQL_VERSION = ">= 1.2.1, < 2.0"
+      # `CQL::Database.create`/`.drop` and `MigratorConfig#schema_header`. 1.2.8 is the first that migrates and rolls
+      # back a MySQL database with a migration applied already, and that keeps a TEXT column in schema.cr there.
+      CQL_VERSION = ">= 1.2.8, < 2.0"
 
       def initialize(@project : String, @module_name : String, @author : String, @email : String,
                      @license : String = "MIT", @project_type : String = "web",
