@@ -8,6 +8,10 @@ shards:
     git: https://github.com/cadmiumcr/inflector.git
     version: 0.2.0+git.commit.8ddc0e0907208f0121d9579512ffcbb2de041c10
 
+  cql:
+    git: https://github.com/azutoolkit/cql.git
+    version: 1.2.7
+
   db:
     git: https://github.com/crystal-lang/crystal-db.git
     version: 0.15.0
@@ -35,4 +39,8 @@ shards:
   teeplate:
     git: https://github.com/amberframework/teeplate.git
     version: 0.11.2
+
+  ulid:
+    git: https://github.com/superpaintman/ulid.git
+    version: 0.1.0
 

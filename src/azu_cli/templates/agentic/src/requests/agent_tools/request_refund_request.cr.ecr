@@ -14,6 +14,6 @@ module <%= app_module %>
 
     validate order_number, presence: true, size: 1..40, match: /\A[A-Za-z0-9][A-Za-z0-9\-]*\z/
     validate amount_cents, gte: 1, lte: 1_000_000
-    validate reason, presence: true, size: 3..250
+    validate reason, presence: true, size: 3..1000
   end
 end

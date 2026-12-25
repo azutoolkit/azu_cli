@@ -1,7 +1,7 @@
 require "./parser"
 require "./names"
 require "./schema_mapper"
-require "../logger"
+require "./source_file"
 
 module AzuCLI
   module OpenAPI
@@ -15,29 +15,15 @@ module AzuCLI
       def initialize(@resource : String, @action : String, @schema : Schema?, @parser : Parser)
       end
 
-      # Generate response file
-      def generate(force : Bool = false)
+      # Generates the file; the paths written.
+      def generate(force : Bool = false) : Array(String)
         Names.constant(@resource, "Resource")
         Names.identifier(@action, "Action")
         output_dir = "./src/pages/#{@resource}"
         file_name = "#{@resource}_#{@action}_page.cr"
         output_path = File.join(output_dir, file_name)
 
-        # Create directory if it doesn't exist
-        Dir.mkdir_p(output_dir) unless Dir.exists?(output_dir)
-
-        # Check if file exists
-        if File.exists?(output_path) && !force
-          Logger.warn("Response file already exists: #{output_path} (use --force to overwrite)")
-          return
-        end
-
-        # Generate response content
-        content = generate_response_content
-
-        # Write file
-        File.write(output_path, content)
-        Logger.success("✓ Generated response: #{output_path}")
+        [SourceFile.write("response", output_path, force) { generate_response_content }].compact
       end
 
       # Generate response content

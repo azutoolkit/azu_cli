@@ -28,6 +28,13 @@ describe AzuCLI::Generate::Field do
     AzuCLI::Generate::Field.new("views", "int64").column.should eq("column :views, Int64")
   end
 
+  it "gives a text field a column for long text, unless it is indexed (MySQL cannot index one)" do
+    AzuCLI::Generate::Field.new("body", "text").column.should eq("text :body, sql_type: :text")
+    AzuCLI::Generate::Field.new("body", "text?").column.should eq("text :body, null: true, sql_type: :text")
+    AzuCLI::Generate::Field.new("slug", "text:unique").column.should eq("text :slug, unique: true")
+    AzuCLI::Generate::Field.new("slug", "text:index").column.should eq("text :slug, index: true")
+  end
+
   it "picks the HTML control of each type" do
     AzuCLI::Generate::Field.new("title", "string").input.should eq("text")
     AzuCLI::Generate::Field.new("body", "text").input.should eq("textarea")

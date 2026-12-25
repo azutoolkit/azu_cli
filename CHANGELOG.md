@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- Fixed: a new project with `--db mysql` could not create its database on MySQL 8 or later. `azu db:create`, `db:setup` and
+  the other `db:` commands now log in as the app does (`caching_sha2_password`, encrypted), and `DATABASE_URL` in
+  `.env.development` and `.env.test` has `ssl-mode=required`. In a project made earlier, add `?ssl-mode=required` to both.
+- Fixed: the `db:` commands dropped the options of `DATABASE_URL`, such as `sslmode` and `sslrootcert`.
+- Fixed: a generated `text` column was `VARCHAR(255)` on MySQL, so a longer text was refused. It is now `TEXT`. For an
+  existing table, run a migration with
+  `schema.alter(:posts) { change_column :body, String, sql_type: :text }`.
+- Known: cql 1.2.7 cannot migrate or roll back a MySQL database that has a migration applied already ("the column 1
+  returned a Int64"). That needs a newer cql.
+- Fixed: the permission check of `azu db:validate` always failed: it dropped its temporary table on another connection.
+- Changed: `azu openapi:generate` formats the files it writes, so `azu verify` and the CI of a new project accept them.
+
 ## v0.4.1
 
 - Fixed: the generator previews of the MCP server work in a project with a built Nuxt console. They were refused because of

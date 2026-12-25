@@ -11,6 +11,8 @@ module AzuCLI
     class CodeGenerator
       getter parser : Parser
       getter force : Bool
+      # The files written so far; a kept file is not among them.
+      getter written = [] of String
 
       def initialize(spec_path : String, @force : Bool = false)
         @parser = Parser.new(spec_path)
@@ -38,8 +40,7 @@ module AzuCLI
         Logger.info("Generating #{schemas.size} model(s)...")
 
         schemas.each do |name, schema|
-          generator = ModelGenerator.new(name, schema, @parser)
-          generator.generate(@force)
+          @written.concat(ModelGenerator.new(name, schema, @parser).generate(@force))
         end
       end
 
@@ -57,8 +58,7 @@ module AzuCLI
         end
 
         operations_by_resource.each do |resource, resource_operations|
-          generator = EndpointGenerator.new(resource, resource_operations, @parser)
-          generator.generate(@force)
+          @written.concat(EndpointGenerator.new(resource, resource_operations, @parser).generate(@force))
         end
       end
 

@@ -17,7 +17,7 @@ module <%= app_module %>
       @[Azu::Doc("How much the request needs a closer look: low, medium or high")]
       getter concern : String
 
-      validate summary, presence: true, size: 1..250
+      validate summary, presence: true, size: 1..600
       validate concern, in: ["low", "medium", "high"]
     end
 

@@ -99,6 +99,7 @@ else
 fi
 "$AZU_BIN" generate api_resource Product name:string
 "$AZU_BIN" openapi:generate "$ROOT/spec/fixtures/generators/openapi.yaml"
+crystal tool format --check src/models src/endpoints src/requests src/pages
 # Auth requires its own session payload; session:setup is checked separately first.
 crystal build src/server.cr --no-codegen --error-trace
 if [ "$TYPE" = web ]; then

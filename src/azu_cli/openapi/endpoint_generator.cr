@@ -3,7 +3,7 @@ require "./names"
 require "./schema_mapper"
 require "./request_generator"
 require "./response_generator"
-require "../logger"
+require "./source_file"
 
 module AzuCLI
   module OpenAPI
@@ -16,39 +16,23 @@ module AzuCLI
       def initialize(@resource : String, @operations : Array(Parser::OperationInfo), @parser : Parser)
       end
 
-      # Generate endpoint files
-      def generate(force : Bool = false)
+      # Generates the endpoints with their requests and responses; the paths written.
+      def generate(force : Bool = false) : Array(String)
         Names.constant(@resource, "Resource (the first segment of a path)")
         output_dir = "./src/endpoints/#{@resource}"
-        Dir.mkdir_p(output_dir) unless Dir.exists?(output_dir)
-
-        @operations.each do |op_info|
+        @operations.flat_map do |op_info|
           generate_endpoint_file(op_info, output_dir, force)
         end
       end
 
       # Generate a single endpoint file
-      private def generate_endpoint_file(op_info : Parser::OperationInfo, output_dir : String, force : Bool)
+      private def generate_endpoint_file(op_info : Parser::OperationInfo, output_dir : String, force : Bool) : Array(String)
         action = extract_action_from_operation(op_info)
 
-        # Generate request and response classes first
-        generate_request_and_response(op_info, action, force)
-
+        written = generate_request_and_response(op_info, action, force)
         file_name = "#{@resource}_#{action}_endpoint.cr"
-        output_path = File.join(output_dir, file_name)
-
-        # Check if file exists
-        if File.exists?(output_path) && !force
-          Logger.warn("Endpoint file already exists: #{output_path} (use --force to overwrite)")
-          return
-        end
-
-        # Generate endpoint content
-        content = generate_endpoint_content(op_info, action)
-
-        # Write file
-        File.write(output_path, content)
-        Logger.success("✓ Generated endpoint: #{output_path}")
+        endpoint = SourceFile.write("endpoint", File.join(output_dir, file_name), force) { generate_endpoint_content(op_info, action) }
+        written + [endpoint].compact
       end
 
       # Extract action name from operation
@@ -101,7 +85,7 @@ module AzuCLI
       end
 
       # Generate request and response classes for an operation
-      private def generate_request_and_response(op_info : Parser::OperationInfo, action : String, force : Bool)
+      private def generate_request_and_response(op_info : Parser::OperationInfo, action : String, force : Bool) : Array(String)
         # Extract request schema from requestBody
         request_schema = extract_request_schema(op_info)
 
@@ -110,11 +94,11 @@ module AzuCLI
 
         # Generate request class
         request_generator = RequestGenerator.new(@resource, action, request_schema, @parser)
-        request_generator.generate(force)
+        written = request_generator.generate(force)
 
         # Generate response class
         response_generator = ResponseGenerator.new(@resource, action, response_schema, @parser)
-        response_generator.generate(force)
+        written + response_generator.generate(force)
       end
 
       # Extract request schema from operation requestBody
