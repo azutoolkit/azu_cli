@@ -55,7 +55,7 @@ describe "database connection URLs and identifiers" do
     begin
       Dir.cd(dir) do
         with_database_url("postgres://u:p@localhost/ledger") do
-          expect_raises(Exception, /cannot create or drop a database.*require cql `>= 1\.2\.1, < 2\.0`/) do
+          expect_raises(Exception, /cannot create or drop a database.*require cql `>= 1\.2\.8, < 2\.0`/) do
             ProbedDatabase.new.run_task(AzuCLI::Commands::Database::DatabaseTask::Create)
           end
           Dir.glob(".azu_db_*").should be_empty
