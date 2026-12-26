@@ -167,7 +167,16 @@ def card(person, order):
 def decide(person, order, decision):
     path = re.search(r'action="(/refunds/\d+/decision)"', card(person, order))
     check(path, f"{order} can be decided")
-    return path[1], person.submit("/refunds", path[1], decision=decision)
+    # The buttons show once the assessment is saved, a moment before the run waits for the answer. An answer in between is
+    # refused, and the page says to try again: so does this. Any other refusal is left to the checks that follow.
+    deadline = time.time() + 30
+    while True:
+        status = person.submit("/refunds", path[1], decision=decision)
+        person.get("/refunds")
+        if "Try again in a moment" not in person.page or time.time() > deadline:
+            return path[1], status
+        print(f"note: {order} was answered before its run waited; answering again", flush=True)
+        time.sleep(0.25)
 
 
 def flow(base, project, restart_worker):
