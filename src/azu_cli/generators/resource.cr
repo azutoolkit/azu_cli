@@ -96,9 +96,11 @@ module AzuCLI
         long_text? ? ", sql_type: :text" : ""
       end
 
-      # CQL's `text` column is a VARCHAR(255) on MySQL, too short for a body or a reason. A column with an index stays
-      # one: MySQL cannot index a whole TEXT.
       private def long_text? : Bool
+        # CQL's `text` column is a VARCHAR(255) on MySQL, too short for a body or a reason. A column with an index stays
+        # one: MySQL cannot index a whole TEXT.
+        #
+        # This comment is in the method because `crystal docs` fails on one above a `private def` in a `record` block.
         kind == "text" && !modifiers.includes?("unique") && !modifiers.includes?("index")
       end
 
