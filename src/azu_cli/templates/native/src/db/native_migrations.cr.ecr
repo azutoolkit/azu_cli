@@ -1,0 +1,49 @@
+# The migrations, compiled into the server. A person who installs a new version of the app has no `azu db:migrate`:
+# the app brings its own database up to date before it opens. In development that stays with `azu db:migrate`.
+require "azu/native"
+require "./migrations/**"
+
+module <%= app_module %>::NativeMigrations
+  # Copies of the database made before an update, newest last, that are kept.
+  COPIES = 3
+
+  def self.run : Nil
+    return if !Azu::Native.running? || Azu::Native.development?
+
+    migrator = <%= schema_name %>.migrator(CQL::MigratorConfig.new(auto_sync: false))
+    applied = migrator.applied_migrations.map(&.version)
+    known = CQL::Migrator.migrations.map(&.version)
+    if applied.any? { |version| !known.includes?(version) }
+      refuse "Its data was saved by a newer version of the app. Install that version or a later one. Nothing was changed."
+    end
+    return if known.all? { |version| applied.includes?(version) }
+
+    copy = applied.empty? ? nil : save_copy(applied.max)
+    begin
+      migrator.up
+    rescue error
+      Log.error(exception: error) { "The database could not be updated" }
+      refuse "Its data could not be updated: #{error.message}#{copy ? "\nA copy from before the update is in #{copy}" : nil}"
+    end
+  end
+
+  # A consistent copy of the SQLite file, which a plain copy is not while its journal holds changes.
+  private def self.save_copy(version : Int64) : Path
+    copies = Azu::Native.data_dir / "copies"
+    Dir.mkdir_p(copies, 0o700)
+    copy = copies / "app-#{version}.db"
+    unfinished = copies / "unfinished"
+    File.delete?(unfinished)
+    <%= schema_name %>.exec("VACUUM INTO '#{unfinished.to_s.gsub("'", "''")}'")
+    File.chmod(unfinished, 0o600)
+    File.rename(unfinished, copy)
+    Dir.glob(copies / "app-*.db").sort[...-COPIES]?.try &.each { |old| File.delete?(old) }
+    copy
+  end
+
+  # The window shows what the server said last when it does not start.
+  private def self.refuse(reason : String) : NoReturn
+    STDERR.puts "<%= title %> cannot open. #{reason}"
+    exit 1
+  end
+end

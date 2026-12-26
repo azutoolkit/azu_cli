@@ -38,6 +38,7 @@ describe AzuCLI::Generate::Frontend do
   it "makes a Vite project: build configuration, entry, tags in the layout, ignored build output" do
     with_project("vite") do |dir|
       config = read(dir, "vite.config.js")
+      config.should contain(%(["lib", "bin", "src-tauri"])) # shards link back to lib: watching it takes seconds
       config.should contain(%(plugins: [azu(), tailwindcss()],))
       config.should contain(%(input: ["frontend/app.js"]))
       read(dir, "frontend/app.js").should eq %(import "./app.css"\n)

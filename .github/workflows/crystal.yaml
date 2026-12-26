@@ -438,6 +438,38 @@ jobs:
       - name: Generate, build the assets, boot and drive the app
         run: scripts/e2e_frontend_app.sh ${{ matrix.frontend }}
 
+  # A desktop app as a person gets it: installed in an empty Ubuntu and used in its window, started from its .app on macOS.
+  # The CLI is built on the runner, like in docker-app: the project is made and built there, outside a container.
+  native-app:
+    name: native app (${{ matrix.os }})
+    needs: cli
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: crystal-lang/install-crystal@v1
+        with:
+          crystal: 1.22.3
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install the libraries the CLI and the window link against
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libevent-dev libssl-dev libxml2-dev libyaml-dev libgmp-dev libsqlite3-dev lld \
+            libwebkit2gtk-4.1-dev
+      - name: Build azu
+        run: shards build
+      - name: Generate a desktop app, build its installer and use it
+        env:
+          CC: ${{ runner.os == 'Linux' && 'cc -fuse-ld=lld' || 'cc' }}
+        run: scripts/e2e_native_app.sh
+
   # The four JoobQ versions only differ in which one the adapter is compiled against, so one job runs them in turn
   # against the one Redis service.
   joobq-adapter:
@@ -523,7 +555,7 @@ jobs:
   # A job the diff skipped does not hold it back.
   ci-passed:
     name: ci-passed
-    needs: [changes, cli, build, generated-app, agentic-app, generators, joobq-adapter, jobs-commands, spark-browser, browser-app, docker-app, frontend-app, update]
+    needs: [changes, cli, build, generated-app, agentic-app, generators, joobq-adapter, jobs-commands, spark-browser, browser-app, docker-app, frontend-app, native-app, update]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -554,6 +586,7 @@ jobs:
       - browser-app
       - docker-app
       - frontend-app
+      - native-app
       - update
     if: >-
       github.event_name == 'push' &&

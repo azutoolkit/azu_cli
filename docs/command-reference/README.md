@@ -40,6 +40,7 @@ azu serve
 | `azu generate <type> <name>` (`g`) | Generate models, endpoints, pages, migrations, scaffolds | [generate](azu-generate.md) |
 | `azu undo` | Revert the files of the last `azu generate` | [generate](azu-generate.md) |
 | `azu dev` | Run the app, rebuilding and restarting it on change | [dev](azu-dev.md) |
+| `azu native:build` | Build the installer of a desktop app | [native:build](azu-native-build.md) |
 | `azu serve` (`server`, `s`) | Compile and run the app, restarting on change | [serve](azu-serve.md) |
 | `azu routes` | List the routes and their request and response types | [routes](azu-routes.md) |
 | `azu config` | Show the effective configuration of the app, secrets masked | [config](azu-config.md) |

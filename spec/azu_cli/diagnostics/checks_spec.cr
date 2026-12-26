@@ -45,6 +45,25 @@ private def checks(root : String, env = {} of String => String, system = FakeSys
 end
 
 describe AzuCLI::Diagnostics::Checks do
+  describe "#native" do
+    it "asks for nothing without a desktop window" do
+      in_tmp_project { |dir| checks(dir).native.should be_empty }
+    end
+
+    it "says what the window needs" do
+      in_tmp_project(files: {"src-tauri/tauri.conf.json" => "{}"}) do |dir|
+        missing = checks(dir).native
+        missing.map(&.id).first(2).should eq %w[rust node]
+        missing.all?(&.status.fail?).should be_true
+
+        tools = {"cargo --version" => {0, "cargo 1.95.0"}, "node --version" => {0, "v22.1.0"}, "pkg-config --modversion webkit2gtk-4.1" => {0, "2.50.0"}}
+        found = checks(dir, system: FakeSystem.new(GOOD_COMMANDS.merge(tools))).native
+        found.first.status.ok?.should be_true
+        found[1].hint.should eq "npm install"
+      end
+    end
+  end
+
   describe "#crystal" do
     it "is ok at or above the shard.yml floor" do
       in_tmp_project do |dir|

@@ -113,6 +113,7 @@ azu new shop --db mysql --yes
 | `--api` | Shorthand for `--type api` | off |
 | `--db DATABASE` | `sqlite`, `postgresql` or `mysql` | `sqlite` |
 | `--test TEST` | `spec` or `minitest` | `spec` |
+| `--native` | A [desktop app](../getting-started/desktop-app.md) for macOS and Linux: `inertia-react` unless `--frontend` says else, SQLite, no JoobQ. Asks nothing | off |
 | `--frontend FRONTEND` | `tailwind`, `vite`, `inertia-react`, `inertia-vue` or `inertia-svelte` (web only), see [Frontend](#frontend) | `tailwind` |
 | `--docker`, `--no-docker` | `Dockerfile` and `.dockerignore` (web and api only) | off |
 | `--ci CI`, `--no-ci` | `"GitHub Actions"` or `"None"` | `GitHub Actions` |

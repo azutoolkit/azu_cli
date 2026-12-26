@@ -66,6 +66,7 @@ Naming/AccessorMethodName:
 Naming/Filename:
   Excluded:
   - src/azu_cli/templates/agents/AGENTS.md.ecr
+  - src/azu_cli/templates/native/src-tauri/Cargo.toml.ecr
   - src/azu_cli/templates/project/Dockerfile.ecr
   - src/azu_cli/templates/project/README.md.ecr
 

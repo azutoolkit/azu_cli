@@ -77,6 +77,33 @@ describe AzuCLI::Commands::Dev do
     end
   end
 
+  describe "--native" do
+    it "refuses a port, and a project without a window" do
+      in_tmp_project do
+        run_command(AzuCLI::Commands::Dev.new, ["--native", "--port", "3000"])[0].exit_code.should eq 2
+        result, _ = run_command(AzuCLI::Commands::Dev.new, ["--native"])
+        result.exit_code.should eq 1
+        result.error.should contain "azu generate native"
+      end
+    end
+
+    it "runs the window, which gets the app to start" do
+      in_tmp_project do |dir|
+        Dir.mkdir_p("src-tauri")
+        File.write("src-tauri/Cargo.toml", "[package]\nname = \"blog-desktop\"\n")
+        target = ENV.delete("CARGO_TARGET_DIR")
+        begin
+          command = dev(["--native"])
+          child = command.attach_child("blog")
+          child.binary.should eq File.join(Dir.current, "src-tauri/target/debug/blog-desktop")
+          child.env["AZU_NATIVE_PROGRAM"].should eq File.join(Dir.current, "bin/blog")
+        ensure
+          ENV["CARGO_TARGET_DIR"] = target
+        end
+      end
+    end
+  end
+
   describe "#apply" do
     it "builds and restarts the app for a source change" do
       in_tmp_project do |dir|

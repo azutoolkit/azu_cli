@@ -120,6 +120,12 @@ Read it there instead of answering from memory: these libraries change between r
 - What a model or an agent wrote is untrusted text: escape it in templates, say on the page who wrote it, and let no
   code decide by it.
 <%- end -%>
+<%- if @native -%>
+- The app also runs in a desktop window (`azu dev --native`). `azu native:build` makes its installer, where a person has no `.env`,
+  no Redis and no `azu`: read the database and secrets through the environment as everywhere else, write files below
+  `Azu::Native.data_dir`, and do not enqueue jobs. Migrations run on the person's own data, so never edit one that was
+  released. Native calls are in `src/initializers/native.cr` and `lib/azu/docs/reference/api/native.md`.
+<%- end -%>
 - Secrets are read with `Azu::Env.secret("NAME")`. The value lives in `.env` (git-ignored); the name is listed
   in `.env.example`. Never write a secret into source, a template, a spec or a log line, and never commit `.env`.
 - A schema change is a new migration (`azu generate migration ...`) with a reversible `change` method; `azu db:migrate`

@@ -111,7 +111,7 @@ module AzuCLI
       end
 
       # The block gets the file's text and gives the new one, the same one (nothing to do) or nil (no line to edit at).
-      private def edit(path : String?, help : String, & : String -> String?) : Nil
+      def edit(path : String?, help : String, & : String -> String?) : Nil
         unless path && File.exists?(absolute(path))
           advice << help
           return

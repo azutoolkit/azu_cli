@@ -1,0 +1,19 @@
+# The desktop side of the app: menu, tray, shortcuts, notifications, keychain, updates. It runs only in the window
+# (`azu dev --native`, and an installed app). See lib/azu/docs/reference/api/native.md.
+require "azu/native"
+
+Azu::Native.on_ready do
+  Azu::Native.menu do |bar|
+    # macOS shows the first menu under the app's name.
+    bar.submenu <%= title.inspect %> do |app|
+      app.roles :about, :separator, :quit
+    end
+    # Without these entries copy and paste have no keys in a macOS window.
+    bar.submenu "Edit" do |edit|
+      edit.roles :undo, :redo, :separator, :cut, :copy, :paste, :select_all
+    end
+    bar.submenu "Window" do |window|
+      window.roles :minimize, :fullscreen, :close_window
+    end
+  end
+end

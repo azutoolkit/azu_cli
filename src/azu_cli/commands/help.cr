@@ -51,6 +51,7 @@ module AzuCLI
         stdout.puts "  generate <type> <name> Generate code (alias: g); on a terminal it previews the files first"
         stdout.puts "  undo                   Revert the files of the last azu generate"
         stdout.puts "  contracts:accept       Pin what the app promises in azu.contracts.lock (a person's step)"
+        stdout.puts "  native:build           Build the installer of a desktop app (.deb, .app and .dmg)"
         stdout.puts
         stdout.puts "Database Commands:"
         stdout.puts "  db:create              Create the database"
@@ -117,7 +118,7 @@ module AzuCLI
         stdout.puts
         stdout.puts "Generator Types:"
         stdout.puts "  model, endpoint, service, request, response, page, migration, data:migration, seed"
-        stdout.puts "  scaffold, component, spark, spark:scaffold, middleware, validator, job, mailer, feature, policy, ai, run, mcp_tool, agents, channel, auth, template, api_resource"
+        stdout.puts "  scaffold, component, spark, spark:scaffold, middleware, validator, job, mailer, feature, policy, ai, run, mcp_tool, agents, native, channel, auth, template, api_resource"
         stdout.puts
         stdout.puts "Examples:"
         stdout.puts "  azu new my-app"

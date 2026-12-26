@@ -179,12 +179,13 @@ describe AzuCLI::Generate::Migration do
         temp_project.create_shard_yml
         Dir.mkdir_p("src/db/migrations")
 
-        generator = AzuCLI::Generate::Migration.new("AddAvatarUrlToUsers", {"avatar_url" => "string", "avatar_size" => "int32"})
+        generator = AzuCLI::Generate::Migration.new("AddAvatarUrlToUsers", {"avatar_url" => "string", "avatar_size" => "int32", "nickname" => "string?"})
         generator.render("src/db/migrations")
 
         content = File.read(File.join("src/db/migrations", generator.migration_filename))
         content.should contain("add_column :users, :avatar_url, String, null: true")
         content.should contain("add_column :users, :avatar_size, Int32, null: true")
+        content.should contain("add_column :users, :nickname, String, null: true") # CQL refuses String? here
         content.should_not contain(":url,")
       end
     end

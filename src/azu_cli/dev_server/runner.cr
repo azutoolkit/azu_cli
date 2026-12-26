@@ -12,7 +12,7 @@ module AzuCLI
       @cancelled = false
       @lock = Mutex.new
 
-      def initialize(@command : String, @args : Array(String))
+      def initialize(@command : String, @args : Array(String), @env : Process::Env = nil)
       end
 
       record Result, success : Bool, seconds : Float64, output : String, cancelled : Bool = false
@@ -24,7 +24,7 @@ module AzuCLI
         process = @lock.synchronize do
           return Result.new(false, 0.0, "", cancelled: true) if @cancelled
 
-          @process = Process.new(command, args, chdir: chdir, output: both, error: both)
+          @process = Process.new(command, args, env: @env, chdir: chdir, output: both, error: both)
         end
         status = process.wait
         Result.new(status.success?, (Time.instant - started).total_seconds, output.to_s, cancelled: @cancelled)

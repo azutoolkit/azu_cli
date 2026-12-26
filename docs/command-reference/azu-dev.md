@@ -49,6 +49,7 @@ azu dev --port 3000 --env test --ui plain
 | `--port PORT` | `PORT` for the app | your environment or `.env`, else the app's 4000 |
 | `--host HOST` | `HOST` for the app | your environment or `.env`, else the app's own |
 | `--env NAME` | `CRYSTAL_ENV` for the app | your environment or `.env`, else `development` |
+| `--native` | Run the app in its [desktop window](../getting-started/desktop-app.md) instead of on a port | off |
 | `--debounce MS` | Quiet time before a change is acted on | `300` |
 | `--interval MS` | How often the files are polled | `250` |
 | `--ui MODE` | `rich` or `mission` (same workspace HUD), or `plain` (lines) | the workspace HUD on a terminal of at least 60x16 |

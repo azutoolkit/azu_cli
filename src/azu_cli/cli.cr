@@ -82,6 +82,9 @@ module AzuCLI
       register_command("runs:cancel", Commands::RunsCancel)
       register_command("runs:approve", Commands::RunsApprove)
 
+      # Desktop apps (azu/native)
+      register_command("native:build", Commands::NativeBuildCommand)
+
       # Session commands
       register_command("session:setup", Commands::Session::Setup)
       register_command("session:clear", Commands::Session::Clear)

@@ -7,6 +7,7 @@ require "../dev_server/snapshot_export"
 require "../dev_server/hud"
 require "../dev_server/mission_control"
 require "../joobq/controller"
+require "../native_app"
 
 module AzuCLI
   module Commands
@@ -39,6 +40,13 @@ module AzuCLI
       @hud : UI::Program?
       @control : AzuCLI::DevServer::Control::Runner?
       @rebuild_requested = false
+      @native : NativeApp?
+
+      # How the desktop window is built; replaced in specs.
+      class_property window_builder : NativeApp -> AzuCLI::DevServer::Builder = ->(app : NativeApp) do
+        AzuCLI::DevServer::Builder.new("cargo", ["build", "--manifest-path", app.path("Cargo.toml")],
+          NativeApp.cargo_environment.merge({"TAURI_CONFIG" => app.development_settings}))
+      end
 
       def initialize
         super("dev", "Run the app, rebuilding and restarting it when the code changes")
@@ -57,11 +65,13 @@ module AzuCLI
         parser.on("--env NAME", "CRYSTAL_ENV for the app (default: your environment or .env, else development)") { |value| @given["env"] = value }
         parser.on("--debounce MS", "Quiet time before a change is acted on (default #{DEFAULT_DEBOUNCE_MS})") { |value| @given["debounce"] = value }
         parser.on("--interval MS", "Polling interval (default #{DEFAULT_INTERVAL_MS})") { |value| @given["interval"] = value }
+        parser.on("--native", "Run the app in its desktop window instead of on a port (azu generate native)") { @native = NativeApp.new }
         parser.on("--snapshot PATH", "Export telemetry atomically in a private directory for MCP") { |value| @given["snapshot"] = value }
       end
 
       def parse_args(args : Array(String))
         @given.clear
+        @native = nil
         super
       end
 
@@ -72,7 +82,14 @@ module AzuCLI
         end
         return Result.error("shard.yml not found: run 'azu dev' in the root of an Azu project") unless File.exists?("shard.yml")
 
+        if problem = @native.try(&.problem)
+          return Result.error(problem)
+        end
+
         target = Utils.binary_name
+        if (native = @native) && !build_window(native)
+          return Result.error("The desktop window could not be built: cargo's output is above")
+        end
         attach_child(target)
         attach_vite
         if @given.has_key?("snapshot")
@@ -92,6 +109,13 @@ module AzuCLI
         serve(target)
       ensure
         @telemetry.try(&.stop)
+      end
+
+      # Builds the window once. Later runs only check that nothing changed, which takes a second.
+      private def build_window(app : NativeApp) : Bool
+        app.lock_dependencies
+        Logger.info("Building the desktop window (the first time takes some minutes)...") unless File.exists?(app.debug_program)
+        self.class.window_builder.call(app).build.success
       end
 
       # The dashboard runs when a person is watching: a terminal on both ends, big enough, not CI, not --ui plain.
@@ -145,7 +169,7 @@ module AzuCLI
         app_file = "./src/#{Utils.project_name}.cr"
         evaluator = AzuCLI::DevServer::Console::Evaluator.new(->(message : UI::Message) { emit(message) }, app_file,
           on_busy: ->(busy : Bool) { control.paused = busy; nil })
-        workspace = AzuCLI::DevServer::Hud.new(target, (@port || ENV["PORT"]? || DEFAULT_PORT).to_s, @environment || ENV["CRYSTAL_ENV"]? || "development",
+        workspace = AzuCLI::DevServer::Hud.new(target, @native ? "window" : (@port || ENV["PORT"]? || DEFAULT_PORT).to_s, @environment || ENV["CRYSTAL_ENV"]? || "development",
           "watching src, config · poll #{@interval.total_milliseconds.to_i} ms", on_rebuild: -> { @rebuild_requested = true; nil }, branch: git_branch,
           on_control: ->(command : AzuCLI::DevServer::Control::Command) { control.enqueue(command); nil },
           history: AzuCLI::DevServer::Console::History.for_project,
@@ -239,6 +263,9 @@ module AzuCLI
 
       # nil when the options are fine, else why not.
       def read_options : String?
+        if @native && (option = {"port", "host"}.find { |name| @given.has_key?(name) })
+          return "--#{option} is for an app on a port; --native has none"
+        end
         if @given.has_key?("port")
           port = positive("port", DEFAULT_PORT)
           return "--port must be a number between 1 and 65535" unless port && port <= 65535
@@ -268,7 +295,12 @@ module AzuCLI
       end
 
       def attach_child(target : String) : Child
-        @child = Child.new(File.join(Dir.current, "bin", target), child_env)
+        program = File.join(Dir.current, "bin", target)
+        # The window starts the app itself, and ends it when it closes.
+        if native = @native
+          return @child = Child.new(native.debug_program, child_env.merge({"AZU_NATIVE_PROGRAM" => program}))
+        end
+        @child = Child.new(program, child_env)
       end
 
       # Vite beside the app, for a project that has a vite.config.js (`azu new --frontend vite|inertia-*`). Its
@@ -299,6 +331,7 @@ module AzuCLI
       private def announce(target : String)
         Logger.info("azu dev: watching src/, config/, shard.yml and .env* (polling every #{@interval.total_milliseconds.to_i} ms)")
         Logger.info("Source and config changes: build #{target} (not a release build) and restart. Template changes (public/templates): no rebuild, the app reloads them itself when template hot reload is on (the default in development; TEMPLATE_HOT_RELOAD=false turns it off, then restart with Ctrl-C and 'azu dev'). Changes to .env files restart without a build.")
+        return Logger.info("App in its desktop window, without a port. Ctrl-C stops.") if @native
         Logger.info("App on port #{@port || ENV["PORT"]? || DEFAULT_PORT}. Ctrl-C stops.")
       end
 
@@ -411,9 +444,15 @@ module AzuCLI
         status.normal_exit? ? "exited with code #{status.exit_code}" : "was killed by #{status.exit_signal?}"
       end
 
+      private def report_closed_window : Nil
+        message = "The window was closed; save a change to open it again."
+        dashboard_running? ? emit(Events::LogLine.new(message, false)) : Logger.info(message)
+      end
+
       private def report_exit : Nil
         status = @child.try(&.exited)
         return unless status
+        return report_closed_window if @native && status.success?
 
         if dashboard_running?
           emit(Events::AppExited.new(self.class.describe_exit(status)))
@@ -442,6 +481,10 @@ module AzuCLI
           --ui is rich (the workspace HUD, the default on a terminal), mission (an alias for rich) or plain (lines).
 
           Exit codes: 0 stopped by Ctrl-C or SIGTERM, 1 not an Azu project, 2 invalid usage.
+          --native runs the app in its desktop window (azu generate native). The window is built once, with cargo.
+          Pages change in place through Vite; a rebuild of the app opens the window again. The window has its own
+          data folder, and the app keeps the project's database and .env files.
+
           'azu serve' is the older command that builds with --production and also watches templates.
           Mission HUD: g generates code, : composes a local command, Enter reviews, y executes.
           Use 'azu connect --help' for a read-only production HUD over verified SSH.
@@ -449,7 +492,7 @@ module AzuCLI
       end
 
       def examples : Array(String)
-        ["azu dev", "azu dev --port 3000", "azu dev --debounce 800"]
+        ["azu dev", "azu dev --port 3000", "azu dev --debounce 800", "azu dev --native"]
       end
     end
   end

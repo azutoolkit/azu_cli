@@ -430,6 +430,58 @@ describe AzuCLI::Commands::New do
     end
   end
 
+  describe "a native project" do
+    {["--type", "api"] => "--native is for web projects", ["--type", "agentic"] => "--native is for web projects",
+     ["--db", "postgresql"] => "leave out --db postgresql", ["--joobq"] => "leave out --joobq"}.each do |options, message|
+      it "refuses #{options.join(" ")} with exit code 2 and writes nothing" do
+        TestHelpers::TestSetup.with_temp_project("native_refused_test") do |temp_project|
+          Dir.cd(temp_project.path)
+          command = AzuCLI::Commands::New.new
+          command.parse_args(["notes", "--native"] + options)
+          TestHelpers::TestSetup.with_captured_output do |_|
+            result = command.execute
+            result.exit_code.should eq 2
+            result.error.should contain message
+          end
+          Dir.exists?("notes").should be_false
+        end
+      end
+    end
+
+    it "is React on SQLite without jobs, and asks nothing" do
+      TestHelpers::TestSetup.with_temp_project("native_test") do |temp_project|
+        Dir.cd(temp_project.path)
+        command = AzuCLI::Commands::New.new
+        command.parse_args(["my-notes", "--native", "--no-git"])
+        TestHelpers::TestSetup.with_captured_output { |_| command.execute.success?.should be_true }
+
+        command.frontend.should eq "inertia-react"
+        command.next_steps.should contain "azu dev --native"
+        File.exists?("my-notes/src-tauri/tauri.conf.json").should be_true
+        File.exists?("my-notes/src/worker.cr").should be_false
+        File.read("my-notes/shard.yml").should_not contain "joobq"
+      end
+    end
+
+    it "keeps a frontend that was chosen" do
+      TestHelpers::TestSetup.with_temp_project("native_frontend_test") do |temp_project|
+        Dir.cd(temp_project.path)
+        Dir.mkdir("notes") # the options are read, then the project is refused
+        command = AzuCLI::Commands::New.new
+        command.parse_args(["notes", "--native", "--frontend", "tailwind"])
+        TestHelpers::TestSetup.with_captured_output { |_| command.execute.success?.should be_false }
+        command.frontend.should eq "tailwind"
+      end
+    end
+  end
+
+  it "makes a schema name of a project name with a hyphen" do
+    project = AzuCLI::Generate::Project.new(project: "my-notes", module_name: "MyNotes", author: "A", email: "a@example.com",
+      license: "MIT", project_type: "web", database: "sqlite", test_framework: "spec", ci_setup: "None", docker_support: false,
+      git_init: false, include_example: true, include_joobq: false, env: "development")
+    project.schema_symbol.should eq "my_notes_db"
+  end
+
   describe "project structure creation" do
     it "creates complete project structure" do
       TestHelpers::TestSetup.with_temp_project("structure_test") do |temp_project|

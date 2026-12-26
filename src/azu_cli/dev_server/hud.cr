@@ -565,7 +565,7 @@ module AzuCLI
                             end
         segs = [Seg["  dev #{g.dot} ", Token::Muted], Seg[@project], Seg["    #{mark} #{label}", tone]]
         @pid.try { |pid| segs << Seg["   pid #{pid}", Token::Muted] }
-        segs << Seg["   :#{@port}", Token::Blue]
+        segs << Seg["   #{@port.to_i? ? ":" : nil}#{@port}", Token::Blue]
         segs << Seg["   #{@environment}", Token::Muted]
         frame.line(x, 0, segs, clock_x - x - 2)
       end
