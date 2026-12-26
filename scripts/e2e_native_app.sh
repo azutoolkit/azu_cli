@@ -40,6 +40,9 @@ if [ "$(uname -s)" = Darwin ]; then
   app=$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["files"][0]["path"])' "$work/bundle.json")
   foreign=$(otool -L "$app/Contents/MacOS/"* | grep -E '^\s' | grep -vE '^\s+(/usr/lib/|/System/)' || true)
   [ -z "$foreign" ] || fail "the app needs $foreign"
+  # Under the hardened runtime, which Apple asks for before it notarizes an app: no code made at run time.
+  codesign --force --deep --options runtime --sign - "$app"
+  codesign --display --verbose "$app/Contents/MacOS/my_notes-server" 2>&1 | grep -q runtime || fail "the server is not under the hardened runtime"
   export HOME=$work/home
   mkdir -p "$HOME"
   # As the Finder starts it: none of a developer's variables.
