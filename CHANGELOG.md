@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v0.4.6
+
 - Added: desktop apps for macOS and Linux. `azu new notes --native` makes one (Inertia with React, SQLite, no JoobQ), and
   `azu generate native` adds a window to a web project. `azu dev --native` runs the app in its window, and
   `azu native:build` makes the installer: a `.deb`, or an `.app` and a `.dmg`. An installed app opens no network port, needs
