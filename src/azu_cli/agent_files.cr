@@ -10,8 +10,10 @@ module AzuCLI
     NAME   = /\A[A-Za-z][A-Za-z0-9_-]*\z/
     MODULE = /\A[A-Z][A-Za-z0-9]*(::[A-Z][A-Za-z0-9]*)*\z/
 
-    # *agents*: people have AI agents of their own in this app (`azu generate agents`).
-    def initialize(@name : String, @module_name : String, @kind : String = "web", @mcp_binary : String = "azu-mcp", @agents : Bool = false)
+    # *agents*: people have AI agents of their own in this app (`azu generate agents`). *native*: it has a desktop
+    # window (`azu generate native`).
+    def initialize(@name : String, @module_name : String, @kind : String = "web", @mcp_binary : String = "azu-mcp", @agents : Bool = false,
+                   @native : Bool = false)
       raise ArgumentError.new("Invalid project name #{@name.inspect}") unless @name.matches?(NAME)
       raise ArgumentError.new("Invalid module name #{@module_name.inspect}") unless @module_name.matches?(MODULE)
       raise ArgumentError.new("Unknown project type #{@kind.inspect}: use #{KINDS.join(", ")}") unless KINDS.includes?(@kind)

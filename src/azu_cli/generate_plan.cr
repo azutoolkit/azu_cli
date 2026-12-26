@@ -88,6 +88,7 @@ module AzuCLI
         source = File.join(from, name)
         next if File.symlink?(source)
         if File.directory?(source)
+          next if File.exists?(File.join(source, "CACHEDIR.TAG")) # a build folder, such as cargo's
           destination = File.join(to, name)
           Dir.mkdir_p(destination)
           copy_entries(source, destination)
@@ -130,6 +131,7 @@ module AzuCLI
     # The lines a preview may show: those of an environment file without their values, which are secrets.
     # `.env.example` holds none.
     private def self.shown(path : String, content : String) : Array(String)
+      return ["(binary, #{content.bytesize} bytes)"] unless content.valid_encoding?
       name = File.basename(path)
       return content.lines unless name == ".env" || (name.starts_with?(".env.") && name != ".env.example")
       content.lines.map { |line| line.sub(/^(\s*(?:export\s+)?[A-Za-z_][A-Za-z0-9_]*\s*=).+/, "\\1(hidden)") }

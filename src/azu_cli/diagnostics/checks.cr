@@ -3,6 +3,7 @@ require "yaml"
 require "uri"
 require "./check"
 require "./system"
+require "../native_app"
 
 module AzuCLI
   module Diagnostics
@@ -23,7 +24,7 @@ module AzuCLI
       end
 
       def run : Array(Check)
-        [crystal, shards, dependencies, database, environment, secrets, port, docker, gitignore, agents]
+        [crystal, shards, dependencies, database, environment, secrets, port, docker, gitignore, agents] + native
       end
 
       def production? : Bool
@@ -270,6 +271,33 @@ module AzuCLI
         end
 
         Check.ok("agents", "no AGENTS.md (optional: 'azu agents:init' writes one)")
+      end
+
+      # What a project with a desktop window needs to build it.
+      def native : Array(Check)
+        return [] of Check unless NativeApp.present?(root)
+        [rust, node, webkit].compact
+      end
+
+      private def rust : Check
+        result = @system.capture("cargo", ["--version"], root)
+        return Check.ok("rust", result[1].strip) if result && result[0].zero?
+        Check.fail("rust", "cargo was not found, and the desktop window is a Rust program", "install Rust: https://rustup.rs")
+      end
+
+      private def node : Check
+        result = @system.capture("node", ["--version"], root)
+        return Check.fail("node", "node was not found, and it runs the bundler", "install Node.js: https://nodejs.org") unless result && result[0].zero?
+        return Check.ok("node", "Node.js #{result[1].strip}") if File.exists?(File.join(root, "node_modules/.bin/tauri"))
+        Check.warn("node", "the desktop bundler is not installed", "npm install")
+      end
+
+      private def webkit : Check?
+        {% if flag?(:linux) %}
+          result = @system.capture("pkg-config", ["--modversion", "webkit2gtk-4.1"], root)
+          return Check.ok("webkit", "WebKitGTK #{result[1].strip}") if result && result[0].zero?
+          Check.fail("webkit", "WebKitGTK 4.1's development files were not found", "on Debian and Ubuntu: apt install libwebkit2gtk-4.1-dev")
+        {% end %}
       end
 
       private def mcp_command : String?

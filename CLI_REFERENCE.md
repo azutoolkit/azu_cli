@@ -33,6 +33,7 @@ Create a new Azu project
 | `--ci CI` | CI setup ("GitHub Actions" or "None") [default: GitHub Actions] |
 | `--no-ci` | Skip the CI workflow |
 | `--frontend FRONTEND` | Frontend (tailwind, vite, inertia-react, inertia-vue, inertia-svelte; web projects) [default: tailwind] |
+| `--native` | Desktop app for macOS and Linux: SQLite, no JoobQ, inertia-react unless --frontend says else; asks nothing |
 | `--docker` | Generate a Dockerfile and .dockerignore (web and api projects) |
 | `--no-docker` | Skip Docker support |
 | `--git` | Initialize Git repository [default] |
@@ -49,6 +50,7 @@ azu new blog
 azu new shop --frontend inertia-react --yes
 azu new shop_api --type api --db postgresql --yes
 azu new support --type agentic --yes
+azu new notes --native
 azu new tool --type cli --no-git --yes --json
 ```
 
@@ -83,12 +85,14 @@ Run the app, rebuilding and restarting it when the code changes
 | `--env NAME` | CRYSTAL_ENV for the app (default: your environment or .env, else development) |
 | `--debounce MS` | Quiet time before a change is acted on (default 300) |
 | `--interval MS` | Polling interval (default 250) |
+| `--native` | Run the app in its desktop window instead of on a port (azu generate native) |
 | `--snapshot PATH` | Export telemetry atomically in a private directory for MCP |
 
 ```bash
 azu dev
 azu dev --port 3000
 azu dev --debounce 800
+azu dev --native
 ```
 
 ### `azu connect --ssh USER@HOST --snapshot PATH`
@@ -249,6 +253,7 @@ azu undo --list
 | `policy <name> [questions] [--owner COLUMN]` | Azu::Policy: who may do what with one record; no until a rule is written | `azu generate policy Post update destroy --owner user_id` |
 | `mcp_tool <name> [argument:type] [--read-only]` (mcp-tool) | Endpoint AI agents call as an MCP tool, behind a token | `azu generate mcp_tool SearchPosts query:string --read-only` |
 | `agents` | Page where a signed-in person creates and revokes their AI agents (web projects with auth) | `azu generate agents` |
+| `native` | Desktop window for macOS and Linux (azu/native; web projects): azu dev --native, azu native:build | `azu generate native` |
 | `ai <name> [field:type]` | Question to a model with a checked answer (azu/ai) | `azu generate ai TicketTriage severity:int32 summary:string` |
 | `run <name> [step] [step:approval]` | Durable run of several steps that can wait for a person (azu/runs) | `azu generate run Refund prepare confirm:approval issue` |
 | `job <name> [param:type]` | JoobQ background job | `azu generate job EmailNotification user_id:int32 template:string` |
@@ -737,6 +742,21 @@ Approve (or decline) the approval step a durable run waits on, at a terminal
 ```bash
 azu runs:approve 3f2c... ship
 azu runs:approve 3f2c... ship --decline --note "not today"
+```
+
+### `azu native:build [options]`
+
+Build the desktop app's installer for this system
+
+| Option | Description |
+| --- | --- |
+| `--bundles LIST` | What to make, separated by commas: deb, appimage, rpm on Linux [default: deb]; app, dmg on macOS [default: both] |
+| `--fast` | Do not optimize the server: a quick build to try the installer with |
+
+```bash
+azu native:build
+azu native:build --bundles deb,appimage
+azu native:build --fast --json
 ```
 
 ### `azu verify [options]`

@@ -140,6 +140,7 @@ module AzuCLI
           import { defineConfig } from "vite"
           import tailwindcss from "@tailwindcss/vite"
           #{plugin ? plugin[0] + "\n" : ""}import fs from "node:fs"
+          import path from "node:path"
 
           // While `vite` runs this file holds its address: the app (azu/vite) then loads assets from the dev
           // server, with hot module replacement. Without it the app reads the build in public/build.
@@ -157,9 +158,14 @@ module AzuCLI
             },
           })
 
+          // No page is in these. The shards in lib link back to it, so watching them costs seconds of every start.
+          const unwatched = ["lib", "bin", "src-tauri"].map(folder => path.resolve(folder))
+          const ignored = file => unwatched.some(folder => file === folder || file.startsWith(folder + path.sep))
+
           export default defineConfig({
             plugins: [azu(), tailwindcss()#{plugin ? ", " + plugin[1] : ""}],
             publicDir: false,
+            server: { watch: { ignored } },
             build: {
               outDir: "public/build",
               manifest: true,

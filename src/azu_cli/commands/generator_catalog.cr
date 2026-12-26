@@ -74,6 +74,8 @@ module AzuCLI
           "azu generate mcp_tool SearchPosts query:string --read-only", aliases: ["mcp-tool"]),
         GeneratorSpec.new("agents", "", "Page where a signed-in person creates and revokes their AI agents (web projects with auth)",
           "azu generate agents", takes_name: false),
+        GeneratorSpec.new("native", "", "Desktop window for macOS and Linux (azu/native; web projects): azu dev --native, azu native:build",
+          "azu generate native", takes_name: false),
         GeneratorSpec.new("ai", "[field:type]", "Question to a model with a checked answer (azu/ai)",
           "azu generate ai TicketTriage severity:int32 summary:string"),
         GeneratorSpec.new("run", "[step] [step:approval]", "Durable run of several steps that can wait for a person (azu/runs)",

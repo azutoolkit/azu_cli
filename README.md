@@ -8,6 +8,7 @@ channels, session authentication, jobs and more), manages the CQL database and r
 ## Features
 
 - **Project generator** - `azu new` creates a web, API or CLI project, or with `--type agentic` a web app AI agents use for the people who sign in; `--docker` adds a multi-stage Dockerfile, `--ci` a GitHub Actions workflow, `--frontend vite|inertia-react|inertia-vue|inertia-svelte` a Vite or Inertia frontend
+- **Desktop apps** - `azu new --native` makes an app for macOS and Linux that runs in its own window without a network port; `azu dev --native` works on it and `azu native:build` makes the installer
 - **Generators** - models, endpoints, scaffolds (CRUD), migrations, services, requests, pages, channels, session authentication (with social sign-in: `--social github,google`), mailers, feature flags, jobs, and for AI: agents that people add and revoke, MCP tools, record policies, model questions and durable runs
 - **Database commands** - create, migrate, rollback, seed, reset, status (CQL migrations)
 - **Development server** - `azu dev` rebuilds (not a release build) and restarts when sources change; `azu serve` is the older `--production` variant

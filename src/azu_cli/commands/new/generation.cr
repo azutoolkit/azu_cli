@@ -31,8 +31,9 @@ module AzuCLI
           Dir.mkdir_p(@project_name, 0o700)
           generator.render(@project_name, force: false, interactive: false, list: false, color: true)
           generator.render_frontend(@project_name)
-          AzuCLI::AgentFiles.new(@project_name, @module_name, base_type, agents: agentic?).write(@project_name) if @agent_files
+          AzuCLI::AgentFiles.new(@project_name, @module_name, base_type, agents: agentic?, native: @native).write(@project_name) if @agent_files
           add_agentic_parts if agentic?
+          add_window if @native
           File.chmod(@project_name, 0o755)
 
           # Remove JoobQ files if not included
@@ -57,6 +58,10 @@ module AzuCLI
         Dir.cd(@project_name) do
           AzuCLI::Generate::Agentic.new(@module_name, example: @include_example).render
         end
+      end
+
+      private def add_window
+        Dir.cd(@project_name) { AzuCLI::Generate::Native.new(@module_name).render(".") }
       end
 
       private def count_files(directory : String) : Int32

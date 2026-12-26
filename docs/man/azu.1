@@ -52,6 +52,9 @@ Skip the CI workflow
 \fB\-\-frontend FRONTEND\fR
 Frontend (tailwind, vite, inertia\-react, inertia\-vue, inertia\-svelte; web projects) [default: tailwind]
 .TP
+\fB\-\-native\fR
+Desktop app for macOS and Linux: SQLite, no JoobQ, inertia\-react unless \-\-frontend says else; asks nothing
+.TP
 \fB\-\-docker\fR
 Generate a Dockerfile and .dockerignore (web and api projects)
 .TP
@@ -124,6 +127,9 @@ Quiet time before a change is acted on (default 300)
 .TP
 \fB\-\-interval MS\fR
 Polling interval (default 250)
+.TP
+\fB\-\-native\fR
+Run the app in its desktop window instead of on a port (azu generate native)
 .TP
 \fB\-\-snapshot PATH\fR
 Export telemetry atomically in a private directory for MCP
@@ -890,6 +896,17 @@ Decline: the run fails
 A note recorded with the decision
 .RE
 .TP
+\fBazu native:build [options]\fR
+Build the desktop app's installer for this system
+.RS
+.TP
+\fB\-\-bundles LIST\fR
+What to make, separated by commas: deb, appimage, rpm on Linux [default: deb]; app, dmg on macOS [default: both]
+.TP
+\fB\-\-fast\fR
+Do not optimize the server: a quick build to try the installer with
+.RE
+.TP
 \fBazu verify [options]\fR
 Check that the project is done: format, compile, contracts, models, verified types, lint and specs, in one run
 .RS
@@ -975,6 +992,9 @@ Endpoint AI agents call as an MCP tool, behind a token
 .TP
 \fBazu generate agents\fR
 Page where a signed\-in person creates and revokes their AI agents (web projects with auth)
+.TP
+\fBazu generate native\fR
+Desktop window for macOS and Linux (azu/native; web projects): azu dev \-\-native, azu native:build
 .TP
 \fBazu generate ai <name> [field:type]\fR
 Question to a model with a checked answer (azu/ai)

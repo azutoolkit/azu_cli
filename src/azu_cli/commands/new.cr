@@ -27,10 +27,14 @@ module AzuCLI
       # AGENTS.md and CLAUDE.md, the guide for AI coding agents (`--no-agents` skips them)
       property agent_files : Bool = true
       property non_interactive : Bool = false
+      # A desktop app (`azu generate native` in the new project)
+      property native : Bool = false
       # rich, plain or json; nil decides from the terminal (`AZU_UI` is the same as an environment variable).
       property ui_mode : String? = nil
       @ui : UI::Reporter?
       @wizard_ran = false
+      @frontend_given = false
+      @joobq_given = false
 
       def initialize
         super("new", "Create a new Azu project")
@@ -46,7 +50,7 @@ module AzuCLI
       end
 
       def examples : Array(String)
-        ["azu new blog", "azu new shop --frontend inertia-react --yes", "azu new shop_api --type api --db postgresql --yes", "azu new support --type agentic --yes", "azu new tool --type cli --no-git --yes --json"]
+        ["azu new blog", "azu new shop --frontend inertia-react --yes", "azu new shop_api --type api --db postgresql --yes", "azu new support --type agentic --yes", "azu new notes --native", "azu new tool --type cli --no-git --yes --json"]
       end
 
       def execute : Result
@@ -59,6 +63,9 @@ module AzuCLI
         end
         # One JSON document cannot wait for answers.
         @non_interactive = true if json?
+        if message = settle_native
+          return usage_error(message)
+        end
 
         # Set project name from argument if not set by flag
         if @project_name.empty?
@@ -124,14 +131,18 @@ module AzuCLI
         parser.on("--test TEST", "Test framework (spec, minitest) [default: spec]") { |test| @test_framework = test }
         parser.on("--ci CI", "CI setup (\"GitHub Actions\" or \"None\") [default: GitHub Actions]") { |value| @ci_setup = value }
         parser.on("--no-ci", "Skip the CI workflow") { @ci_setup = "None" }
-        parser.on("--frontend FRONTEND", "Frontend (#{AzuCLI::Generate::Frontend::KINDS.join(", ")}; web projects) [default: tailwind]") { |frontend| @frontend = frontend }
+        parser.on("--frontend FRONTEND", "Frontend (#{AzuCLI::Generate::Frontend::KINDS.join(", ")}; web projects) [default: tailwind]") do |frontend|
+          @frontend = frontend
+          @frontend_given = true
+        end
+        parser.on("--native", "Desktop app for macOS and Linux: SQLite, no JoobQ, inertia-react unless --frontend says else; asks nothing") { @native = true }
         parser.on("--docker", "Generate a Dockerfile and .dockerignore (web and api projects)") { @docker_support = true }
         parser.on("--no-docker", "Skip Docker support") { @docker_support = false }
         parser.on("--git", "Initialize Git repository [default]") { @git_init = true }
         parser.on("--no-git", "Skip Git initialization") { @git_init = false }
         parser.on("--example", "Include example code [default]") { @include_example = true }
         parser.on("--no-example", "Skip example code") { @include_example = false }
-        parser.on("--joobq", "Include JoobQ for background jobs [default]") { @include_joobq = true }
+        parser.on("--joobq", "Include JoobQ for background jobs [default]") { @include_joobq = @joobq_given = true }
         parser.on("--no-joobq", "Skip JoobQ integration") { @include_joobq = false }
         parser.on("--no-agents", "Skip AGENTS.md and CLAUDE.md (the guide for AI coding agents)") { @agent_files = false }
         parser.on("--yes", "Non-interactive mode (use defaults)") { @non_interactive = true }
@@ -277,6 +288,21 @@ module AzuCLI
         "--docker is for web and api projects; a cli project has no server to run in a container." if @docker_support && @project_type == "cli"
       end
 
+      # What a desktop app needs leaves nothing for the wizard to ask. Returns why the options given cannot be one.
+      private def settle_native : String?
+        return unless @native
+        unless @project_type == "web"
+          return "--native is for web projects: a desktop window shows the app's pages, which --type #{@project_type} #{@project_type == "agentic" ? "keeps behind a worker and Redis" : "does not have"}."
+        end
+        return "An installed desktop app keeps its data in a SQLite file: leave out --db #{@database}." unless @database.starts_with?("sqlite")
+        return "An installed desktop app has no Redis for JoobQ: leave out --joobq." if @joobq_given
+
+        @non_interactive = true
+        @include_joobq = false
+        @frontend = "inertia-react" unless @frontend_given
+        nil
+      end
+
       private def agentic_error : String?
         return "An agentic project keeps its runs in JoobQ: leave out --no-joobq." unless @include_joobq
         if @frontend.starts_with?("inertia")
@@ -318,6 +344,7 @@ module AzuCLI
 
         url = "http://localhost:#{AzuCLI::Config::Ports::DEV_SERVER}"
         steps = ["cd #{@project_name}", "azu db:setup"]
+        return steps + ["npm install", "azu dev --native", "Make an installer: azu native:build"] if @native
         steps.unshift("Start Redis: redis-server") if agentic?
         # A Vite frontend has no committed build: `azu dev` runs Vite beside the app once the packages are installed.
         steps += @frontend == AzuCLI::Generate::Frontend::DEFAULT ? ["azu serve"] : ["npm install", "azu dev"]

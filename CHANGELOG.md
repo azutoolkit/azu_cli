@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- Added: desktop apps for macOS and Linux. `azu new notes --native` makes one (Inertia with React, SQLite, no JoobQ), and
+  `azu generate native` adds a window to a web project. `azu dev --native` runs the app in its window, and
+  `azu native:build` makes the installer: a `.deb`, or an `.app` and a `.dmg`. An installed app opens no network port, needs
+  no Crystal, Rust or Node, and brings its database up to date after an update. Needs azu 1.27.0. See
+  `docs/getting-started/desktop-app.md`.
+- Added: `azu doctor` checks Rust, Node and WebKitGTK in a project with a desktop window.
+- Fixed: `azu generate migration` with a nullable field on an existing table (`add_note_to_posts note:string?`) wrote a type
+  CQL refuses, so the migration failed.
+- Fixed: Vite watched the shards in `lib/`, which link back to themselves, so the first page of a project made with
+  `--frontend vite` or `inertia-*` took many seconds in `azu dev`. In a project made earlier, copy `unwatched`, `ignored` and
+  `server: { watch: { ignored } }` from the `vite.config.js` of a new one.
+- Fixed: a new project with a hyphen in its name (`azu new my-app`) did not compile: its schema was named `:my-app_db`. In
+  a project made earlier, write `:my_app_db` in `src/db/schema.cr`.
+
 ## v0.4.5
 
 - Fixed: `azu generate migration` with a `text` field on an existing table (`add_`, `remove_` and `change_` names) wrote

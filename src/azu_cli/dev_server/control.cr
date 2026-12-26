@@ -52,7 +52,7 @@ module AzuCLI
       # them, or they keep running or own the terminal.
       LEFT_OUT = {"new", "init", "help", "update", "mcp", "generate", "undo", "contracts:accept", "session:setup", "openapi:generate",
                   "serve", "dev", "connect", "console", "joobq", "jobs:worker", "jobs:ui", "commands", "context", "agents:init",
-                  "runs:show", "runs:cancel", "runs:approve"}
+                  "runs:show", "runs:cancel", "runs:approve", "native:build"}
 
       # Every other command: they run to an end without a terminal. Commands that would ask "are you sure?" get
       # --force: `y` here is that answer. The jobs commands are listed in JoobQ projects (config/jobs.yml), runs:list

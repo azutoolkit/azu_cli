@@ -304,7 +304,7 @@ module AzuCLI
       # Generate schema symbol from project name
       # Examples: "blog" → "blog_db", "my_blog" → "my_blog_db"
       def schema_symbol : String
-        @project.downcase + "_db"
+        "#{@project.downcase.tr("-", "_")}_db"
       end
 
       # Teeplate renders these (it never calls a `filter`): a cli project gets only CLI_FILES, the

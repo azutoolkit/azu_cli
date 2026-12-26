@@ -95,6 +95,8 @@ module AzuCLI
             @generator_name = "JoobQ"
           when "agents"
             @generator_name = "Agents"
+          when "native"
+            @generator_name = "Native"
           else # auth, authentication
             @generator_name = "Auth"
           end
@@ -193,6 +195,8 @@ module AzuCLI
           generate_mcp_tool
         when "agents"
           generate_agents
+        when "native"
+          generate_native
         when "channel"
           generate_channel
         when "auth", "authentication"

@@ -86,10 +86,10 @@ module AzuCLI
         end
       end
 
-      # The type arguments of `add_column`, `remove_column` and `change_column` for this column. CQL takes `sql_type:`
-      # with `String` only, not `String?`; `null:` says what may be empty.
+      # The type arguments of `add_column`, `remove_column` and `change_column` for this column. CQL takes
+      # `String` there, not `String?`; `null:` says what may be empty.
       def alter_arguments : String
-        "#{long_text? ? base_type : crystal_type}#{sql_type_option}"
+        "#{base_type}#{sql_type_option}"
       end
 
       private def sql_type_option : String
