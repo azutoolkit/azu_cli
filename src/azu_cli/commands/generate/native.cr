@@ -24,7 +24,7 @@ module AzuCLI
       # What this project uses that a person's computer does not have. The window works in development all the same.
       private def installed_app_needs : Array(String)
         needs = [] of String
-        unless ShardFile.dependency?("sqlite3")
+        if NativeApp.database_server?
           needs << "An installed app keeps its data in a SQLite file, and this project uses a database server: azu native:build refuses until it uses sqlite3"
         end
         if ShardFile.dependency?("joobq")

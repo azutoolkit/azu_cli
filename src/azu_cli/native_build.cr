@@ -69,11 +69,24 @@ module AzuCLI
       libraries = static_libraries
       args = ["build", target, "-o", path, "--link-flags", link_flags(libraries)]
       args.concat(release? ? ["--release", "--no-debug"] : ["--no-debug"])
-      execute("crystal", args, "The server was not built")
+      execute("crystal", args, "The server was not built", crystal_environment)
       File.chmod(path, 0o755)
       path
     ensure
       libraries.try { |folder| FileUtils.rm_rf(folder) }
+    end
+
+    # Crystal asks pkg-config which OpenSSL it builds for, and Homebrew's is not where pkg-config looks. Without an
+    # answer it takes one before version 3, whose functions the linked library does not have.
+    private def crystal_environment : Hash(String, String)
+      prefix = SYSTEM == :darwin ? capture("brew", ["--prefix", "openssl@3"]) : nil
+      NativeBuild.crystal_environment(prefix.try(&.strip), ENV["PKG_CONFIG_PATH"]?)
+    end
+
+    # :ditto:
+    def self.crystal_environment(openssl : String?, paths : String?) : Hash(String, String)
+      return {} of String => String unless openssl.presence
+      {"PKG_CONFIG_PATH" => ["#{openssl}/lib/pkgconfig", paths.presence].compact.join(':')}
     end
 
     # A folder with only .a files, first in the linker's path: it takes the first library with the name it finds.

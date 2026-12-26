@@ -63,6 +63,12 @@ private def in_native_project(libraries : String = "libc.so.6", shard_yml : Stri
 end
 
 describe Build do
+  it "tells pkg-config where Homebrew keeps OpenSSL, before the paths it was given" do
+    Build.crystal_environment("/opt/homebrew/opt/openssl@3", "/opt/more").should eq({"PKG_CONFIG_PATH" => "/opt/homebrew/opt/openssl@3/lib/pkgconfig:/opt/more"})
+    Build.crystal_environment("/opt/homebrew/opt/openssl@3", nil).should eq({"PKG_CONFIG_PATH" => "/opt/homebrew/opt/openssl@3/lib/pkgconfig"})
+    Build.crystal_environment(nil, "/opt/more").should be_empty
+  end
+
   it "names the libraries a person may lack" do
     linux = <<-TEXT
        0x0000000000000001 (NEEDED)             Shared library: [libssl.so.3]
@@ -134,6 +140,16 @@ describe Build do
 end
 
 describe AzuCLI::NativeApp do
+  it "takes an app without a database, and not one with a database server" do
+    in_native_project do
+      AzuCLI::NativeApp.database_server?.should be_false
+      File.write("shard.yml", SHARD_YML.gsub("sqlite3", "pg"))
+      AzuCLI::NativeApp.database_server?.should be_true
+      File.write("shard.yml", "name: notes\nversion: 0.1.0\ndependencies:\n  azu:\n    github: azutoolkit/azu\n")
+      AzuCLI::NativeApp.database_server?.should be_false
+    end
+  end
+
   it "develops as an app of its own, so an installed one keeps its data" do
     in_native_project do
       settings = JSON.parse(AzuCLI::NativeApp.new.development_settings)

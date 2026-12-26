@@ -47,7 +47,7 @@ module AzuCLI
       end
 
       private def project_problem : String?
-        unless ShardFile.dependency?("sqlite3")
+        if NativeApp.database_server?
           return "An installed app keeps its data in a SQLite file, and this project uses a database server. Use sqlite3 in shard.yml and src/db/schema.cr first"
         end
         "The bundler is not installed: npm install" unless File.exists?("node_modules/.bin/tauri")

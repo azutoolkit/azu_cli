@@ -21,6 +21,12 @@ module AzuCLI
       File.exists?(File.join(root, DIRECTORY, "tauri.conf.json"))
     end
 
+    # Whether the app needs a database server, which a person's computer does not have. An app without a database is fine.
+    def self.database_server?(root : String = ".") : Bool
+      shard = File.join(root, ShardFile::PATH)
+      !ShardFile.dependency?("sqlite3", shard) && {"pg", "mysql"}.any? { |driver| ShardFile.dependency?(driver, shard) }
+    end
+
     getter settings : JSON::Any do
       JSON.parse(File.read(path("tauri.conf.json")))
     rescue ex : JSON::ParseException
