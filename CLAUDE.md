@@ -424,6 +424,11 @@ Generators extend `Teeplate::FileTree`:
   migration or seed script (`ScriptOutput` sorts its output)
 - Commands report through `UI::Reporter` (`rich` card, `plain` lines, `json` NDJSON), chosen by `--ui`/`AZU_UI`, else
   rich only on a terminal with color, not in CI. Pipes and `--yes` must keep working without a terminal
+- The process has one signal handler: anything that must happen on SIGINT/SIGTERM/SIGHUP (stop a child, restore the
+  terminal, delete a file) is registered with `Termination.with`/`enter`, never `Process.on_terminate`, which
+  would replace the handler. The exceptions are `jobs:worker` and `jobs:ui`, which wait for the program to drain instead
+  of exiting, and the self-update, which has nothing else open.
+  A `crystal run` a command waits for goes through `ScratchFile.run`, so it stops with the command
 - `azu dev`'s Commands panel is `dev_server/control.cr`: a catalog of commands with triggers, `Control.outcome` parsing
   each one's plain output, and a `Runner` fiber that runs them one at a time as subprocesses (`AZU_UI=plain`,
   `AZU_CONTROL=1`), paused while the app builds. Never block the dashboard's fiber: `Runner#enqueue` wakes the runner
