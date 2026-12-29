@@ -49,7 +49,7 @@ module AzuCLI
           # Test migration application and rollback
           if @test_rollback
             Logger.info("Testing migration rollback capability...")
-            unless test_migration_rollback
+            unless migrations_reverse?("Rollback test")
               return error("Migration rollback test failed")
             end
             Logger.info("✓ Migration rollback test passed")
@@ -70,7 +70,7 @@ module AzuCLI
 
         protected def options(parser : OptionParser) : Nil
           super
-          parser.on("--no-rollback", "Do not roll each migration back and forth") { @test_rollback = false }
+          parser.on("--no-rollback", "Do not test that each migration rolls back (on a new database, dropped afterwards)") { @test_rollback = false }
           parser.on("--verbose", "Show the database and each step") { @verbose = true }
         end
 
@@ -80,66 +80,13 @@ module AzuCLI
           !Dir.glob("#{migrations_dir}/*.cr").empty?
         end
 
-        # Test migration rollback capability
-        private def test_migration_rollback : Bool
-          # Get applied migrations
-          applied_versions = applied_migration_versions
-
-          if applied_versions.empty?
-            Logger.info("No applied migrations to test")
-            return true
-          end
-
-          # Test rollback for the most recent migration
-          latest_version = applied_versions.max
-          Logger.info("Testing rollback for migration version: #{latest_version}")
-
-          # Create test script that applies and immediately rolls back
-          test_script = create_rollback_test_script(latest_version)
-
-          begin
-            result = execute_runner_script(test_script)
-            result
-          ensure
-            File.delete(test_script) if File.exists?(test_script)
-          end
-        end
-
-        # Create rollback test script
-        private def create_rollback_test_script(version : Int64) : String
-          scratch_prefix = ".azu_verify_rollback_"
-
-          script_content = String.build do |io|
-            io << migrator_script_header
-            io << "# Test rollback for version #{version}\n"
-            io << "begin\n"
-            io << "  # Apply migration\n"
-            io << "  migrator.up_to(#{version}_i64)\n"
-            io << "  puts \"Migration #{version} applied successfully\"\n"
-            io << "  \n"
-            io << "  # Immediately rollback\n"
-            io << "  migrator.rollback(1)\n"
-            io << "  puts \"Migration #{version} rolled back successfully\"\n"
-            io << "rescue ex\n"
-            io << "  puts \"Rollback test failed: \" + ex.message\n"
-            io << "  exit(1)\n"
-            io << "end\n"
-          end
-
-          ScratchFile.create(scratch_prefix, script_content, Dir.current)
-        end
-
-        # Execute the test runner script
-        private def execute_runner_script(script_path : String) : Bool
-          status = ScratchFile.guard(script_path) { Process.run("crystal", ["run", script_path], output: STDOUT, error: STDERR) }
-          status.success?
-        end
-
         # Check schema consistency
         private def check_schema_consistency : Bool
           # Basic consistency check - verify cql_schema_migrations table exists
 
-          query_database("SELECT COUNT(*) FROM cql_schema_migrations") { }
+          sql = "SELECT COUNT(*) FROM cql_schema_migrations"
+          return run_sqlite(sql) if sqlite?
+          query_database(sql) { }
           true
         rescue
           false

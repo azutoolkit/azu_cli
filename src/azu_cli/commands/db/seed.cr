@@ -74,7 +74,7 @@ module AzuCLI
         private def executed_seeds : Array(String)?
           ScratchFile.with(".azu_seed_status_", Seeds.status_script(seed_script_header)) do |path|
             output = IO::Memory.new
-            status = Process.run("crystal", ["run", path], env: seed_env, output: output, error: STDERR)
+            status = ScratchFile.run("crystal", ["run", path], env: seed_env, output: output, error: STDERR)
             status.success? ? Seeds.seeded(output.to_s) : nil
           end
         end

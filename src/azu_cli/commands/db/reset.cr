@@ -19,6 +19,10 @@ module AzuCLI
         def execute : Result
           db_name = @database_name || infer_database_name
 
+          if refusal = destructive_refusal("Resetting a database")
+            return refusal
+          end
+
           if refusal = confirmation("Reset database '#{db_name}'? All data will be lost.", @force)
             return refusal
           end
@@ -63,8 +67,8 @@ module AzuCLI
             seed_cmd.database_name = @database_name
             seed_cmd.environment = @environment
             seed_cmd.ui = ui
-            seed_cmd.execute
-            # Don't fail if seeding fails
+            result = seed_cmd.execute
+            return error("The database was reset and migrated, but not seeded. #{result.error || result.message}") unless result.success?
           end
 
           Logger.info("✓ Database reset completed successfully")

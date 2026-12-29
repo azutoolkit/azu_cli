@@ -3,6 +3,7 @@ require "db"
 require "pg"
 require "uri"
 require "./database/mysql_connection"
+require "./database/sql_statements"
 
 module AzuCLI
   module Commands
@@ -51,7 +52,34 @@ module AzuCLI
       # (`<project>_<env>`): `db:drop --env test` never acts on the database of the shell's environment.
       protected def select_environment(name : String) : Nil
         @environment = name
+        @environment_given = true
         @database_name = infer_database_name if @inferred_database_name
+      end
+
+      @environment_given = false
+
+      # Why a command that destroys data must not run, whatever `--force` says; nil when it may.
+      protected def destructive_refusal(task : String) : Result?
+        if @environment.strip.downcase == "production" && ENV["CQL_ALLOW_DESTRUCTIVE"]? != "1"
+          return error("#{task} is refused in production. To do it anyway, set CQL_ALLOW_DESTRUCTIVE=1 for this one command.")
+        end
+        shell_database_refusal
+      end
+
+      # `--env test` with a DATABASE_URL in the shell acts on the shell's database, not on test's.
+      protected def shell_database_refusal : Result?
+        return unless @environment_given && overridden_by_shell?
+
+        usage_error("DATABASE_URL in your shell names '#{@database_name}' and wins over the project's .env files, which name another " \
+                    "database for '#{@environment}'. Unset it, or leave out --env to use it.")
+      end
+
+      # Whether `--env` chose a `.env.<env>` with a database of its own, and a DATABASE_URL of the shell replaced it.
+      private def overridden_by_shell? : Bool
+        url = ENV["DATABASE_URL"]?.presence
+        return false if url.nil? || DotEnv.applied.includes?("DATABASE_URL")
+        own = DotEnv.file_value("DATABASE_URL").presence
+        !own.nil? && own != url
       end
 
       # A database name is letters, digits, `_`, `-` and `.`: it becomes a file name for SQLite
@@ -70,7 +98,7 @@ module AzuCLI
 
       # Load database configuration from environment or config files
       private def load_database_config
-        @environment = ENV["AZU_ENV"]? || ENV["CRYSTAL_ENV"]? || @environment
+        @environment = ENV["AZU_ENV"]?.presence || ENV["CRYSTAL_ENV"]?.presence || @environment
 
         # Try DATABASE_URL first
         if url = ENV["DATABASE_URL"]?
@@ -157,9 +185,17 @@ module AzuCLI
         file
       end
 
-      # Infer database name from current directory
+      # The name the generated CQL initializer falls back to: `|| "sqlite3://./db/blog_#{ENV["CRYSTAL_ENV"]? ...`
+      INITIALIZER_DATABASE = /ENV\["DATABASE_URL"\]\?\s*\|\|\s*"[^"]*\/([A-Za-z0-9_][A-Za-z0-9_.\-]*)_\#\{ENV\["CRYSTAL_ENV"\]/
+
+      # `<project>_<environment>`, as the app itself names it without a DATABASE_URL: from its initializer, else from
+      # shard.yml, else from the current directory.
       private def infer_database_name : String
-        project_name = Dir.current.split("/").last
+        Dir.glob("./src/initializers/*.cr").sort.each do |file|
+          declared = File.read(file)[INITIALIZER_DATABASE, 1]?
+          return "#{declared}_#{@environment}" if declared
+        end
+        project_name = Utils.has_shard_yml? ? Utils.project_name : Dir.current.split("/").last
         # Sanitize project name to be a valid database identifier:
         # - Replace spaces and hyphens with underscores
         # - Remove any characters that aren't alphanumeric or underscores
@@ -215,6 +251,26 @@ module AzuCLI
         ::DB.open(@adapter == "mysql" ? MySQLConnection.url(url) : url) { |db| yield db }
       end
 
+      # Runs a whole SQL script in one transaction where the server allows it, without splitting it: PostgreSQL and
+      # SQLite read several statements themselves. MySQL takes them one at a time, on one connection, since a dump sets
+      # session variables.
+      protected def execute_script(sql : String) : Nil
+        case @adapter
+        when "sqlite", "sqlite3"
+          raise "SQLite refused it (see above)" unless run_sqlite(sql)
+        when "mysql"
+          open_database(database_connection_url) do |db|
+            db.using_connection do |connection|
+              SqlStatements.split(sql).each { |statement| MySQLConnection::ScriptStatement.new(connection, statement).run }
+            end
+          end
+        else
+          open_database(database_connection_url) do |db|
+            db.using_connection { |connection| connection.as(PG::Connection).exec_all(sql) }
+          end
+        end
+      end
+
       # Execute SQL on database connection
       protected def execute_on_database(sql : String, db_name : String? = nil)
         open_database(database_connection_url(db_name)) do |db|
@@ -237,7 +293,11 @@ module AzuCLI
         return @connection_healthy if checked && (Time.utc - checked).total_seconds < 30
 
         begin
-          query_database("SELECT 1") { }
+          if sqlite?
+            raise "the SQL above could not run" unless run_sqlite("SELECT 1")
+          else
+            query_database("SELECT 1") { }
+          end
           @connection_healthy = true
           @last_connection_check = Time.utc
           true

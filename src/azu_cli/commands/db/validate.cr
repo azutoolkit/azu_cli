@@ -82,6 +82,9 @@ module AzuCLI
 
         # Check database permissions
         private def check_database_permissions : Bool
+          # The file takes a write lock when it can be written
+          return run_sqlite("BEGIN IMMEDIATE; ROLLBACK;") if sqlite?
+
           # Test basic read permission
           query_database("SELECT 1") { }
 

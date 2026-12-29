@@ -19,6 +19,10 @@ module AzuCLI
         def execute : Result
           db_name = @database_name || infer_database_name
 
+          if refusal = shell_database_refusal
+            return refusal
+          end
+
           unless database_exists?(db_name)
             return error("Database '#{db_name}' does not exist")
           end
@@ -45,6 +49,11 @@ module AzuCLI
             return success("No migrations to rollback")
           end
 
+          if to_roll_back(applied_versions).empty?
+            Logger.info("No migration newer than #{@version} is applied")
+            return success("No migrations to rollback")
+          end
+
           # Handle dry-run mode
           if @dry_run
             return execute_dry_run(applied_versions)
@@ -58,7 +67,7 @@ module AzuCLI
           # Create a temporary migration runner script
           runner_script = create_migration_runner_script("down", version, steps)
 
-          Logger.info("Rolling back #{@steps} migration(s)...") unless rich?
+          Logger.info("Rolling back #{to_roll_back(applied_versions).size} migration(s)...") unless rich?
           show_database_info if @verbose
 
           # Execute the runner script
@@ -80,7 +89,7 @@ module AzuCLI
         protected def options(parser : OptionParser) : Nil
           super
           parser.on("-s N", "--steps N", "Roll back N migrations (default: 1)") { |value| @steps = positive_integer(value, "--steps") }
-          parser.on("-v VERSION", "--version VERSION", "Roll back to this version") { |value| @version = value.to_i64? || raise ArgumentError.new("Invalid version: #{value}") }
+          parser.on("-v VERSION", "--version VERSION", "Roll back to this version, which stays applied") { |value| @version = value.to_i64? || raise ArgumentError.new("Invalid version: #{value}") }
           parser.on("--verbose", "Show the database and each step") { @verbose = true }
           parser.on("--dry-run", "Show what would run; change nothing") { @dry_run = true }
           parser.on("-f", "--force", "Do not ask for confirmation") { @force = true }
@@ -98,7 +107,7 @@ module AzuCLI
           scratch_prefix = ".azu_rollback_"
 
           script_content = String.build do |io|
-            io << migrator_script_header(regenerate_schema: true)
+            io << migrator_script_header(regenerate_schema: true, data_migrations: true)
 
             case action
             when "up"
@@ -130,22 +139,19 @@ module AzuCLI
           ScratchFile.guard(script_path) { run_crystal_script(script_path, "Rollback") }
         end
 
+        # The applied versions this run takes back: those above `--version`, which itself stays, or the last `--steps`.
+        def to_roll_back(applied_versions : Array(Int64)) : Array(Int64)
+          target = @version
+          target ? applied_versions.select { |version| version > target } : applied_versions.last(@steps)
+        end
+
         # Execute dry-run mode
         private def execute_dry_run(applied_versions : Array(Int64)) : Result
           Logger.info("DRY RUN MODE - No changes will be made")
           Logger.info("=" * 50)
 
           # Determine which migrations will be rolled back
-          migrations_to_rollback = if target = @version
-                                     applied_versions.select { |v| v >= target }
-                                   else
-                                     applied_versions.last(@steps)
-                                   end
-
-          if migrations_to_rollback.empty?
-            Logger.info("No migrations would be rolled back")
-            return success("No migrations to rollback")
-          end
+          migrations_to_rollback = to_roll_back(applied_versions)
 
           Logger.info("Migrations that would be rolled back:")
           migrations_to_rollback.each do |version|
@@ -162,11 +168,7 @@ module AzuCLI
         private def confirm_rollback(applied_versions : Array(Int64)) : Result?
           return if @force
 
-          migrations_to_rollback = if target = @version
-                                     applied_versions.select { |v| v >= target }
-                                   else
-                                     applied_versions.last(@steps)
-                                   end
+          migrations_to_rollback = to_roll_back(applied_versions)
           Logger.warn("Rolling back may lose data. Migrations to roll back: #{migrations_to_rollback.join(", ")}")
           confirmation("Roll back #{migrations_to_rollback.size} migration(s)?", false)
         end

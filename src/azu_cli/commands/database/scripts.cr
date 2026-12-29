@@ -62,7 +62,7 @@ module AzuCLI
       # or rolled back; warnings and what the script printed follow the card, and all of its output, on stderr, when
       # it failed. Elsewhere the output passes through.
       protected def run_crystal_script(script : String, task_name : String, env : Hash(String, String)? = nil) : Bool
-        return Process.run("crystal", ["run", script], env: env, output: STDOUT, error: STDERR).success? unless rich?
+        return ScratchFile.run("crystal", ["run", script], env: env, output: STDOUT, error: STDERR).success? unless rich?
 
         lines = [] of String
         ok = false
@@ -70,7 +70,7 @@ module AzuCLI
         ui.group("#{task_name} #{g.dot} #{@database_name || infer_database_name}") do
           ui.task(task_name, "compiling") do |task|
             reader, writer = IO.pipe
-            process = Process.new("crystal", ["run", script], env: env, output: writer, error: writer)
+            process = ScratchFile.watch(Process.new("crystal", ["run", script], env: env, output: writer, error: writer))
             writer.close
             reader.each_line do |line|
               lines << line
@@ -93,6 +93,8 @@ module AzuCLI
         ok
       end
 
+      MIGRATIONS_GLOB = "./#{AzuCLI::Config::Paths::MIGRATIONS}/*"
+
       # Header shared by the temporary runner scripts (migrate, rollback, verify, data:migrate).
       #
       # Azu is required first (as in the application's main file: `azu/cql` needs `Azu::CONFIG`),
@@ -104,8 +106,11 @@ module AzuCLI
       # *regenerate_schema*: whether the migrator rewrites `src/db/schema.cr` from the database after it migrates or
       # rolls back. Only the commands that leave the database changed ask for it: a test that applies and rolls back
       # a migration (`db:verify`, `migrate --test-rollback`) must not leave the file without its newest table.
-      protected def migrator_script_header(migrations_glob : String = "./#{AzuCLI::Config::Paths::MIGRATIONS}/*",
-                                           regenerate_schema : Bool = false) : String
+      # *data_migrations*: whether the data migrations are loaded too. CQL records both kinds in one table and refuses to
+      # roll back while the class of a newer applied version is missing.
+      # *before_connecting*: lines that run before the migrator opens the database.
+      protected def migrator_script_header(migrations_glob : String = MIGRATIONS_GLOB, regenerate_schema : Bool = false,
+                                           data_migrations : Bool = false, before_connecting : String = "") : String
         schema_name, schema_symbol = detect_schema_info
 
         String.build do |io|
@@ -116,7 +121,9 @@ module AzuCLI
             io << "require \"./src/initializers/**\"\n"
           end
           io << "require \"./src/db/schema.cr\"\n"
-          io << "require \"#{migrations_glob}\"\n\n"
+          io << "require \"#{migrations_glob}\"\n"
+          io << "require \"./src/db/data_migrations/*\"\n" if data_migrations && !Dir.glob("./src/db/data_migrations/*.cr").empty?
+          io << '\n' << before_connecting
           io << migrator_config_line(schema_name, schema_symbol, regenerate_schema)
           io << "migrator = #{schema_name}.migrator(config)\n\n"
         end
@@ -154,6 +161,91 @@ module AzuCLI
           run_crystal_script(script, task.to_s, env)
         end
       end
+
+      # Applies every migration to a new, empty database, rolls them back one at a time and applies them again. The
+      # database is made for this and dropped afterwards: rolling back on the project's own would delete its rows.
+      protected def migrations_reverse?(title : String) : Bool
+        if !sqlite? && Utils.installed_cql_lacks?("database_admin.cr")
+          raise "This project's cql cannot create a database (`CQL::Database`, cql 1.2): #{Utils::CQL_UPDATE_HINT}"
+        end
+        name = "azu_rollback_test_#{Random::Secure.hex(6)}"
+        file = File.join(Dir.tempdir, "#{name}.db")
+        url = sqlite? ? "sqlite3://#{file}" : database_connection_url(name)
+        script = ScratchFile.create(".azu_test_rollback_", rollback_test_script(name), Dir.current)
+        ScratchFile.guard(script) do
+          ["", "-wal", "-shm", "-journal"].each { |suffix| ScratchFile.remove_with("#{file}#{suffix}") } if sqlite?
+          # CQL drops nothing in production without its own variable: here it drops only the database it made.
+          env = {"DATABASE_URL" => url, DATABASE_TASK_URL => url, "CRYSTAL_ENV" => @environment, "CQL_ALLOW_DESTRUCTIVE" => "1"}
+          run_crystal_script(script, title, env)
+        end
+      end
+
+      # The program behind `migrations_reverse?`. It stops before it connects when the project's schema does not take its
+      # address from DATABASE_URL, which would make it the real database.
+      def rollback_test_script(name : String) : String
+        schema_name, _ = detect_schema_info
+        check = <<-CRYSTAL
+          unless #{schema_name}.uri.includes?(#{name.inspect})
+            STDERR.puts "The project's schema does not read DATABASE_URL, so its migrations cannot be tested on a database of their own"
+            exit 1
+          end
+
+          CRYSTAL
+        String.build do |io|
+          unless sqlite?
+            io << "require \"cql\"\nrequire \"#{adapter_shard}\"\n"
+            io << "CQL::Database.create(ENV[#{DATABASE_TASK_URL.inspect}], CQL::Adapter::#{cql_adapter})\n"
+            io << "at_exit { CQL::Database.drop(ENV[#{DATABASE_TASK_URL.inspect}], CQL::Adapter::#{cql_adapter}#{", force: true" if cql_adapter == "Postgres"}) }\n"
+          end
+          io << migrator_script_header(before_connecting: check)
+          io << <<-'CRYSTAL'
+            step = "Applying the migrations"
+            begin
+              migrator.up
+              migrator.applied_migrations.map(&.version).sort.reverse.each do |version|
+                step = "Rolling back #{version}"
+                migrator.rollback(1)
+              end
+              step = "Applying the migrations again"
+              migrator.up
+            rescue error
+              STDERR.puts "#{step} failed: #{error.message}"
+              exit 1
+            end
+
+            CRYSTAL
+        end
+      end
+
+      # Runs SQL on the project's SQLite file with the project's own driver, since the CLI links none. The script is
+      # all or nothing unless it has a transaction of its own. False, with SQLite's message on stderr, when it failed.
+      protected def run_sqlite(sql : String) : Bool
+        path = sqlite_path(@database_name || infer_database_name)
+        unless File.exists?(path) # connecting would create it
+          Logger.error("There is no database file #{path}. Run 'azu db:create' first.")
+          return false
+        end
+        ScratchFile.with(".azu_sql_", SQLITE_SCRIPT) do |script|
+          source = ScratchFile.remove_with("#{script}.sql")
+          File.write(source, sql, perm: 0o600)
+          ScratchFile.run("crystal", ["run", script], env: {"AZU_SQL_FILE" => source, DATABASE_TASK_URL => "sqlite3://#{path}"},
+            output: STDOUT, error: STDERR).success?
+        end
+      end
+
+      SQLITE_SCRIPT = <<-'CRYSTAL'
+        require "db"
+        require "sqlite3"
+
+        sql = File.read(ENV["AZU_SQL_FILE"])
+        sql = "BEGIN;\n#{sql}\n;COMMIT;" unless sql.matches?(/^\s*BEGIN(\s+(DEFERRED|IMMEDIATE|EXCLUSIVE))?(\s+TRANSACTION)?\s*;/im)
+        connection = DB.connect(ENV["AZU_TASK_DATABASE_URL"]).as(SQLite3::Connection)
+        if LibSQLite3.exec(connection, sql, nil, nil, nil) != 0
+          STDERR.puts "SQLite: #{String.new(LibSQLite3.errmsg(connection))}"
+          exit 1
+        end
+
+        CRYSTAL
 
       # A server database is created and dropped by CQL in a script compiled in the project; a SQLite database is
       # its file, which the CLI makes and removes itself, so a project needs no compile for it.
@@ -257,14 +349,12 @@ module AzuCLI
         script = applied_versions_script
         output = IO::Memory.new
         error = IO::Memory.new
-        status = Process.run("crystal", ["run", script], output: output, error: error)
+        status = ScratchFile.guard(script) { ScratchFile.run("crystal", ["run", script], output: output, error: error) }
         unless status.success?
           warn_unreadable_migrations(error.to_s.lines.last?)
           return [] of Int64
         end
         output.to_s.lines.compact_map { |line| line.starts_with?("APPLIED ") ? line[8..].to_i64? : nil }.sort!
-      ensure
-        File.delete(script) if script && File.exists?(script)
       end
 
       private def applied_versions_script : String

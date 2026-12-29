@@ -156,4 +156,13 @@ describe AzuCLI::Commands::DB::Rollback do
       File.delete(script_path) if File.exists?(script_path)
     end
   end
+
+  it "takes back what --version leaves behind, never the version itself" do
+    command = AzuCLI::Commands::DB::Rollback.new
+    command.parse_args(["--version", "2"])
+    command.to_roll_back([1_i64, 2_i64, 3_i64, 4_i64]).should eq [3_i64, 4_i64]
+    command = AzuCLI::Commands::DB::Rollback.new
+    command.parse_args(["--steps", "2"])
+    command.to_roll_back([1_i64, 2_i64, 3_i64]).should eq [2_i64, 3_i64]
+  end
 end

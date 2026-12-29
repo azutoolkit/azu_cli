@@ -7,6 +7,7 @@ module AzuCLI
       class SchemaLoad < Database
         property schema_file : String?
         property force : Bool = false
+        property yes : Bool = false
 
         def initialize
           super("db:schema:load", "Load schema from file")
@@ -23,6 +24,10 @@ module AzuCLI
 
           unless File.exists?(schema_path)
             return error("Schema file not found: #{schema_path}")
+          end
+
+          if @force && (refusal = refuse_force(schema_path, db_name))
+            return refusal
           end
 
           Logger.info("Loading schema from: #{schema_path}")
@@ -48,7 +53,17 @@ module AzuCLI
         protected def options(parser : OptionParser) : Nil
           super
           parser.on("-f FILE", "--file FILE", "Schema file (default: src/db/schema.cr)") { |value| @schema_file = value }
-          parser.on("--force", "Load into a database that already has tables") { @force = true }
+          parser.on("--force", "Drop the schema's tables, with their rows, and create them again (asks first)") { @force = true }
+          parser.on("-y", "--yes", "With --force: do not ask for confirmation") { @yes = true }
+        end
+
+        # nil when the tables may be dropped.
+        private def refuse_force(schema_path : String, db_name : String) : Result?
+          unless File.extname(schema_path).downcase == ".cr"
+            return usage_error("--force works with a Crystal schema. Let the SQL file drop the tables itself (pg_dump --clean --if-exists)")
+          end
+          destructive_refusal("Dropping every table") ||
+            confirmation("Drop every table of the schema in '#{db_name}', with its rows, and create them again?", @yes, "--yes")
         end
 
         # Get default schema file path
@@ -62,8 +77,8 @@ module AzuCLI
 
           script = create_schema_load_script(schema_path)
           begin
-            unless ScratchFile.guard(script) { Process.run("crystal", ["run", script], output: STDOUT, error: STDERR) }.success?
-              raise "schema script failed (use --force to drop and recreate existing tables)"
+            unless ScratchFile.guard(script) { ScratchFile.run("crystal", ["run", script], output: STDOUT, error: STDERR) }.success?
+              raise "schema script failed#{" (--force drops the existing tables, with their rows, and creates them again)" unless @force}"
             end
           ensure
             File.delete(script) if File.exists?(script)
@@ -83,8 +98,9 @@ module AzuCLI
               io << "require \"./src/initializers/**\"\n"
             end
             io << "require \"./#{Path[File.expand_path(schema_path)].relative_to(Dir.current)}\"\n\n"
+            # The tables that refer to others come after them, so they are dropped first
+            io << "#{schema_name}.tables.values.reverse_each { |table| table.drop! rescue nil }\n" if @force
             io << "#{schema_name}.tables.each_value do |table|\n"
-            io << "  table.drop! rescue nil\n" if @force
             io << "  table.create!\n"
             io << "end\n"
           end
@@ -101,31 +117,14 @@ module AzuCLI
         private def load_sql_schema(schema_path : String)
           Logger.info("Loading SQL schema file...")
 
-          sql_content = File.read(schema_path)
-
-          # Split SQL into individual statements
-          statements = sql_content.split(";")
-            .map(&.strip)
-            .reject(&.empty?)
-            .reject(&.starts_with?("--"))
-
-          Logger.info("Executing #{statements.size} SQL statements...")
-
-          statements.each_with_index do |statement, index|
-            next if statement.strip.empty?
-
-            begin
-              Logger.debug("Executing statement #{index + 1}/#{statements.size}")
-              execute_on_database(statement)
-            rescue ex
-              Logger.error("Failed to execute statement #{index + 1}: #{ex.message}")
-              Logger.error("Statement: #{statement[0, 100]}...")
-
-              unless @force
-                raise ex
-              end
+          sql = File.read(schema_path)
+          if @adapter.starts_with?("postgres")
+            sql = sql.gsub(/^\\(?:un)?restrict\b[^\n]*/m, "") # psql commands newer versions of pg_dump put around a dump
+            if sql.matches?(/^COPY\s[^\n;]+\sFROM\s+stdin/im)
+              raise "it holds rows as COPY ... FROM stdin, which only psql reads: dump with --schema-only or --inserts, or load it with psql"
             end
           end
+          execute_script(sql)
         end
       end
     end

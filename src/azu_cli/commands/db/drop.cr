@@ -14,6 +14,10 @@ module AzuCLI
         def execute : Result
           db_name = @database_name || infer_database_name
 
+          if refusal = destructive_refusal("Dropping a database")
+            return refusal
+          end
+
           # Before the server is asked anything: without a terminal and without --force this is a usage error,
           # whether or not the database (or its server) is there.
           if refusal = confirmation("Drop database '#{db_name}'?", @force)
