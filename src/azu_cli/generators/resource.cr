@@ -41,6 +41,11 @@ module AzuCLI
       def type_error(supported_kinds : Array(String)) : String?
         return "Unsupported attribute type '#{kind}' for field '#{name}'. Supported types: #{supported_kinds.join(", ")}" unless supported_kinds.includes?(kind)
 
+        if {"references", "belongs_to"}.includes?(kind) && !name.matches?(/\A.+_id\z/)
+          # The column and the association would both be called `post`
+          return "A #{kind} field is named after its column: write #{name}_id:#{type}"
+        end
+
         unknown = modifiers.reject { |modifier| MODIFIERS.includes?(modifier) }
         return if unknown.empty? || (unknown.first == "ref" && unknown.size == 2 && unknown.last.matches?(/\A[a-z_][a-z0-9_]*\z/))
         "Unsupported modifier '#{unknown.join(":")}' for field '#{name}'. Supported: #{MODIFIERS.join(", ")}, ref:<table>"

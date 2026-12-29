@@ -45,6 +45,8 @@ end
 require "azu/env"
 Azu::Env.load_all
 require "azu"
+# UUIDs in JSON, for the request contracts of `uuid` fields.
+require "uuid/json"
 # The development dashboard and performance monitor live behind azu/dev (needs azu >= 0.5.118).
 require "azu/dev"
 <% if vite? -%>

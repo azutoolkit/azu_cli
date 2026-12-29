@@ -4,10 +4,10 @@ info:
   description: API documentation for <%= @project %>
   version: 1.0.0
   contact:
-    name: <%= @author %>
-    email: <%= @email %>
+    name: <%= yaml_text(@author) %>
+    email: <%= yaml_text(@email) %>
   license:
-    name: <%= @license %>
+    name: <%= yaml_text(@license) %>
 servers:
   - url: http://localhost:<%= port %>
     description: Development server

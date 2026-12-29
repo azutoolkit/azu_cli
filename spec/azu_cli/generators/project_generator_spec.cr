@@ -399,7 +399,8 @@ describe AzuCLI::Generate::Project do
         AzuCLI::Generate::Project.new("myapp", "MyApp", "John Doe", "john@example.com", project_type: type).render(dir)
 
         source = File.read("#{dir}/src/myapp.cr")
-        source.includes?(%(require "azu"\n# The development dashboard and performance monitor live behind azu/dev (needs azu >= 0.5.118).\nrequire "azu/dev"\n)).should eq(requires)
+        source.includes?(%(\n# The development dashboard and performance monitor live behind azu/dev (needs azu >= 0.5.118).\nrequire "azu/dev"\n)).should eq(requires)
+        source.includes?(%(\nrequire "uuid/json"\n)).should eq(requires) # `uuid` fields of request contracts
         FileUtils.rm_rf(dir)
       end
     end
@@ -654,5 +655,15 @@ describe AzuCLI::Generate::Project do
         end
       end
     end
+  end
+
+  it "writes an author's name YAML would read as something else as text" do
+    dir = File.tempname("azu_yaml_author")
+    author = %(Ann: "the #1" O'Neil)
+    AzuCLI::Generate::Project.new("myapp", "MyApp", author, "ann@example.com").render(dir)
+    YAML.parse(File.read(File.join(dir, "shard.yml")))["authors"][0].as_s.should eq("#{author} <ann@example.com>")
+    YAML.parse(File.read(File.join(dir, "config", "openapi.yml")))["info"]["contact"]["name"].as_s.should eq(author)
+  ensure
+    FileUtils.rm_rf(dir) if dir
   end
 end

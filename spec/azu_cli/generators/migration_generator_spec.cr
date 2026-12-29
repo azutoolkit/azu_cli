@@ -632,4 +632,10 @@ describe AzuCLI::Generate::Migration do
       end
     end
   end
+
+  it "names the table as the model generator does, for words the inflector mangles too" do
+    %w[status address news person].each do |word|
+      AzuCLI::Generate::Migration.new("create_#{word}", {} of String => String).table_name.should eq(AzuCLI::Generate::Resource.plural(word))
+    end
+  end
 end

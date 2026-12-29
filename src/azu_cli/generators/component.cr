@@ -40,32 +40,29 @@ module AzuCLI
         params.join(", ")
       end
 
-      # Get Crystal type for property
+      # The Crystal type of each property type
+      TYPES = {
+        "string" => "String", "text" => "String", "int32" => "Int32", "integer" => "Int32", "int64" => "Int64",
+        "float32" => "Float32", "float64" => "Float64", "float" => "Float64", "bool" => "Bool", "boolean" => "Bool",
+        "time" => "Time", "datetime" => "Time", "date" => "Time", "array" => "Array(String)",
+        "hash" => "Hash(String, String)", "json" => "JSON::Any", "uuid" => "UUID",
+      }
+
+      # Get Crystal type for property; a trailing "?" makes it nilable
       def crystal_type(prop_type : String) : String
-        case prop_type.downcase
-        when "string", "text"
-          "String"
-        when "int32", "integer"
-          "Int32"
-        when "int64"
-          "Int64"
-        when "float32"
-          "Float32"
-        when "float64", "float"
-          "Float64"
-        when "bool", "boolean"
-          "Bool"
-        when "time", "datetime", "date"
-          "Time"
-        when "array"
-          "Array(String)"
-        when "hash"
-          "Hash(String, String)"
-        when "json"
-          "JSON::Any"
-        else
-          "String"
+        type = TYPES[prop_type.chomp('?').downcase]? || raise ArgumentError.new(Component.type_error(prop_type))
+        prop_type.ends_with?('?') ? "#{type}?" : type
+      end
+
+      # Why this component cannot be generated, if it cannot: an unknown type was written as a String, silently.
+      def self.error_for(properties : Hash(String, String)) : String?
+        properties.each do |name, type|
+          return "#{type_error(type)} (property '#{name}')" unless TYPES.has_key?(type.chomp('?').downcase)
         end
+      end
+
+      def self.type_error(type : String) : String
+        "Unsupported property type '#{type}'. Supported types: #{TYPES.keys.join(", ")}, with a trailing ? for nilable"
       end
 
       # Check if type has a default value

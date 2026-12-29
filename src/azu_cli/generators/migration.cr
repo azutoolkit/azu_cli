@@ -87,7 +87,7 @@ module AzuCLI
       # (`create_update_logs` is about `update_logs`).
       private def extract_table_name(name : String) : String
         prefix = NAME_PREFIXES.find { |pattern| name.matches?(pattern) }
-        (prefix ? name.sub(prefix, "") : name).singularize.pluralize
+        Resource.plural(prefix ? name.sub(prefix, "") : name)
       end
 
       # Detect migration type based on name pattern

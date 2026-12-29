@@ -35,7 +35,7 @@ azu g component UserCard name:string --dry-run
 azu g component UserCard name:string age:int32 active:bool tags:array
 ```
 
-Each attribute is `name:type`. Unknown types become `String`. The types and defaults are in the table below.
+Each attribute is `name:type`. An unknown type is refused. The types and defaults are in the table below; a `?` after the type (`int32?`) makes the property nilable, without a default.
 {% endtab %}
 
 {% tab title="Preview" %}
@@ -61,12 +61,11 @@ azu g component UserCard name:string --dry-run   # list the file, write nothing
 | `float32` | `Float32` | none |
 | `float64`, `float` | `Float64` | none |
 | `bool`, `boolean` | `Bool` | `false` |
-| `time`, `datetime` | `Time` | none |
-| `date` | `Date` | none |
+| `time`, `datetime`, `date` | `Time` | none |
 | `array` | `Array(String)` | `[] of String` |
 | `hash` | `Hash(String, String)` | `{} of String => String` |
 | `json` | `JSON::Any` | none |
-| anything else | `String` | none |
+| `uuid` | `UUID` | none |
 
 ## Realistic output
 

@@ -66,7 +66,8 @@ describe AzuCLI::Generate::Job do
       generator.crystal_type("array").should eq("Array(String)")
       generator.crystal_type("hash").should eq("Hash(String, String)")
       generator.crystal_type("json").should eq("JSON::Any")
-      generator.crystal_type("unknown").should eq("String")
+      generator.crystal_type("uuid").should eq("UUID")
+      expect_raises(ArgumentError, "Unsupported type 'unknown'") { generator.crystal_type("unknown") }
     end
   end
 
@@ -635,5 +636,12 @@ describe AzuCLI::Generate::Job do
         end
       end
     end
+  end
+
+  it "refuses a parameter that would replace a field of every JoobQ job, and a type it does not know" do
+    AzuCLI::Generate::Job.error_for("Export", {"queue" => "string"}).to_s.should contain("'queue' is a field every JoobQ job has")
+    AzuCLI::Generate::Job.error_for("Export", {"retries" => "int32"}).to_s.should contain("'retries'")
+    AzuCLI::Generate::Job.error_for("Export", {"total" => "decimal"}).to_s.should contain("Invalid type 'decimal'")
+    AzuCLI::Generate::Job.error_for("Export", {"user_id" => "uuid", "note" => "string?"}).should be_nil
   end
 end

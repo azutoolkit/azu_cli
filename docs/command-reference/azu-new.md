@@ -127,7 +127,7 @@ azu new shop --db mysql --yes
 | `--yes` | No prompts: take the defaults and the flags | off |
 | `--ui MODE` | `rich` (wizard and cards), `plain` (lines) or `json` (NDJSON events) | `rich` on a terminal |
 
-Names must start with a letter and contain only letters, digits, `_` and `-`. They cannot start or end with `-` or `_`, cannot be a Crystal keyword, and must give a valid module name. An existing directory is never overwritten.
+Names must start with a letter and contain only letters, digits, `_` and `-`. They cannot start or end with `-` or `_`, cannot be a Crystal keyword, and must give a valid module name. A module name Crystal or Azu already has (`Log`, `Json`, `Cache`) is refused: keep the project name and choose the module with `--module`. An existing directory is never overwritten.
 
 ## Realistic output
 
