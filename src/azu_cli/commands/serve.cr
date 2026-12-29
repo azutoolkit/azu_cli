@@ -1,5 +1,7 @@
 require "./base"
 require "../dev_server/watcher"
+require "../process_tree"
+require "../termination"
 require "file_utils"
 
 module AzuCLI
@@ -74,6 +76,23 @@ module AzuCLI
       end
 
       def execute : Result
+        Termination.with(-> { stop }) { serve }
+      end
+
+      # Ends a build in progress and the server with the CLI, which would otherwise keep the port.
+      private def stop : Nil
+        @stopping = true
+        @compiler.try { |process| ProcessTree.terminate(process) }
+        stop_server
+      end
+
+      @stopping = false
+      @compiler : Process?
+
+      private def serve : Result
+        # Before the first build: a file saved while it compiles is a change too.
+        watcher = DevServer::GlobWatcher.new(@watched_patterns) if @watch
+
         Logger.info("🚀 Starting Azu development server...")
         Logger.info("Environment: #{@environment}")
         server_lines.each { |line| Logger.info(line) }
@@ -87,12 +106,12 @@ module AzuCLI
 
         start_server
 
-        if @watch
+        if watcher
           Logger.info("👀 Watching for file changes...")
           Logger.info("Press Ctrl+C to stop the server")
           puts ""
 
-          watch_files
+          watch_files(watcher)
         else
           wait_for_server
         end
@@ -112,12 +131,11 @@ module AzuCLI
 
         start_time = Time.instant
 
-        status = Process.run(
-          "shards",
-          ["build", "--production"],
-          output: output,
-          error: error
-        )
+        process = Process.new("shards", ["build", "--production"], output: output, error: error)
+        @compiler = process
+        status = process.wait
+        @compiler = nil
+        return false if @stopping
 
         duration = (Time.instant - start_time).total_seconds
 
@@ -180,8 +198,10 @@ module AzuCLI
 
       private def start_server
         stop_server if @server_process
+        return if @stopping
 
-        env = child_env
+        # The .env files as they are now, below what the options set
+        env = DotEnv.current.merge(child_env)
 
         binary_name = get_binary_name
         # Without --verbose the app's stdout is discarded, never left in a pipe nobody reads (the app would
@@ -237,23 +257,26 @@ module AzuCLI
         start_server
       end
 
-      private def watch_files
+      private def watch_files(watcher : DevServer::GlobWatcher)
         # Simple file watching using polling
         # In production, you might want to use inotify or similar
 
-        watcher = DevServer::GlobWatcher.new(@watched_patterns)
+        pending = [] of String
 
         loop do
           sleep(0.5.seconds)
+          break if @stopping
 
-          changed_files = watcher.poll
+          pending.concat(watcher.poll)
 
-          unless changed_files.empty?
-            # Debounce: don't reload too frequently
+          unless pending.empty?
+            # Debounce: don't reload too frequently. A change that comes too soon waits, it is not dropped.
             time_since_last = Time.utc - @last_reload
             if time_since_last.total_seconds < @reload_delay
               next
             end
+            changed_files = pending.uniq
+            pending.clear
 
             Logger.info("📝 File changed: #{changed_files.first}")
             changed_files[1..-1].each do |file|

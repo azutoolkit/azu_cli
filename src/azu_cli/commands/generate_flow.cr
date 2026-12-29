@@ -108,7 +108,8 @@ module AzuCLI
         end
 
         plan = built
-        begin
+        # A signal while the preview is open must not leave the copy of the project, which holds its .env
+        Termination.with(-> { plan.cleanup }) do
           if plan.empty?
             ui.note("Nothing to write: every file it generates is already there and the same")
             stdout.puts plan_document(plan, written: false) if json?
@@ -129,7 +130,11 @@ module AzuCLI
               return success("Dry run: nothing was written")
             end
           end
-          plan.apply("azu generate #{args.join(' ')}")
+          begin
+            plan.apply("azu generate #{args.join(' ')}")
+          rescue ex : GeneratePlan::Stale
+            return Result.error(ex.message.to_s)
+          end
           written(plan, ui)
           stdout.puts plan_document(plan, written: true) if json?
           success("Generated #{title}")

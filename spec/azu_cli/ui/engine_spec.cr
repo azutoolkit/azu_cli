@@ -81,6 +81,23 @@ describe AzuCLI::UI::Input do
     TUI::Input.parse("\e\r\u{1}\u{5}\u{c}\u{f}").map(&.code).should eq [TUI::KeyCode::AltEnter, TUI::KeyCode::CtrlA, TUI::KeyCode::CtrlE, TUI::KeyCode::CtrlL, TUI::KeyCode::CtrlO]
   end
 
+  it "keeps a paste as one key when the terminal hands it over in several reads" do
+    decoder = TUI::Input::Decoder.new
+    decoder.feed("\e[200~first\n".to_slice).should be_empty
+    decoder.feed("second \xC3".to_slice).should be_empty
+    keys = decoder.feed("\xA9\nq\e[201~a".to_slice)
+    keys.map(&.code).should eq [TUI::KeyCode::Paste, TUI::KeyCode::Char]
+    keys[0].text.should eq "first\nsecond é\nq"
+  end
+
+  it "ends an unfinished paste on Ctrl-C and holds a character cut in two" do
+    decoder = TUI::Input::Decoder.new
+    decoder.feed("\e[200~never closed".to_slice)
+    decoder.feed("\u{3}".to_slice).map(&.code).should eq [TUI::KeyCode::CtrlC]
+    decoder.feed("\xC3".to_slice).should be_empty
+    decoder.feed("\xA9".to_slice).map(&.char).should eq ['é']
+  end
+
   it "keeps a bracketed paste as one key" do
     keys = TUI::Input.parse("\e[200~blog\napp\e[201~a")
     keys.map(&.code).should eq [TUI::KeyCode::Paste, TUI::KeyCode::Char]

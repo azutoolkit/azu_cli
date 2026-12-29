@@ -177,6 +177,30 @@ describe AzuCLI::GeneratePlan do
     end
   end
 
+  it "keeps the original of a generated change it cannot undo, since the file was edited" do
+    with_project do |project, shadow|
+      original = File.read(File.join(project, "src", "db", "schema.cr"))
+      plan_for(project, shadow).apply("azu generate model post")
+      File.write(File.join(project, "src", "db", "schema.cr"), "# mine\n")
+      AzuCLI::Undo.apply(AzuCLI::Undo.records(project).first, project)
+      File.read(File.join(project, "src", "db", "schema.cr")).should eq "# mine\n"
+      AzuCLI::Undo.records(project).should be_empty
+      kept = Dir.glob(File.join(ENV["XDG_STATE_HOME"], "**", "*"), match: File::MatchOptions::DotFiles).select { |path| File.file?(path) }
+      kept.any? { |path| File.read(path) == original }.should be_true
+    end
+  end
+
+  it "writes nothing when a file of the plan changed after the preview" do
+    with_project do |project, shadow|
+      plan = plan_for(project, shadow)
+      File.write(File.join(project, "src", "db", "schema.cr"), "# edited meanwhile\n")
+      expect_raises(AzuCLI::GeneratePlan::Stale, "src/db/schema.cr") { plan.apply("azu generate model post") }
+      File.read(File.join(project, "src", "db", "schema.cr")).should eq "# edited meanwhile\n"
+      File.exists?(File.join(project, "src", "models", "post.cr")).should be_false
+      AzuCLI::Undo.records(project).should be_empty
+    end
+  end
+
   it "finds the main file from shard.yml" do
     with_project do |project, _shadow|
       AzuCLI::GeneratePlan.main_file(project).should eq "src/blog.cr"

@@ -1,3 +1,5 @@
+require "../termination"
+
 module AzuCLI
   module UI
     record Resize, columns : Int32, rows : Int32
@@ -49,6 +51,8 @@ module AzuCLI
 
       getter events = Channel(Event).new(1024)
       @stopped = false
+      # A signal is ending the CLI: the terminal is already the shell's again
+      @terminated = false
 
       def initialize(@screen : Screen, @terminal : Terminal, @renderer : Renderer)
         @styles = StyleTable.new(@terminal.theme, @renderer.full_screen? ? Token::Backplate : nil)
@@ -73,6 +77,12 @@ module AzuCLI
       @reader : IO::FileDescriptor?
 
       def run(input : IO::FileDescriptor = Terminal.open_input) : Nil
+        # A signal ends the CLI without unwinding the session below, so it puts the terminal back itself.
+        scope = Termination.enter do
+          @terminated = true
+          input.cooked! rescue nil
+          @terminal.restore(@renderer.full_screen?)
+        end
         @terminal.session(input, full_screen: @renderer.full_screen?) do
           start_reader(input)
           spawn tick
@@ -116,6 +126,7 @@ module AzuCLI
         end
       ensure
         @stopped = true
+        scope.try { |entered| Termination.leave(entered) }
         Signal::WINCH.reset
         events.close
         input.try(&.close) rescue nil
@@ -123,6 +134,7 @@ module AzuCLI
 
       # Draws the current state once without a loop: the last frame an inline screen leaves behind.
       def draw : Nil
+        return if @terminated
         columns, rows = @terminal.size
         height = @renderer.full_screen? ? rows : Math.min(@screen.height(columns, rows), rows - 1)
         # Inline frames leave the last column free: writing into it makes some terminals wrap early.
@@ -179,11 +191,12 @@ module AzuCLI
       end
 
       private def read_keys(input : IO::FileDescriptor) : Nil
-        bytes = Bytes.new(256)
+        bytes = Bytes.new(4096)
+        decoder = Input::Decoder.new
         until @stopped
           count = input.read(bytes)
           break if count == 0
-          Input.parse(bytes[0, count]).each { |key| send_event(key) }
+          decoder.feed(bytes[0, count], more: count == bytes.size).each { |key| send_event(key) }
         end
       rescue IO::Error
         # the terminal went away or the program ended

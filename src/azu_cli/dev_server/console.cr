@@ -230,7 +230,18 @@ module AzuCLI
           @process.try { |process| ProcessTree.terminate(process) rescue nil }
         end
 
+        # Ends the evaluator with the dashboard: no snippet, compile or script is left behind.
+        def stop : Nil
+          @stopped = true
+          return unless running?
+          cancel
+          File.delete?(File.join(@directory, SCRIPT))
+        end
+
+        @stopped = false
+
         private def compile_and_run(script : String) : {Int32, String, Float64}
+          return {-1, "", 0.0} if @stopped
           @on_busy.call(true)
           started = Time.instant
           output = IO::Memory.new

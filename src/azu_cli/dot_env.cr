@@ -60,6 +60,26 @@ module AzuCLI
       applied.to_h { |name| {name, nil.as(String?)} }.merge(env)
     end
 
+    # What the files say now, for a program restarted while they are edited: every name this process took from them
+    # with its present value (nil when it is gone), and the names added since. A variable of the shell still wins. While
+    # a file cannot be read the names are only unset: the program reads the files itself and reports the mistake.
+    def self.current(dir : String = ".") : Hash(String, String?)
+      vars = merged(dir)
+      listed = example_names(dir)
+      env = applied.to_h { |name| {name, vars[name]?} }
+      vars.each { |name, value| env[name] = value if !in_process?(name) && refusal(name, listed).nil? }
+      env
+    rescue ParseError
+      unloaded({} of String => String)
+    end
+
+    # The value a variable has in the files, whatever the process has.
+    def self.file_value(name : String, dir : String = ".") : String?
+      merged(dir)[name]?
+    rescue ParseError
+      nil
+    end
+
     def self.unsafe_name?(name : String) : Bool
       name.matches?(UNSAFE_NAME)
     end
@@ -81,12 +101,16 @@ module AzuCLI
 
     # Loads `.env`, `.env.<CRYSTAL_ENV>` and `.env.local` from `dir`.
     def self.load_all(dir : String = ".") : Array(String)
+      apply(merged(dir), example_names(dir))
+    end
+
+    private def self.merged(dir : String) : Hash(String, String)
       base = read(File.join(dir, ".env"))
       local = read(File.join(dir, ".env.local"))
       env = (ENV["CRYSTAL_ENV"]?.presence || local["CRYSTAL_ENV"]? || base["CRYSTAL_ENV"]? || "development").strip.downcase
       merged = base
       merged = merged.merge(read(File.join(dir, ".env.#{env}"))) if env.matches?(/\A[a-z0-9_\-]+\z/)
-      apply(merged.merge(local), example_names(dir))
+      merged.merge(local)
     end
 
     # The names `.env.example` mentions (commented-out entries count: they document the setting).

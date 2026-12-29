@@ -1,6 +1,7 @@
 require "json"
 require "digest/sha256"
 require "file_utils"
+require "./termination"
 
 module AzuCLI
   # What `azu generate` would write, worked out before anything is written: the generator runs in a copy of the
@@ -21,7 +22,15 @@ module AzuCLI
 
     record DiffLine, op : Char, number : Int32?, text : String
 
-    record Entry, path : String, kind : Kind, lines : Int32, diff : Array(DiffLine)
+    # `before` is the digest of the project's file the plan was compared with, nil when there was none.
+    record Entry, path : String, kind : Kind, lines : Int32, diff : Array(DiffLine), before : String? = nil
+
+    # A file of the project is no longer what the preview showed.
+    class Stale < Exception
+      def initialize(paths : Array(String))
+        super("Nothing was written: #{paths.join(", ")} changed while the preview was open. Generate again to see the new plan")
+      end
+    end
 
     getter shadow : String
     getter project : String
@@ -62,16 +71,18 @@ module AzuCLI
     # Why the generator refused in the shadow (its output), or the plan.
     def self.build(args : Array(String), project : String = Dir.current, executable : String = Process.executable_path || "azu") : GeneratePlan | String
       shadow = File.join(Dir.tempdir, "azu-shadow-#{Random::Secure.hex(6)}")
-      copy_project(project, shadow)
-      output = IO::Memory.new
-      env = {SHADOW_ENV => "1", "AZU_UI" => "plain", "NO_COLOR" => "1"}
-      status = Process.run(executable, ["generate"] + args, chdir: shadow, env: env, output: output, error: output)
-      unless status.success?
-        FileUtils.rm_rf(shadow)
-        @@refusal_code = status.exit_code
-        return output.to_s
+      Termination.with(-> { FileUtils.rm_rf(shadow) }) do
+        copy_project(project, shadow)
+        output = IO::Memory.new
+        env = {SHADOW_ENV => "1", "AZU_UI" => "plain", "NO_COLOR" => "1"}
+        status = Process.run(executable, ["generate"] + args, chdir: shadow, env: env, output: output, error: output)
+        unless status.success?
+          FileUtils.rm_rf(shadow)
+          @@refusal_code = status.exit_code
+          return output.to_s
+        end
+        new(shadow, project, compare(shadow, project), output.to_s)
       end
-      new(shadow, project, compare(shadow, project), output.to_s)
     end
 
     def self.copy_project(from : String, to : String) : Nil
@@ -122,7 +133,7 @@ module AzuCLI
         if !File.exists?(theirs)
           entries << Entry.new(relative, Kind::New, written.lines.size, shown(relative, written).first(400).map_with_index { |line, index| DiffLine.new('+', index + 1, line) })
         elsif (before = File.read(theirs)) != written
-          entries << Entry.new(relative, Kind::Changed, written.lines.size, Diff.lines(shown(relative, before), shown(relative, written)))
+          entries << Entry.new(relative, Kind::Changed, written.lines.size, Diff.lines(shown(relative, before), shown(relative, written)), Undo.digest(before))
         end
       end
       entries
@@ -167,8 +178,18 @@ module AzuCLI
       "src/#{File.basename(directory)}.cr"
     end
 
-    # Copies the plan's files into the project, after saving an undo record. Returns the record's directory.
+    # The files of the project that are no longer what the plan was compared with.
+    def stale : Array(String)
+      entries.reject { |entry| Undo.current_digest(File.join(project, entry.path)) == entry.before }.map(&.path)
+    end
+
+    # Copies the plan's files into the project, after saving an undo record. Returns the record's directory. Raises
+    # `Stale`, before anything is written, when a file was edited since the preview compared it. The record is complete
+    # before the first file is written, so `azu undo` also reverts a run that stopped half way.
     def apply(command : String) : String
+      changed = stale
+      raise Stale.new(changed) unless changed.empty?
+
       record = Undo.record_directory(project)
       manifest = Undo::Manifest.new(command, Time.utc.to_rfc3339, [] of Undo::FileRecord)
       entries.each do |entry|
@@ -179,12 +200,14 @@ module AzuCLI
           Dir.mkdir_p(File.dirname(backup))
           File.copy(target, backup)
         end
-        source = File.join(shadow, entry.path)
-        content = File.read(source)
-        write_atomically(target, content, File.info(source).permissions)
+        content = File.read(File.join(shadow, entry.path))
         manifest.files << Undo::FileRecord.new(entry.path, entry.kind.new?, Undo.digest(content), backup ? Path[backup].relative_to(record).to_s : nil)
       end
       File.write(File.join(record, "manifest.json"), manifest.to_pretty_json)
+      entries.each do |entry|
+        source = File.join(shadow, entry.path)
+        write_atomically(File.join(project, entry.path), File.read(source), File.info(source).permissions)
+      end
       record
     end
 
@@ -314,6 +337,11 @@ module AzuCLI
       Digest::SHA256.hexdigest(content)
     end
 
+    # nil when there is no such file.
+    def self.current_digest(path : String) : String?
+      File.exists?(path) ? digest(File.read(path)) : nil
+    end
+
     record Step, path : String, action : String, ok : Bool, reason : String? = nil
 
     # What undoing `record` does, file by file. A file edited since it was generated is left alone.
@@ -321,7 +349,7 @@ module AzuCLI
       manifest = Manifest.from_json(File.read(File.join(record, "manifest.json")))
       manifest.files.map do |file|
         target = File.join(project, file.path)
-        current = File.exists?(target) ? digest(File.read(target)) : nil
+        current = current_digest(target)
         action = file.created ? "delete" : "restore"
         if current.nil?
           Step.new(file.path, action, false, "already gone")
@@ -346,7 +374,13 @@ module AzuCLI
       Manifest.from_json(File.read(File.join(record, "manifest.json")))
     end
 
-    # Applies the steps that are safe and removes the record.
+    # Where the originals of files an undo skipped are kept, beside the records.
+    def self.kept_directory(record : String) : String
+      File.join(File.dirname(File.dirname(record)), "kept", File.basename(record))
+    end
+
+    # Applies the steps that are safe and removes the record. When a changed file was skipped because it was edited, the
+    # record holds its only original, so it moves to `kept_directory` instead.
     def self.apply(record : String, project : String) : Array(Step)
       manifest = manifest(record)
       steps = steps(record, project)
@@ -361,7 +395,13 @@ module AzuCLI
           File.copy(File.join(record, backup), target)
         end
       end
-      FileUtils.rm_rf(record)
+      if steps.zip(manifest.files).any? { |step, file| !step.ok && file.backup }
+        kept = kept_directory(record)
+        Dir.mkdir_p(File.dirname(kept), 0o700)
+        File.rename(record, kept)
+      else
+        FileUtils.rm_rf(record)
+      end
       steps
     end
   end

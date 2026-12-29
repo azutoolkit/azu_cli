@@ -24,7 +24,7 @@ module AzuCLI::Commands::Jobs
       return usage_error("JoobQUI src/app.cr not found at #{root}; use --path with a configured JoobQUI checkout") unless File.file?(File.join(root, "src/app.cr"))
       env = child_env.merge({"PORT" => @port.to_s, "HOST" => @host})
       ScratchFile.with(".azu_jobs_ui_", "") do |source|
-        binary = source + ".bin"
+        binary = ScratchFile.remove_with(source + ".bin")
         begin
           compiler = ScratchFile.watch(Process.new("crystal", ["build", "src/app.cr", "-o", binary], chdir: root, env: env, output: STDERR, error: STDERR))
           return Result.error("JoobQUI did not compile") unless compiler.wait.success?
