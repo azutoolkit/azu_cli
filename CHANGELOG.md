@@ -2,12 +2,6 @@
 
 ## Unreleased
 
-- Added: `azu generate client` writes a TypeScript client of the app's endpoints: one file with the types and a method per
-  endpoint, no npm package. It sends a token or the CSRF header, and a broken `validate` rule arrives as a typed error.
-  `--check` exits 1 when the file is out of date, for CI.
-- Changed: the API scaffold says what its endpoints answer (a list, `201`, `204`), so `openapi:export` and the client know.
-- Added: `azu doctor` checks what an app declares with `Azu.infrastructure`: that each variable is set and holds an address of
-  the declared kind. `azu context` lists the declarations. Values are never printed.
 - Added: `azu storage:install` adds uploaded files (azu/storage) to a project: the migration, an initializer, the settings, a
   random `STORAGE_SECRET` in `.env`, and a volume in the `Dockerfile`.
 - Added: the field types `attachment` and `attachments` for `scaffold`, `api_resource` and `model`. The form uploads the
@@ -16,6 +10,15 @@
   `azu storage:purge` deletes those (`--dry-run`, `--older-than HOURS`, `--yes`). Both need azu 1.33.0 or later.
 - Added: `azu dev` has a Storage view (`o`): the services, and the newest uploads, downloads and deletions.
 - Added: `azu doctor` checks `STORAGE_URL` and `STORAGE_SECRET` in a project that keeps files, and never prints their values.
+
+## v0.7.0
+
+- Added: `azu generate client` writes a TypeScript client of the app's endpoints: one file with the types and a method per
+  endpoint, no npm package. It sends a token or the CSRF header, and a broken `validate` rule arrives as a typed error.
+  `--check` exits 1 when the file is out of date, for CI.
+- Changed: the API scaffold says what its endpoints answer (a list, `201`, `204`), so `openapi:export` and the client know.
+- Added: `azu doctor` checks what an app declares with `Azu.infrastructure`: that each variable is set and holds an address of
+  the declared kind. `azu context` lists the declarations. Values are never printed.
 
 ## v0.6.0
 
