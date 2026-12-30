@@ -98,6 +98,11 @@ module AzuCLI
         stdout.puts "Mail Commands (azu/mail):"
         stdout.puts "  mail:preview           List the app's mail previews, or build one"
         stdout.puts
+        stdout.puts "Storage Commands (azu/storage):"
+        stdout.puts "  storage:install        Add uploaded files to the project: tables, initializer, settings"
+        stdout.puts "  storage:status         Show where files are kept, how many, and how many no record has"
+        stdout.puts "  storage:purge          Delete files that no record has"
+        stdout.puts
         stdout.puts "Session Commands:"
         stdout.puts "  session:setup          Setup session management"
         stdout.puts "  session:clear          Clear all sessions"

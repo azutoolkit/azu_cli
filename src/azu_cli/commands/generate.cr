@@ -308,6 +308,9 @@ module AzuCLI
             end
           end
         end
+        if message = attachment_error(type)
+          return message
+        end
         # The migrations are written with `change` (cql 1.2): an older installed cql could not compile them.
         if MIGRATION_GENERATORS.includes?(type) && Utils.installed_cql_lacks?("migration/change.cr")
           return "This project's cql has no reversible migrations (`change`, cql 1.2): #{Utils::CQL_UPDATE_HINT}, then generate again"
@@ -335,6 +338,18 @@ module AzuCLI
         nil
       end
 
+      # Why the `attachment` fields given cannot be generated here, if they cannot.
+      private def attachment_error(type : String) : String?
+        return unless RESOURCE_GENERATORS.includes?(type)
+        return unless field = @attributes.map { |name, kind| Generators::Field.new(name, kind) }.find(&.attachment?)
+        if type == "migration"
+          return "'#{field.name}' is #{field.many? ? "files" : "a file"} and needs no column: add `#{field.many? ? "has_many_attached" : "has_one_attached"} :#{field.name}` to the model"
+        end
+        return "#{field.kind} fields need a standard scaffold, without --spark or --inertia" if @spark || @inertia || type.starts_with?("spark")
+        return "This project's azu has no `azu/storage/cql`: #{AZU_UPDATE_HINT} and generate it again" unless AzuCLI::Storage.available?
+        "'#{field.name}' is kept by azu/storage, which this app does not load: azu storage:install" unless AzuCLI::Storage.installed?
+      end
+
       # Every generator type `execute` routes (the generator plugin validates against this list)
       GENERATOR_TYPES = GeneratorCatalog.names
       # The generators that take no name
@@ -346,7 +361,7 @@ module AzuCLI
       RESOURCE_NAMED_GENERATORS = RESOURCE_GENERATORS - %w(migration)
       # The generators that write a schema migration (a model, its scaffold, the users and identities of auth, the agents).
       MIGRATION_GENERATORS = %w(model migration scaffold spark:scaffold api_resource api-resource auth authentication agents)
-      SCAFFOLD_TYPES       = %w(string text int32 integer int64 float32 float64 float bool boolean time datetime date json uuid email url references belongs_to)
+      SCAFFOLD_TYPES       = %w(string text int32 integer int64 float32 float64 float bool boolean time datetime date json uuid email url references belongs_to attachment attachments)
 
       # Render a generator to its appropriate output directory
       private def render_generator(generator : Teeplate::FileTree, output_dir : String)

@@ -2,6 +2,7 @@ require "../ui"
 require "../bounded_capture"
 require "../process_tree"
 require "../mail/mail"
+require "../storage/storage"
 require "../runs/runs"
 
 module AzuCLI
@@ -44,6 +45,7 @@ module AzuCLI
           when .starts_with?("db:")      then "the database"
           when .starts_with?("jobs:")    then "the job queues"
           when .starts_with?("session:") then "the session store"
+          when .starts_with?("storage:") then "the uploaded files"
           else                                "the project"
           end
         end
@@ -53,13 +55,15 @@ module AzuCLI
       # them, or they keep running or own the terminal.
       LEFT_OUT = {"new", "init", "help", "update", "mcp", "generate", "undo", "contracts:accept", "session:setup", "openapi:generate",
                   "serve", "dev", "connect", "console", "joobq", "jobs:worker", "jobs:ui", "commands", "context", "agents:init",
-                  "runs:show", "runs:cancel", "runs:approve", "native:build"}
+                  "runs:show", "runs:cancel", "runs:approve", "native:build", "storage:install"}
 
       # Every other command: they run to an end without a terminal. Commands that would ask "are you sure?" get
       # --force: `y` here is that answer. The jobs commands are listed in JoobQ projects (config/jobs.yml), runs:list
-      # and mail:preview when the project's azu has durable runs and mail previews.
+      # and mail:preview when the project's azu has durable runs and mail previews, the storage commands when the app
+      # loads azu/storage.
       def self.catalog(shell : String = Control.shell, jobs : Bool = File.exists?("config/jobs.yml"),
-                       runs : Bool = Runs.available?, mail : Bool = Mail.available?) : Array(Command)
+                       runs : Bool = Runs.available?, mail : Bool = Mail.available?,
+                       storage : Bool = Storage.reports? && Storage.installed?) : Array(Command)
         commands = [
           Command.new("doctor", "Health", ["doctor"], Trigger::Start | Trigger::Config, check: true),
           Command.new("routes", "App", ["routes"], Trigger::Build, check: true),
@@ -90,6 +94,10 @@ module AzuCLI
         end
         commands << Command.new("runs:list", "Jobs", ["runs:list"], check: true) if runs
         commands << Command.new("mail:preview", "App", ["mail:preview"], check: true) if mail
+        if storage
+          commands << Command.new("storage:status", "Storage", ["storage:status"], check: true)
+          commands << Command.new("storage:purge", "Storage", ["storage:purge", "--yes"], confirm: true)
+        end
         commands + [
           Command.new("session:clear", "Sessions", ["session:clear", "--force"], confirm: true),
           Command.new("version", "Other", ["version"], Trigger::Start, check: true),

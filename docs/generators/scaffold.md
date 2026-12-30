@@ -110,6 +110,7 @@ Attributes are `name:type[:modifier]`. A trailing `?` on the type makes the colu
 | `json` | `JSON::Any` | `column` |
 | `uuid` | `UUID` | `text` column, read with `CQL::UUIDConverter` |
 | `references`, `belongs_to` | `Int64` | foreign key, see below |
+| `attachment`, `attachments` | one file, several files | no column: a file input, kept by azu/storage, see below |
 
 | Modifier | Effect on the column |
 | --- | --- |
@@ -119,6 +120,27 @@ Attributes are `name:type[:modifier]`. A trailing `?` on the type makes the colu
 | `ref:<table>` | Foreign key to `<table>` (`post_id:int64:ref:posts`) |
 
 `user_id:references` and `post_id:belongs_to` derive the table from the name (`users`, `posts`). They add a foreign key and a `belongs_to` on the model.
+
+### Uploaded files
+
+`cover:attachment` is one file and `photos:attachments` several. Run [`azu storage:install`](../command-reference/azu-storage.md) first.
+
+```bash
+azu storage:install
+azu g scaffold post title:string cover:attachment photos:attachments
+azu db:migrate
+```
+
+- The model gets `has_one_attached :cover` and `has_many_attached :photos`, and the table no column.
+- A web form has a file input for each. A new cover takes the place of the old one; each submit adds one photo. The page lists the files with a link to each.
+- An API takes the files as `multipart/form-data` (`curl -F title=Hi -F cover=@a.png`) and answers `{filename, content_type, byte_size, path}` for each.
+- The record and its files are saved in one transaction, and the files are deleted with the record.
+
+Fields for files are never required, and any type up to azu's upload limit (10 MB) is taken: check the type in the service's `attach` when it matters. They cannot be used with `--spark` or `--inertia`.
+
+{% hint style="warning" %}
+Who has a file's address can read it without signing in. Show it only to people who may see the file.
+{% endhint %}
 
 ## Realistic output
 

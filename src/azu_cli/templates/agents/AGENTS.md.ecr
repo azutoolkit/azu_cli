@@ -61,7 +61,8 @@ For work with AI: `azu generate policy` (who may do what with a record), `mcp_to
 `ai` (a question to a model) and `run` (durable steps, with a person's approval).
 
 `azu commands --json` lists the generator types (`generators`) and the field types (`field_types`). Fields are
-`name:type`, with `user:references` for a foreign key. After a generator that adds a table, run `azu db:migrate`.
+`name:type`, with `user:references` for a foreign key and, once `azu storage:install` has run, `cover:attachment` (one file) or
+`photos:attachments` (several) for uploaded files. After a generator that adds a table, run `azu db:migrate`.
 
 <%- unless @kind == "cli" -%>
 ## Documentation for the installed versions
@@ -131,6 +132,9 @@ Read it there instead of answering from memory: these libraries change between r
 - A schema change is a new migration (`azu generate migration ...`) with a reversible `change` method; `azu db:migrate`
   regenerates `src/db/schema.cr` from the database, so do not edit that file by hand. Do not edit a migration that
   has been applied.
+- Uploaded files are attached to a record with azu/storage (`lib/azu/docs/how-to/file-handling/attach-files.md`), not
+  written to `public/`. Who has a file's address can read it: check the person before you hand one out. Never log a key, a
+  file name or an address. `azu storage:purge` deletes files: run it with `--dry-run` and leave the rest to the person.
 - SQL values are bound as parameters through CQL; never interpolate input into SQL.
 <%- end -%>
 

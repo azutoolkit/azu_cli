@@ -77,6 +77,8 @@ azu g model post title:string --skip-tests          # no migration; you write it
 | `uuid`               | `UUID`       | `text :name`, read with `CQL::UUIDConverter` |
 | `json`               | `JSON::Any`  | `column :name, JSON::Any`                   |
 | `references`, `belongs_to` | `Int64` | `column :name_id, Int64`, plus a `belongs_to` and a foreign key |
+| `attachment`         | one file     | none: the file belongs to the record through azu/storage, after `azu storage:install` |
+| `attachments`        | several files | none, as above                             |
 
 **Modifiers**
 

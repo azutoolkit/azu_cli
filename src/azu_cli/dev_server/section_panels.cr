@@ -15,6 +15,10 @@ module AzuCLI::DevServer
                 when .mailers?
                   [{"Delivered", @dashboard.value("mailers", "delivered")}, {"Failed", @dashboard.value("mailers", "failed")},
                    {"Mailers with a preview", DiagnosticData.rows(@dashboard.section("mailers"), "registered", 100).size.to_s}]
+                when .storage?
+                  [{"Operations", @dashboard.value("storage", "operations")}, {"Failed", @dashboard.value("storage", "failed")},
+                   {"Uploaded", StorageTab.bytes(@dashboard.section("storage"), "uploaded_bytes")},
+                   {"Downloaded", StorageTab.bytes(@dashboard.section("storage"), "downloaded_bytes")}]
                 when .runs?
                   [{"Runs", @dashboard.value("runs", "total")}, {"Waiting for a person", @dashboard.value("runs", "waiting")},
                    {"Failed", @dashboard.value("runs", "failed")}]

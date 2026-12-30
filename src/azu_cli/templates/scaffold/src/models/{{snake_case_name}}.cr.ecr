@@ -4,6 +4,14 @@ class <%= model_name %>
   <%= include_statement %>
   <%= db_context_declaration %>
 
+<% unless attachments.empty? -%>
+  # Files of the record, kept by azu/storage (src/initializers/storage.cr). They need no column.
+  include Azu::Storage::Attachments
+<% attachments.each do |field| -%>
+  <%= field.many? ? "has_many_attached" : "has_one_attached" %> :<%= field.name %>
+<% end -%>
+
+<% end -%>
 <% fields.each do |field| -%>
 <% if field.kind == "uuid" -%>
   @[DB::Field(converter: <%= field.nilable? ? "::#{model_name}::NullableUUIDConverter" : "CQL::UUIDConverter" %>)]

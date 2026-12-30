@@ -28,6 +28,11 @@ module AzuCLI
         fields.map { |field| "request.#{field.name}.try { |value| record.#{field.name} = value }" }
       end
 
+      # The parameter with the uploaded files, by the name of their form field.
+      def files_parameter : String
+        attachments.empty? ? "" : ", files : Hash(String, Azu::Params::Multipart::File)"
+      end
+
       def assignments : String
         fields.map { |field| "#{field.name}: request.#{field.name}" }.join(", ")
       end

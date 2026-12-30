@@ -910,6 +910,31 @@ The body to show: text or html (default: text when the mail has one)
 Write the body to FILE, replacing it
 .RE
 .TP
+\fBazu storage:install [options]\fR
+Add file storage (azu/storage) to the project: tables, initializer, settings
+.RS
+.TP
+\fB\-f, \-\-force\fR
+Replace the initializer when it exists
+.RE
+.TP
+\fBazu storage:status [options]\fR
+Show where uploaded files are kept, how many, and how many no record has
+.TP
+\fBazu storage:purge [options]\fR
+Delete uploaded files that no record has
+.RS
+.TP
+\fB\-\-older\-than HOURS\fR
+Only files kept longer than this (default: 48)
+.TP
+\fB\-\-yes\fR
+Delete without asking
+.TP
+\fB\-\-dry\-run\fR
+Count the files, delete nothing
+.RE
+.TP
 \fBazu native:build [options]\fR
 Build the desktop app's installer for this system
 .RS

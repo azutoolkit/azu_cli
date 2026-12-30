@@ -189,7 +189,7 @@ Format: `name[?][:type][:modifier...]`, where `?` after the name or type makes t
 | Part | Accepted |
 | --- | --- |
 | Field names | Lowercase letters, digits and underscores, not starting with a digit. Crystal keywords and model methods are refused. `id`, `created_at` and `updated_at` are provided by the model, so the generator leaves them out with a warning |
-| Types (scaffold checks these) | `string`, `text`, `int32`, `int64`, `float32`, `float64`, `bool`, `time`, `date`, `json`, `uuid`; the aliases `integer`, `float`, `boolean`, `datetime`, `email`, `url`, `references`, `belongs_to` |
+| Types (scaffold checks these) | `string`, `text`, `int32`, `int64`, `float32`, `float64`, `bool`, `time`, `date`, `json`, `uuid`; the aliases `integer`, `float`, `boolean`, `datetime`, `email`, `url`, `references`, `belongs_to`; and `attachment` and `attachments` for uploaded files, after [`azu storage:install`](azu-storage.md) |
 | Nullable | `age:int32?` |
 | Modifiers | `unique`, `index`, `required`. Columns are NOT NULL unless the type ends in `?`, so `required` is the default |
 | References | `user_id:int64:ref:users` adds a foreign key; `user_id:references` takes the table name from the column (`users`) |

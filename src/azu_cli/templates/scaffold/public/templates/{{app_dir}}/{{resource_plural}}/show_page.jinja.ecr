@@ -9,6 +9,9 @@
 <% fields.each do |field| -%>
       <div class="grid gap-2 py-5 first:pt-0 last:pb-0 sm:grid-cols-[12rem_minmax(0,1fr)]"><dt class="text-sm text-base-content/60"><%= field.label %></dt><dd class="whitespace-pre-wrap break-words font-medium">{{ <%= resource_singular %>.<%= field.name %> | e }}</dd></div>
 <% end -%>
+<% attachments.each do |field| -%>
+      <div class="grid gap-2 py-5 first:pt-0 last:pb-0 sm:grid-cols-[12rem_minmax(0,1fr)]"><dt class="text-sm text-base-content/60"><%= field.label %></dt><dd class="space-y-1 break-words font-medium">{% for file in files.<%= field.name %> %}<a class="link link-primary block" href="{{ file.path | e }}">{{ file.name | e }}</a>{% else %}None{% endfor %}</dd></div>
+<% end -%>
     </dl>
   </div></section>
   <div class="flex flex-wrap items-center justify-between gap-3">

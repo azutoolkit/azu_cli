@@ -1,12 +1,35 @@
 module <%= app_module %>
   class <%= namespace %>::CreateService
-    def call(request : <%= request_type %>) : <%= model_name %>
+    def call(request : <%= request_type %><%= files_parameter %>) : <%= model_name %>
       record = <%= model_name %>.new(<%= assignments %>)
+<% if attachments.empty? -%>
       record.save!
+<% else -%>
+      # A file that cannot be kept leaves no record behind.
+      <%= model_name %>.transaction do
+        record.save!
+        attach(record, files)
+      end
+<% end -%>
 <% if broadcast? -%>
       Azu::PubSub.broadcast("<%= app_dir %>:<%= resource_plural %>:changed", "changed")
 <% end -%>
       record
     end
+<% unless attachments.empty? -%>
+
+    # A form sends an empty file for a field left blank. Check a file's type here when it matters: what the browser says
+    # it is (`Content-Type`) is only a claim.
+    private def attach(record : <%= model_name %>, files : Hash(String, Azu::Params::Multipart::File)) : Nil
+      files.each do |field, file|
+        next if file.size == 0
+        case field
+<% attachments.each do |field| -%>
+        when <%= quoted(field) %> then record.<%= field.name %>.attach(file)
+<% end -%>
+        end
+      end
+    end
+<% end -%>
   end
 end

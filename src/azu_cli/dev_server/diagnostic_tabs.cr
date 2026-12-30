@@ -62,6 +62,45 @@ module AzuCLI::DevServer
     end
   end
 
+  # What the app did with the files of `azu/storage`, newest first, then the services it knows, from the app's
+  # `storage` section. Metadata only: the app never exports a key, a file's name or an address.
+  module StorageTab
+    def self.items(data : JSON::Any?) : Array(UI::Inspector::Item)
+      operations = DiagnosticData.rows(data, "recent", 100).select(&.as_h?).map_with_index { |row, index| operation(row, index) }
+      operations + DiagnosticData.rows(data, "services", 50).select(&.as_h?).map { |row| service(row) }
+    end
+
+    def self.operation(row : JSON::Any, index : Int32) : UI::Inspector::Item
+      name = DiagnosticData.text(row, "operation")[0, 32]
+      service = DiagnosticData.text(row, "service")[0, 128]
+      at = DiagnosticData.text(row, "at", "")
+      size = bytes(row, "bytes")
+      error = DiagnosticData.field(row, "error").try(&.as_s?).try(&.[0, 512])
+      label = "#{MailersTab.clock(at)} #{error ? "failed" : "ok    "} #{name.ljust(9)} #{service} · #{size} · #{DiagnosticData.text(row, "ms")} ms"
+      details = ["#{name}: #{error ? "failed" : "ok"}", "Time: #{at}", "Service: #{service}", "Size: #{size}",
+                 "Duration: #{DiagnosticData.text(row, "ms", "not reported")} ms"]
+      details << "Error: #{error}" if error
+      details << "" << "Keys, names and addresses of files are never exported."
+      UI::Inspector::Item.new("storage:#{at}:#{name}:#{index}", label, details)
+    end
+
+    def self.service(row : JSON::Any) : UI::Inspector::Item
+      name = DiagnosticData.text(row, "name")[0, 128]
+      kind = DiagnosticData.text(row, "kind")[0, 128].lchop("Service::")
+      main = DiagnosticData.field(row, "main").try(&.as_bool?)
+      durable = DiagnosticData.field(row, "durable").try(&.as_bool?)
+      details = ["#{name}: #{kind}", main ? "New files go here." : "Holds older files."]
+      details << "Files are lost when the app stops." if durable == false
+      details << "" << "How many files there are: azu storage:status" << "Delete those no record has: azu storage:purge --dry-run"
+      UI::Inspector::Item.new("service:#{name}", "service   #{name} · #{kind}#{" · new files" if main}", details)
+    end
+
+    # A size as people read it, "—" when the app did not say.
+    def self.bytes(value : JSON::Any?, key : String) : String
+      DiagnosticData.field(value, key).try(&.as_i64?).try(&.humanize_bytes) || "—"
+    end
+  end
+
   # The flags of `azu/features`, from the app's `flags` section: read-only, and without scope ids.
   module FeaturesTab
     def self.items(data : JSON::Any?) : Array(UI::Inspector::Item)

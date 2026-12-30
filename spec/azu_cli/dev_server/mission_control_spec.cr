@@ -28,9 +28,11 @@ describe MC do
     screen.update(MCUI::Key.new(MCUI::KeyCode::AltRight))
     screen.tab.should eq MC::Tab::Features
     screen.update(MCUI::Key.new(MCUI::KeyCode::AltRight))
+    screen.tab.should eq MC::Tab::Storage
+    screen.update(MCUI::Key.new(MCUI::KeyCode::AltRight))
     screen.tab.should eq MC::Tab::Dashboard
     screen.update(MCUI::Key.new(MCUI::KeyCode::AltLeft))
-    screen.tab.should eq MC::Tab::Features
+    screen.tab.should eq MC::Tab::Storage
     screen.update(MCUI::Key.new(MCUI::KeyCode::Char, 'm'))
     screen.update(MCUI::Key.new(MCUI::KeyCode::Char, '/'))
     "123?cm".each_char { |char| screen.update(MCUI::Key.new(MCUI::KeyCode::Char, char)) }
@@ -61,9 +63,9 @@ describe MC do
     screen = mission
     expected = {MC::Tab::Commands, MC::Tab::Console, MC::Tab::Build, MC::Tab::Config,
                 MC::Tab::Generators, MC::Tab::Serve, MC::Tab::Server, MC::Tab::Pipeline, MC::Tab::Doctor,
-                MC::Tab::Components, MC::Tab::Mailers, MC::Tab::Features}
+                MC::Tab::Components, MC::Tab::Mailers, MC::Tab::Features, MC::Tab::Storage}
     # Deployments is listed once the app sends deploys: see deployments_tab_spec.cr.
-    MC::NAVIGATION.to_a.last(13).should eq expected.to_a + [MC::Tab::Deployments]
+    MC::NAVIGATION.to_a.last(14).should eq expected.to_a + [MC::Tab::Deployments]
     [{200, 60}, {140, 45}, {100, 30}, {80, 24}].each do |width, height|
       screen.update(MCUI::Key.new(MCUI::KeyCode::Char, 'x'))
       expected.each_with_index do |section, index|
@@ -504,6 +506,45 @@ describe MCUI::Highlight do
     text.should contain "failed     deploy · ada"
     text.index!("agent-7").should be < text.index!("· ada")
     text.should contain "azu runs:approve run-2 ship"
+  end
+
+  it "shows what the app did with its files and where it keeps them, and says when azu/storage is not loaded" do
+    screen = mission
+    screen.update(MCUI::Key.new(MCUI::KeyCode::Char, 'o'))
+    screen.tab.should eq MC::Tab::Storage
+    mission_frame(screen, 220, 50).to_text.should contain "azu/storage not loaded"
+
+    snapshot = {v: 1, at: "2026-01-01T10:00:06Z", dashboard: {
+      process:  {pid: 7, started_at: "2026-01-01T09:00:00Z"},
+      features: {storage: "enabled"},
+      storage:  {
+        services: [{name: "s3", kind: "Service::S3", main: true, durable: true}, {name: "scratch", kind: "Memory", main: false, durable: false}],
+        operations: 2, failed: 1, uploaded_bytes: 2048, downloaded_bytes: 0,
+        recent: [
+          {at: "2026-01-01T10:00:05Z", operation: "delete", service: "s3", bytes: nil, ms: 12.5, error: "Azu::Storage::ServiceError"},
+          {at: "2026-01-01T10:00:01Z", operation: "upload", service: "s3", bytes: 2048, ms: 30.1, error: nil},
+        ],
+      },
+    }}
+    screen.update(MCE::Telemetry.new(JSON.parse(snapshot.to_json)))
+
+    text = mission_frame(screen, 220, 50).to_text
+    text.should contain "Storage · enabled"
+    text.should contain "Uploaded"
+    text.should contain "2.0KiB"
+    text.should match(/10:00:05 failed delete +s3 · — · 12\.5 ms/)
+    text.should match(/10:00:01 ok +upload +s3 · 2\.0KiB · 30\.1 ms/)
+    text.should contain "Error: Azu::Storage::ServiceError"
+    text.should contain "service   s3 · S3 · new files"
+    text.should contain "service   scratch · Memory"
+    [{100, 30}, {80, 24}].each { |width, height| mission_frame(screen, width, height).to_text.should contain "Storage" }
+  end
+
+  it "reads a malformed storage section as missing fields" do
+    data = JSON.parse(%({"recent": [3, {"operation": 5, "bytes": "x"}], "services": [null, {"main": "yes"}], "uploaded_bytes": "x"}))
+    AzuCLI::DevServer::StorageTab.items(data).size.should eq 2
+    AzuCLI::DevServer::StorageTab.items(nil).should be_empty
+    AzuCLI::DevServer::StorageTab.bytes(data, "uploaded_bytes").should eq "—"
   end
 
   it "reads a malformed mail or flag row as missing fields" do

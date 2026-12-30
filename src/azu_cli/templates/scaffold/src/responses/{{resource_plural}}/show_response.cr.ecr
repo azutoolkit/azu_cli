@@ -5,15 +5,44 @@ module <%= app_module %>
     include Azu::Response::Negotiable
     include JSON::Serializable
 
+<% unless attachments.empty? -%>
+    # A file of the record. Who has its path can read it.
+    struct StoredFile
+      include JSON::Serializable
+
+      getter filename : String
+      getter content_type : String
+      getter byte_size : Int64
+      getter path : String
+
+      def initialize(blob : Azu::Storage::Blob)
+        @filename = blob.filename
+        @content_type = blob.content_type
+        @byte_size = blob.byte_size
+        @path = blob.redirect_path("attachment")
+      end
+    end
+
+<% end -%>
     getter id : Int64?
 <% fields.each do |field| -%>
     getter <%= field.name %> : <%= field.crystal_type %>
+<% end -%>
+<% attachments.each do |field| -%>
+    getter <%= field.name %> : <%= field.many? ? "Array(StoredFile)" : "StoredFile?" %>
 <% end -%>
 
     def initialize(record : <%= model_name %>)
       @id = record.id
 <% fields.each do |field| -%>
       @<%= field.name %> = record.<%= field.name %>
+<% end -%>
+<% attachments.each do |field| -%>
+<% if field.many? -%>
+      @<%= field.name %> = record.<%= field.name %>.blobs.map { |blob| StoredFile.new(blob) }
+<% else -%>
+      @<%= field.name %> = record.<%= field.name %>.blob?.try { |blob| StoredFile.new(blob) }
+<% end -%>
 <% end -%>
     end
 

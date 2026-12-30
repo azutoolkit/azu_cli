@@ -89,6 +89,56 @@ describe AzuCLI::Diagnostics::Checks do
     end
   end
 
+  describe "#storage" do
+    storage = {"src/initializers/storage.cr" => %(require "azu/storage/cql"\n# require "azu/storage/s3"\n)}
+
+    it "says nothing in a project without azu/storage" do
+      in_tmp_project(files: {"src/app.cr" => %(# require "azu/storage"\n)}) do |dir|
+        checks(dir, {"STORAGE_URL" => "nonsense"}).storage.should be_nil
+      end
+    end
+
+    it "accepts a directory it can write to, there or not" do
+      in_tmp_project(files: storage) do |dir|
+        ["disk:storage", "disk:a/b/c", "disk:#{dir}/files", "memory:"].each do |url|
+          checks(dir, {"STORAGE_URL" => url}).storage.not_nil!.status.ok?.should be_true
+        end
+        checks(dir).storage.not_nil!.status.ok?.should be_true
+        checks(dir, {"STORAGE_URL" => "disk:"}).storage.not_nil!.status.fail?.should be_true
+        File.write(File.join(dir, "taken"), "")
+        checks(dir, {"STORAGE_URL" => "disk:taken/files"}).storage.not_nil!.message.should contain "is not a directory"
+        Dir.exists?(File.join(dir, "storage")).should be_false
+      end
+    end
+
+    it "wants a place that lasts and a secret in production and staging" do
+      in_tmp_project(files: storage) do |dir|
+        %w[production staging].each do |name|
+          env = {"CRYSTAL_ENV" => name, "STORAGE_SECRET" => "hunter2"}
+          checks(dir, env).storage.not_nil!.status.fail?.should be_true
+          checks(dir, env.merge({"STORAGE_URL" => "memory:"})).storage.not_nil!.status.fail?.should be_true
+          checks(dir, env.merge({"STORAGE_URL" => "disk:files"})).storage.not_nil!.status.ok?.should be_true
+          without = checks(dir, {"CRYSTAL_ENV" => name, "STORAGE_URL" => "disk:files"}).storage.not_nil!
+          without.message.should contain "STORAGE_SECRET is not set"
+        end
+      end
+    end
+
+    it "asks for the provider's require, and never prints the value" do
+      in_tmp_project(files: storage) do |dir|
+        check = checks(dir, {"STORAGE_URL" => "s3://private-bucket?region=x"}).storage.not_nil!
+        check.status.fail?.should be_true
+        check.to_s.should_not contain "private-bucket"
+        check.hint.to_s.should contain %(require "azu/storage/s3")
+        unknown = checks(dir, {"STORAGE_URL" => "hunter2:x"}).storage.not_nil!
+        unknown.status.fail?.should be_true
+        unknown.to_s.should_not contain "hunter2"
+        File.write(File.join(dir, "src/initializers/storage.cr"), %(require "azu/storage/cql"\nrequire "azu/storage/s3"\n))
+        checks(dir, {"STORAGE_URL" => "s3://private-bucket?region=x"}).storage.not_nil!.status.ok?.should be_true
+      end
+    end
+  end
+
   describe "#native" do
     it "asks for nothing without a desktop window" do
       in_tmp_project { |dir| checks(dir).native.should be_empty }

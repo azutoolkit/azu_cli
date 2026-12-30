@@ -69,7 +69,7 @@ module AzuCLI
         endpoint_actions = @spark ? scaffold_actions.reject("index") : scaffold_actions
         # The Inertia scaffold writes the reading endpoints and their pages itself.
         endpoint_actions = Generators::InertiaScaffold::WRITES if @inertia
-        steps["endpoint"] = {generators_for(endpoint_actions) { |action| Generators::Endpoint.new(@generator_name, action, type) }, Generators::Endpoint::OUTPUT_DIR}
+        steps["endpoint"] = {generators_for(endpoint_actions) { |action| Generators::Endpoint.new(@generator_name, action, type, @attributes) }, Generators::Endpoint::OUTPUT_DIR}
         steps["service"] = {generators_for(Generators::Service::ACTIONS) { |action| Generators::Service.new(@generator_name, action, @attributes, broadcast: @spark) }, Generators::Service::OUTPUT_DIR}
         steps["request"] = {generators_for(scaffold_actions) { |action| Generators::Request.new(@generator_name, action, @attributes) }, Generators::Request::OUTPUT_DIR}
 
