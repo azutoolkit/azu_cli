@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v0.8.0
+
 - Added: `azu storage:install` adds uploaded files (azu/storage) to a project: the migration, an initializer, the settings, a
   random `STORAGE_SECRET` in `.env`, and a volume in the `Dockerfile`.
 - Added: the field types `attachment` and `attachments` for `scaffold`, `api_resource` and `model`. The form uploads the
