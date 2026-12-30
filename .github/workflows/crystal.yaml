@@ -103,7 +103,7 @@ jobs:
           apt-get update
           apt-get install -y libevent-dev libssl-dev libxml2-dev libyaml-dev libgmp-dev
       - name: Install shards
-        run: shards install
+        run: scripts/retry.sh shards install
       - name: Check formatting
         run: crystal tool format --check ./src ./spec
       # .ameba.yml excludes, per rule, the files that broke it when the step was added: a baseline to shrink.
@@ -139,7 +139,7 @@ jobs:
           apt-get update
           apt-get install -y libevent-dev libssl-dev libxml2-dev libyaml-dev libgmp-dev
       - name: Install shards
-        run: shards install
+        run: scripts/retry.sh shards install
       # The integration specs run `bin/azu`.
       - uses: actions/download-artifact@v4
         with:
@@ -183,6 +183,11 @@ jobs:
           name: azu-cli-${{ matrix.crystal }}
           path: bin
       - run: chmod +x bin/azu
+      # The api project's TypeScript client is compiled and used against the running app.
+      - uses: actions/setup-node@v4
+        if: matrix.type == 'api'
+        with:
+          node-version: 22
       # On SQLite the script also generates a Post scaffold (and, for web, a Chat channel and authentication), migrates it
       # with `azu db:setup` and exercises them.
       - name: Generate, build, boot and request a new project and its scaffold
@@ -398,7 +403,7 @@ jobs:
           sudo apt-get install -y libevent-dev libssl-dev libxml2-dev libyaml-dev libgmp-dev libsqlite3-dev
       - name: Build the CLI
         run: |
-          shards install
+          scripts/retry.sh shards install
           mkdir -p bin
           crystal build src/azu_cli.cr -o bin/azu --no-debug
       - name: Generate a project, build its image and run the container
@@ -464,7 +469,7 @@ jobs:
           sudo apt-get install -y libevent-dev libssl-dev libxml2-dev libyaml-dev libgmp-dev libsqlite3-dev lld \
             libwebkit2gtk-4.1-dev
       - name: Build azu
-        run: shards build
+        run: scripts/retry.sh shards build
       - name: Generate a desktop app, build its installer and use it
         env:
           CC: ${{ runner.os == 'Linux' && 'cc -fuse-ld=lld' || 'cc' }}

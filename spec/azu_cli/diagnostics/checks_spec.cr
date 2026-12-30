@@ -45,6 +45,48 @@ private def checks(root : String, env = {} of String => String, system = FakeSys
 end
 
 describe AzuCLI::Diagnostics::Checks do
+  describe "#infrastructure" do
+    declared = {"src/initializers/infrastructure.cr" => <<-CRYSTAL}
+      Azu.infrastructure do
+        database :main, url: "DATABASE_URL", engine: :postgres # the one we had
+        redis(:jobs, url: "REDIS_URL")
+        # redis :old, url: "OLD_URL"
+        secret "STRIPE_KEY"
+      end
+      CRYSTAL
+
+    it "says nothing in a project that declares nothing" do
+      in_tmp_project(files: {"src/app.cr" => "# Azu.infrastructure do\n#   secret \"X\"\n# end"}) { |dir| checks(dir).infrastructure.should be_nil }
+    end
+
+    it "names what is missing: a warning in development, a failure where the app refuses to start" do
+      in_tmp_project(files: declared) do |dir|
+        env = {"DATABASE_URL" => "postgres://app:hunter2@db/app", "REDIS_URL" => " "}
+        check = checks(dir, env).infrastructure.should_not be_nil
+        {check.status, check.message}.should eq({AzuCLI::Diagnostics::Status::Warn, "the app declares what is not set: REDIS_URL (redis jobs), STRIPE_KEY"})
+        %w[staging production].each do |name|
+          checks(dir, env.merge({"CRYSTAL_ENV" => name})).infrastructure.try(&.status).should eq AzuCLI::Diagnostics::Status::Fail
+        end
+      end
+    end
+
+    it "sees an address of another kind, and prints no value" do
+      in_tmp_project(files: declared) do |dir|
+        env = {"DATABASE_URL" => "mysql://app:hunter2@db/app", "REDIS_URL" => "rediss://:hunter2@cache", "STRIPE_KEY" => "hunter2"}
+        check = checks(dir, env).infrastructure.should_not be_nil
+        check.message.should eq "the address is of another kind than declared: DATABASE_URL (postgres main)"
+        good = checks(dir, env.merge({"DATABASE_URL" => "postgresql://app:hunter2@db/app"}))
+        good.infrastructure.try(&.status).should eq AzuCLI::Diagnostics::Status::Ok
+        good.run.map(&.id).should contain "infrastructure"
+        good.run.map(&.message).join.should_not contain "hunter2"
+      end
+    end
+
+    it "does not show an address that was written in place of a name" do
+      in_tmp_project(files: {"src/app.cr" => %(Azu.infrastructure { secret "postgres://app:hunter2@db" })}) { |dir| checks(dir).infrastructure.should be_nil }
+    end
+  end
+
   describe "#mail" do
     mailer = {"src/initializers/mail.cr" => %(require "azu/mail"\n# require "azu/mail/resend"\n)}
 

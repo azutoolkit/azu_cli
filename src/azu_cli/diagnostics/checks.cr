@@ -6,6 +6,7 @@ require "./system"
 require "../native_app"
 require "../mail/mail"
 require "../storage/storage"
+require "../declared_infrastructure"
 
 module AzuCLI
   module Diagnostics
@@ -26,7 +27,7 @@ module AzuCLI
       end
 
       def run : Array(Check)
-        [crystal, shards, dependencies, database, environment, secrets, port, docker, gitignore, agents] + [mail, public_url, storage].compact + native
+        [crystal, shards, dependencies, database, environment, secrets, port, docker, gitignore, agents] + [infrastructure, mail, public_url, storage].compact + native
       end
 
       def production? : Bool
@@ -273,6 +274,23 @@ module AzuCLI
         end
 
         Check.ok("agents", "no AGENTS.md (optional: 'azu agents:init' writes one)")
+      end
+
+      # -- infrastructure -----------------------------------------------------------------------
+
+      # What the app declares with `Azu.infrastructure`: azu refuses to start in production and staging when one is
+      # missing or holds an address of another kind, and warns elsewhere.
+      def infrastructure : Check?
+        declared = DeclaredInfrastructure.read(root)
+        return if declared.empty?
+        missing, given = declared.partition { |resource| @env.call(resource.variable).presence.nil? }
+        wrong = given.reject { |resource| resource.fits?(@env.call(resource.variable).to_s) }
+        return Check.ok("infrastructure", "the app has what it declares: #{declared.join(", ")}") if missing.empty? && wrong.empty?
+
+        message = [] of String
+        message << "the app declares what is not set: #{missing.join(", ")}" unless missing.empty?
+        message << "the address is of another kind than declared: #{wrong.join(", ")}" unless wrong.empty?
+        Check.problem("infrastructure", message.join("; "), "set them in .env or the process environment; see Azu.infrastructure in src/", strict?)
       end
 
       # -- mail ---------------------------------------------------------------------------------

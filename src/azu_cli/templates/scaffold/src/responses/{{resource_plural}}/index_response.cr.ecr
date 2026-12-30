@@ -13,6 +13,11 @@ module <%= app_module %>
       @records = records.map { |record| <%= namespace %>::ShowResponse.new(record) }
     end
 
+    # What `render_json` writes, for the OpenAPI document.
+    def self.openapi_type : Array(<%= namespace %>::ShowResponse).class
+      Array(<%= namespace %>::ShowResponse)
+    end
+
     def render_json : String
       @records.to_json
     end

@@ -2,12 +2,12 @@
 
 ## Unreleased
 
-- Added: `azu dev` has a Deployments view (`P`) for a project deployed with Flint: every deploy with its steps on each
-  server, the newest one's output, and the command to run when one waits for a person. It appears when the app loads
-  `flint/dev`.
-- Added: `azu generate mailer` also writes a layout for all mails (HTML and text), a spec, and, when the project's azu has mail
-  previews, a preview of each email. A layout or initializer that exists is left alone.
-- Added: `azu mail:preview` lists the app's mail previews, or builds one to the terminal, a file or JSON. Nothing is sent.
+- Added: `azu generate client` writes a TypeScript client of the app's endpoints: one file with the types and a method per
+  endpoint, no npm package. It sends a token or the CSRF header, and a broken `validate` rule arrives as a typed error.
+  `--check` exits 1 when the file is out of date, for CI.
+- Changed: the API scaffold says what its endpoints answer (a list, `201`, `204`), so `openapi:export` and the client know.
+- Added: `azu doctor` checks what an app declares with `Azu.infrastructure`: that each variable is set and holds an address of
+  the declared kind. `azu context` lists the declarations. Values are never printed.
 - Added: `azu storage:install` adds uploaded files (azu/storage) to a project: the migration, an initializer, the settings, a
   random `STORAGE_SECRET` in `.env`, and a volume in the `Dockerfile`.
 - Added: the field types `attachment` and `attachments` for `scaffold`, `api_resource` and `model`. The form uploads the
@@ -16,6 +16,15 @@
   `azu storage:purge` deletes those (`--dry-run`, `--older-than HOURS`, `--yes`). Both need azu 1.33.0 or later.
 - Added: `azu dev` has a Storage view (`o`): the services, and the newest uploads, downloads and deletions.
 - Added: `azu doctor` checks `STORAGE_URL` and `STORAGE_SECRET` in a project that keeps files, and never prints their values.
+
+## v0.6.0
+
+- Added: `azu dev` has a Deployments view (`P`) for a project deployed with Flint: every deploy with its steps on each
+  server, the newest one's output, and the command to run when one waits for a person. It appears when the app loads
+  `flint/dev`.
+- Added: `azu generate mailer` also writes a layout for all mails (HTML and text), a spec, and, when the project's azu has mail
+  previews, a preview of each email. A layout or initializer that exists is left alone.
+- Added: `azu mail:preview` lists the app's mail previews, or builds one to the terminal, a file or JSON. Nothing is sent.
 - Added: `azu doctor` checks `MAIL_URL` and `PUBLIC_URL` in a project that uses mail, and never prints their values.
 - Added: the Tracing view of `azu dev` lists the app's newest requests and jobs, each with its queries, cache reads, mail
   and calls drawn over time, and marks a query that ran again and again (N+1). Needs azu 1.31.0 or newer.
