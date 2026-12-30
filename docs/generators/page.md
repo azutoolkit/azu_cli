@@ -107,11 +107,6 @@ module Blog
       @records = records.map { |record| Posts::ShowResponse.new(record) }
     end
 
-    # What `render_json` writes, for the OpenAPI document.
-    def self.openapi_type : Array(Posts::ShowResponse).class
-      Array(Posts::ShowResponse)
-    end
-
     def render_json : String
       @records.to_json
     end

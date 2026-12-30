@@ -220,9 +220,6 @@ Feature flag: on for N% of the scopes asked about
 \fB\-\-owner COLUMN\fR
 Policy: the column with the id of the person a record belongs to
 .TP
-\fB\-\-output PATH\fR
-Client: the file to write (default: frontend/api/client.ts)
-.TP
 \fB\-\-read\-only\fR
 MCP tool: it only reads, so it is served as a GET
 .TP
@@ -266,7 +263,7 @@ Show the files it would write, write nothing
 Write without asking (after the preview on a terminal)
 .TP
 \fB\-\-check\fR
-Type\-check the project with the generated files before writing (client: exit 1 when the file is out of date, write nothing)
+Type\-check the project with the generated files before writing
 .RE
 .TP
 \fBazu undo [options]\fR
@@ -1027,9 +1024,6 @@ JoobQ setup: initializer, configuration, worker
 .TP
 \fBazu generate auth [\-\-strategy session] [\-\-social PROVIDERS]\fR
 Sign up, sign in, sign out and a protected page (web projects)
-.TP
-\fBazu generate client [\-\-output PATH] [\-\-check]\fR
-TypeScript client of the app's endpoints, in one file (frontend/api/client.ts)
 .TP
 \fBazu generate validate\fR
 Check the Jinja templates of the project; writes nothing
