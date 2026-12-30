@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v0.5.0
+
 - Added: `azu generate mailer` also writes a layout for all mails (HTML and text), a spec, and, when the project's azu has mail
   previews, a preview of each email. A layout or initializer that exists is left alone.
 - Added: `azu mail:preview` lists the app's mail previews, or builds one to the terminal, a file or JSON. Nothing is sent.
