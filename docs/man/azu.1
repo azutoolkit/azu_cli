@@ -332,7 +332,7 @@ Show the database and each step
 Show what would run; change nothing
 .TP
 \fB\-\-test\-rollback\fR
-Apply, roll back and apply again, to prove each migration reverses
+Prove each migration reverses, on a new database dropped afterwards; yours is not touched
 .TP
 \fB\-\-skip\-validation\fR
 Do not check the migration files first
@@ -349,7 +349,7 @@ Environment (default: CRYSTAL_ENV, else development)
 Roll back N migrations (default: 1)
 .TP
 \fB\-v VERSION, \-\-version VERSION\fR
-Roll back to this version
+Roll back to this version, which stays applied
 .TP
 \fB\-\-verbose\fR
 Show the database and each step
@@ -426,10 +426,10 @@ setup database (create, migrate, seed)
 Environment (default: CRYSTAL_ENV, else development)
 .TP
 \fB\-\-seed\fR
-Seed after migrating (default)
+Seed after migrating
 .TP
 \fB\-\-no\-seed\fR
-Do not seed
+Do not seed (default)
 .RE
 .TP
 \fBazu db:schema:load [options]\fR
@@ -443,7 +443,10 @@ Environment (default: CRYSTAL_ENV, else development)
 Schema file (default: src/db/schema.cr)
 .TP
 \fB\-\-force\fR
-Load into a database that already has tables
+Drop the schema's tables, with their rows, and create them again (asks first)
+.TP
+\fB\-y, \-\-yes\fR
+With \-\-force: do not ask for confirmation
 .RE
 .TP
 \fBazu db:data:migrate [options]\fR
@@ -474,7 +477,7 @@ Verify all migrations can be applied and rolled back
 Environment (default: CRYSTAL_ENV, else development)
 .TP
 \fB\-\-no\-rollback\fR
-Do not roll each migration back and forth
+Do not test that each migration rolls back (on a new database, dropped afterwards)
 .TP
 \fB\-\-verbose\fR
 Show the database and each step

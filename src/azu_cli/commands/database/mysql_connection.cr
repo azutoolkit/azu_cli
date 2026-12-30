@@ -36,6 +36,14 @@ module AzuCLI
 
     ::DB.register_driver SCHEME, Driver
 
+    # A statement of a script, whether it answers with rows (`SELECT`) or without: the driver wants to be told which.
+    class ScriptStatement < ::MySql::UnpreparedStatement
+      def run : Nil
+        result = perform_exec_or_query([] of ::DB::Any)
+        result.close if result.is_a?(::DB::ResultSet)
+      end
+    end
+
     # What the project in the current directory requires for MySQL.
     def self.project_driver : String
       uses_cql = Dir.glob("./src/initializers/**/*.cr").any? { |file| File.read(file).matches?(/^\s*require "cql\/mysql"/m) }

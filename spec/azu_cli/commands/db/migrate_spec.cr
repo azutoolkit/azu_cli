@@ -190,9 +190,8 @@ describe AzuCLI::Commands::DB::Migrate do
       begin
         Dir.cd(dir) do
           command = AzuCLI::Commands::DB::Migrate.new
-          rollback_test = command.test_create_test_rollback_script(20261218000001_i64)
-          File.read(rollback_test).should contain("CQL::MigratorConfig.new(auto_sync: false)")
-          File.delete(rollback_test)
+          rollback_test = command.rollback_test_script("azu_rollback_test_x")
+          rollback_test.should contain("CQL::MigratorConfig.new(auto_sync: false)")
 
           Dir.mkdir_p("lib/cql/src")
           File.write("lib/cql/src/migrator_config.cr", "class MigratorConfig\nend\n")

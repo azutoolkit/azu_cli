@@ -286,6 +286,23 @@ describe AzuCLI::Commands::New do
       command.next_steps.should eq ["cd my-tool", "shards build", "./bin/my_tool --help"]
     end
 
+    it "refuses a module name Crystal or Azu has, from the project name or --module, and takes the ones that compile" do
+      TestHelpers::TestSetup.with_temp_project("taken_name_test") do |temp_project|
+        Dir.cd(temp_project.path) do
+          [["log"], ["json"], ["cache"], ["shop", "--module", "Time"]].each do |args|
+            cli = AzuCLI::Commands::New.new
+            cli.parse_args(["--yes", "--no-git"] + args)
+            result = cli.execute
+            result.exit_code.should eq(2)
+            result.error.should contain("is taken by Crystal or Azu")
+            Dir.exists?(args.first).should be_false
+          end
+          AzuCLI::Commands::TAKEN_MODULE_NAMES.should_not contain("Http")
+          AzuCLI::Commands::TAKEN_MODULE_NAMES.should_not contain("Session")
+        end
+      end
+    end
+
     it "refuses a project type that is not web, api or cli" do
       TestHelpers::TestSetup.with_temp_project("bad_type_test") do |temp_project|
         Dir.cd(temp_project.path) do

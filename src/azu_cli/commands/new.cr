@@ -2,6 +2,7 @@ require "./base"
 require "option_parser"
 require "../ui"
 require "../agent_files"
+require "./taken_module_names"
 
 module AzuCLI
   module Commands
@@ -269,6 +270,10 @@ module AzuCLI
       DATABASES = ["sqlite", "sqlite3", "postgresql", "postgres", "pg", "mysql"]
 
       private def delivery_error : String?
+        if TAKEN_MODULE_NAMES.includes?(@module_name)
+          return "The module name '#{@module_name}' is taken by Crystal or Azu, so the project would not compile. " \
+                 "Choose another with --module (for example --module #{@module_name}App)."
+        end
         unless PROJECT_TYPES.includes?(@project_type)
           return "Unknown project type '#{@project_type}'. Choose one of: #{PROJECT_TYPES.join(", ")}."
         end

@@ -29,6 +29,7 @@ fi
 "$AZU_BIN" session:setup --force
 "$AZU_BIN" generate scaffold Post title:string body:text
 "$AZU_BIN" generate model Audit code:string
+"$AZU_BIN" generate scaffold Ticket owner:string code:uuid
 "$AZU_BIN" generate endpoint Post index --force
 "$AZU_BIN" generate service Post title:string body:text --force
 "$AZU_BIN" generate request Post create title:string body:text --force

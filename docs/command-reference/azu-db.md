@@ -47,7 +47,7 @@ The first of these that is set wins:
 | `AZU_DB_ADAPTER`                                             | The adapter. Without it, the driver in `shard.yml` decides (`pg`, then `sqlite3` or `mysql`) |
 | `AZU_DB_POOL_SIZE`, `AZU_DB_POOL_TIMEOUT`, `AZU_DB_CHECKOUT_TIMEOUT` | Pool size (10) and timeouts in seconds (5)   |
 
-Without a name, the database is `<project>_<environment>`, from the name of the current directory. The environment is `AZU_ENV`, then `CRYSTAL_ENV`, then `development`. Before the command starts, the CLI loads the project's `.env` files for that environment. A variable already set in the shell wins over them.
+Without a name, the database is `<project>_<environment>`: the name the project's CQL initializer falls back to, else the one in `shard.yml`, else the current directory. The environment is `AZU_ENV`, then `CRYSTAL_ENV`, then `development`. Before the command starts, the CLI loads the project's `.env` files for that environment. A variable already set in the shell wins over them. A command that destroys data (`db:drop`, `db:create --force`, `db:reset`, `db:rollback`, `db:schema:load --force`) refuses to run with exit `2` when that would turn `--env` around: `--env` was given, a `DATABASE_URL` is set in the shell, and the project's files name another database for that environment.
 
 ### azu db:create
 
@@ -78,7 +78,7 @@ azu db:drop --force
 | `--force`         | `-f`  | Do not ask first                         | off     |
 | `--env ENV`       | `-e`  | As for `db:create`                       | environment |
 
-It asks `Are you sure you want to drop database '<name>'? [y/N]:` unless `--force` is set. On PostgreSQL and MySQL it runs CQL's `CQL::Database.drop` in a script compiled in the project; on PostgreSQL with `force: true`, which ends the other connections first (`WITH (FORCE)`, PostgreSQL 13 or later). CQL refuses to drop a database in a protected environment (`production` by default) unless `CQL_ALLOW_DESTRUCTIVE=1` is set; `db:reset` drops too, so the same applies. On SQLite it deletes the file and its `-wal`, `-shm` and `-journal` files.
+It asks `Are you sure you want to drop database '<name>'? [y/N]:` unless `--force` is set. On PostgreSQL and MySQL it runs CQL's `CQL::Database.drop` in a script compiled in the project; on PostgreSQL with `force: true`, which ends the other connections first (`WITH (FORCE)`, PostgreSQL 13 or later). In the `production` environment it is refused, with every adapter, unless `CQL_ALLOW_DESTRUCTIVE=1` is set; the same applies to `db:reset`, `db:create --force` and `db:schema:load --force`. CQL also refuses in the other environments the project protects (`protected_environments`), on PostgreSQL and MySQL. On SQLite it deletes the file and its `-wal`, `-shm` and `-journal` files.
 
 ### azu db:migrate
 
@@ -94,12 +94,14 @@ azu db:migrate --dry-run
 | `--steps N`         | `-s`  | Apply the next `N` pending migrations                                | all pending |
 | `--version N`       | `-v`  | Migrate up to version `N` (CQL's `up_to`)                            | all pending |
 | `--dry-run`         |       | List what would run. Writes nothing, creates no SQLite file          | off         |
-| `--test-rollback`   |       | Test the rollback of the latest applied migration, instead of migrating | off      |
+| `--test-rollback`   |       | Prove that every migration reverses, instead of migrating                | off      |
 | `--skip-validation` |       | Skip the migration checks that run first                             | off         |
 | `--verbose`         |       | Show the database details                                            | off         |
 | `--env ENV`         | `-e`  | As for `db:create`                                                   | environment |
 
-Before it runs anything, it validates the migration files; an error stops the run unless `--skip-validation` is set. For SQLite, a missing file is created. For PostgreSQL or MySQL the database must exist. The migrations are the `.cr` files in `src/db/migrations/`. When `src/db/schema.cr` declares the schema with `Azu::CQL.schema`, CQL's migrator regenerates it from the database after migrating (and after `db:rollback`), under the same declaration: edit the database with a migration, not that file, since hand edits are replaced. A schema file written another way is left alone, and so is the file in a project whose cql is older than 1.2.1 (`shards update cql` after requiring `>= 1.2.8, < 2.0`). `db:verify` and `--test-rollback` never rewrite it.
+Before it runs anything, it validates the migration files; an error stops the run unless `--skip-validation` is set. For SQLite, a missing file is created. For PostgreSQL or MySQL the database must exist. The migrations are the `.cr` files in `src/db/migrations/`. When `src/db/schema.cr` declares the schema with `Azu::CQL.schema`, CQL's migrator regenerates it from the database after migrating (and after `db:rollback`), under the same declaration: edit the database with a migration, not that file, since hand edits are replaced. A schema file written another way is left alone, and so is the file in a project whose cql is older than 1.2.1 (`shards update cql` after requiring `>= 1.2.8, < 2.0`). `db:migrations:verify` and `--test-rollback` never rewrite it.
+
+`--test-rollback` applies every migration to a new, empty database, rolls them back one at a time and applies them again, then drops that database. Yours is not touched. On PostgreSQL and MySQL the user needs the right to create a database. `db:migrations:verify` does the same unless `--no-rollback` is given.
 
 ### azu db:rollback
 
@@ -113,7 +115,7 @@ azu db:rollback --dry-run
 | Option        | Short | Meaning                                                              | Default |
 | ------------- | ----- | -------------------------------------------------------------------- | ------- |
 | `--steps N`   | `-s`  | Roll back the last `N` applied migrations                            | `1`     |
-| `--version N` | `-v`  | Roll back every applied migration at or after version `N`            | off     |
+| `--version N` | `-v`  | Roll back every applied migration after version `N`, which stays      | off     |
 | `--dry-run`   |       | List what would be rolled back. Writes nothing                       | off     |
 | `--force`     | `-f`  | Skip the warning and the question                                    | off     |
 | `--verbose`   |       | Show the database details                                            | off     |
@@ -135,7 +137,7 @@ azu db:reset --force --seed
 | `--no-seed` |       | Do not seed                                                        | off     |
 | `--env ENV` | `-e`  | As for `db:create`                                                 | environment |
 
-It drops the database if it exists, creates it, runs every migration and then seeds it, unless `--no-seed` is given or the project has no seed file.
+It drops the database if it exists, creates it, runs every migration and then seeds it, unless `--no-seed` is given or the project has no seed file. A seed that fails makes the reset exit `1`.
 
 ### azu db:setup
 
@@ -147,10 +149,10 @@ azu db:setup --seed
 | Option      | Meaning                                                                  | Default |
 | ----------- | ------------------------------------------------------------------------ | ------- |
 | `--seed`    | Seed after the migrations                                                | off     |
-| `--no-seed` | Do not seed                                                              | off     |
+| `--no-seed` | Do not seed                                                              | on      |
 | `--env ENV` | As for `db:create`                                                       | environment |
 
-It creates the database when it is missing, then migrates. With `--seed` it runs `db:seed`, when the project has a seed file. A seed failure does not fail the setup.
+It creates the database when it is missing, then migrates. With `--seed` it runs `db:seed`, when the project has a seed file. A seed that fails makes the setup exit `1`; the database stays created and migrated.
 
 ### azu db:seed
 
@@ -188,10 +190,12 @@ Lists every migration with its version, name and applied time, or `pending`. On 
 
 | Command                    | Does                                                    | Options                                                                  |
 | -------------------------- | ------------------------------------------------------- | ------------------------------------------------------------------------ |
-| `azu db:schema:load`       | Load schema from file                                   | `--file PATH` (`-f`), `--force`, `--env` (`-e`)                          |
+| `azu db:schema:load`       | Load schema from file                                   | `--file PATH` (`-f`), `--force`, `--yes` (`-y`), `--env` (`-e`) |
 | `azu db:data:migrate`      | Run pending data migrations                             | `--version N` (`-v`), `--steps N` (`-s`), `--verbose`, `--dry-run`, `--env` (`-e`) |
 | `azu db:migrations:verify` | Verify all migrations can be applied and rolled back    | `--no-rollback`, `--verbose`, `--env` (`-e`)                             |
 | `azu db:validate`          | Validate database configuration and connectivity        | `--no-connection`, `--no-permissions`, `--no-migrations`, `--env` (`-e`) |
+
+`db:schema:load` reads `src/db/schema.cr`, or the file `--file` names. `--force` drops the schema's tables, with their rows, and creates them again; it asks first, unless `--yes` is given. A `.sql` file is run whole: on PostgreSQL and SQLite in one transaction, so a file with an error loads nothing. A PostgreSQL dump that holds rows as `COPY ... FROM stdin` needs `psql`; make it with `pg_dump --schema-only` or `--inserts` to load it here.
 
 </details>
 

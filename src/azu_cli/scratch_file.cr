@@ -1,4 +1,5 @@
 require "./process_tree"
+require "./termination"
 
 module AzuCLI
   # A short-lived Crystal file `azu routes` and `azu console` compile or interpret. It is created with O_EXCL under a
@@ -11,7 +12,15 @@ module AzuCLI
     # The random part of a name; replaced in specs.
     class_property name_part : -> String = -> { Random::Secure.hex(8) }
 
-    private record Scope, ignore_interrupt : Bool, processes : Array(Process), paths : Array(String)
+    private class Scope
+      getter processes = [] of Process
+      getter paths = [] of String
+
+      def clean : Nil
+        processes.each { |process| ProcessTree.terminate(process) }
+        paths.each { |file| File.delete?(file) }
+      end
+    end
 
     @@scopes = [] of Scope
 
@@ -19,57 +28,50 @@ module AzuCLI
     # terminal (the interpreter) instead of ending the CLI; SIGTERM and SIGHUP still clean up and exit. Processes
     # given to `watch` inside the block are terminated (with their children) when the command is terminated. The
     # handler is installed before the file exists, so a signal cannot leave it behind; scopes nest, and the
-    # innermost one decides.
+    # innermost one decides (see `Termination`).
     def self.with(prefix : String, content : String, dir : String = Dir.current, ignore_interrupt : Bool = false, & : String -> T) : T forall T
-      scope = Scope.new(ignore_interrupt, [] of Process, [] of String)
-      enter(scope)
-      begin
+      within(Scope.new, ignore_interrupt) do |scope|
         path = create(prefix, content, dir)
         scope.paths << path
         yield path
-      ensure
-        scope.paths.each { |file| File.delete?(file) }
-        leave(scope)
       end
     end
 
     # Runs the block with an existing scratch file (from `create`) under the same guarantees: removed when the
     # block ends or raises, and when the command is interrupted or terminated.
     def self.guard(path : String, & : -> T) : T forall T
-      scope = Scope.new(false, [] of Process, [path])
-      enter(scope)
-      begin
+      within(Scope.new, false) do |scope|
+        scope.paths << path
         yield
-      ensure
-        File.delete?(path)
-        leave(scope)
       end
     end
 
-    private def self.enter(scope : Scope) : Nil
+    private def self.within(scope : Scope, ignore_interrupt : Bool, & : Scope -> T) : T forall T
       @@scopes << scope
-      Process.on_terminate do |reason|
-        current = @@scopes.last?
-        next if current.nil? || (current.ignore_interrupt && reason.interrupted?)
-
-        @@scopes.each do |open|
-          open.processes.each { |process| ProcessTree.terminate(process) }
-          open.paths.each { |file| File.delete?(file) }
-        end
-        exit(reason.interrupted? ? 130 : (reason.terminal_disconnected? ? 129 : 143))
+      Termination.with(-> { scope.clean }, ignore_interrupt) do
+        yield scope
+      ensure
+        scope.paths.each { |file| File.delete?(file) }
+        @@scopes.reject!(&.same?(scope))
       end
-    end
-
-    # Back to the enclosing scope's handling, or to the default signals when this was the outermost one.
-    private def self.leave(scope : Scope) : Nil
-      @@scopes.delete(scope)
-      {Signal::INT, Signal::TERM, Signal::HUP}.each(&.reset) if @@scopes.empty?
     end
 
     # Registers a process started inside `with`, so SIGTERM/SIGHUP (and Ctrl-C, unless `ignore_interrupt`) stops it too.
     def self.watch(process : Process) : Process
       @@scopes.last?.try(&.processes.<<(process))
       process
+    end
+
+    # Removes *path* with the scratch file: what was built from it.
+    def self.remove_with(path : String) : String
+      @@scopes.last?.try(&.paths.<<(path))
+      path
+    end
+
+    # `Process.run` for a program that must not outlive the command: a signal to the CLI stops it too.
+    def self.run(command : String, args : Array(String), env : Process::Env = nil, output : Process::Stdio = Process::Redirect::Close,
+                 error : Process::Stdio = Process::Redirect::Close) : Process::Status
+      watch(Process.new(command, args, env: env, output: output, error: error)).wait
     end
 
     private def self.write(fd : Int32, path : String, content : String) : Nil

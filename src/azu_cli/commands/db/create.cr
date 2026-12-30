@@ -16,6 +16,9 @@ module AzuCLI
 
           if database_exists?(db_name)
             if @force
+              if refusal = destructive_refusal("Dropping a database")
+                return refusal
+              end
               Logger.warn("Database '#{db_name}' already exists. Dropping...")
               drop_database(db_name)
             else

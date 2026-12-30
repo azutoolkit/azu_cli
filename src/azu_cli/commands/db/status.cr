@@ -24,7 +24,9 @@ module AzuCLI
           validator.validate_all
 
           all_migrations = validator.migration_files.map { |file| File.basename(file, ".cr") }
-          applied_versions = read_applied_versions(db_name)
+          # The table also records the data migrations, which are not listed here
+          versions = all_migrations.compact_map(&.split('_').first.to_i64?)
+          applied_versions = read_applied_versions(db_name) & versions
           return show_json(db_name, all_migrations, applied_versions, validator) if json?
 
           if all_migrations.empty?

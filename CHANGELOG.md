@@ -2,6 +2,37 @@
 
 ## Unreleased
 
+- Fixed: `-etest`, and the last of several `--env`, now also decide which `.env` files are loaded. `azu db:drop -etest`
+  dropped the development database. `AZU_ENV` is read before `CRYSTAL_ENV` everywhere, as documented.
+- Changed: `db:drop`, `db:create --force`, `db:reset`, `db:rollback` and `db:schema:load --force` refuse to run when `--env`
+  was given but a `DATABASE_URL` in the shell names another database than the project's files do for that environment.
+- Changed: in `production`, `db:drop`, `db:create --force`, `db:reset` and `db:schema:load --force` need
+  `CQL_ALLOW_DESTRUCTIVE=1` with SQLite too.
+- Changed: `db:schema:load --force`, which drops the schema's tables, asks first. Pass `--yes` in a script.
+- Fixed: `db:schema:load` split a `.sql` file at every `;`, also in strings, functions and triggers, and skipped a statement
+  after a comment. The file is now run whole, and in one transaction on PostgreSQL and SQLite. SQLite files work.
+- Fixed: `db:migrate --test-rollback` and `db:migrations:verify` rolled back the latest migration of your database, and with
+  it the rows of its table. They now use a new database, dropped afterwards, and test every migration.
+- Fixed: `db:rollback` failed in a project with an applied data migration, and its preview and confirmation named one
+  migration too many with `--version`. `db:status` no longer counts data migrations as applied migrations.
+- Changed: `db:setup --seed` and `db:reset` exit 1 when the seed fails.
+- Fixed: `db:validate` and `db:migrations:verify` could not check a SQLite database.
+- Fixed: the database name inferred without a `DATABASE_URL` followed the directory, not the project.
+- Fixed: SIGTERM and Ctrl-C left processes, `.azu_*` files or a raw terminal behind when two parts of a command needed the
+  signal (`azu dev` with a console or generator open, `azu serve`, `azu generate`, the `db:` commands).
+- Fixed: `azu serve` and `azu test --watch` missed a file saved during a build, and `azu serve` and `azu dev` restarted the
+  app with the `.env` values from their start.
+- Fixed: a paste longer than one read was typed as keys, so a pasted `q` or Enter acted on the dashboard.
+- Fixed: `azu generate` overwrote a file edited while its preview was open. It now writes nothing and says so.
+- Fixed: `azu undo` deleted the only copy of an original when the file had been edited since. It keeps it and prints where.
+- Fixed: request contracts with a `uuid` field did not compile.
+- Fixed: `azu generate migration create_status` named the table `status`, while the model reads `statuses`.
+- Changed: `azu generate` refuses what did not compile or was silently made a string: a `references` field not named
+  `..._id`, a job parameter that is a JoobQ field (`queue`, `retries`), an unknown job or component type. Components take
+  nilable types (`int32?`), and both take `uuid`.
+- Changed: `azu new` refuses a module name Crystal or Azu already has (`Log`, `Cache`); choose one with `--module`.
+- Fixed: an author name with `:`, `#` or quotes made `shard.yml` and `config/openapi.yml` unreadable.
+
 ## v0.4.6
 
 - Added: desktop apps for macOS and Linux. `azu new notes --native` makes one (Inertia with React, SQLite, no JoobQ), and

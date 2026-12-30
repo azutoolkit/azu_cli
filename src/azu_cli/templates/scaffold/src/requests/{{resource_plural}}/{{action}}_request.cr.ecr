@@ -1,3 +1,7 @@
+<% if fields? && fields.any? { |field| field.kind == "uuid" } -%>
+require "uuid/json"
+
+<% end -%>
 module <%= app_module %>
   struct <%= namespace %>::<%= request_struct_name %>
     include Azu::Request

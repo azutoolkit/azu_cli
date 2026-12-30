@@ -41,7 +41,7 @@ module AzuCLI
     end
 
     # Turns the bytes read from a raw-mode terminal into keys. Terminals send one escape sequence per write, so a read
-    # that holds only ESC is the Escape key.
+    # that holds only ESC is the Escape key. `Decoder` reads a stream; `parse` one complete piece of it.
     module Input
       CSI = {
         "A" => KeyCode::Up, "B" => KeyCode::Down, "C" => KeyCode::Right, "D" => KeyCode::Left,
@@ -56,6 +56,81 @@ module AzuCLI
       }
       PASTE_START = "\e[200~"
       PASTE_END   = "\e[201~"
+
+      # Keys from successive reads. What a read cut off is kept for the next one: a paste, which is one key however many
+      # reads it takes (its lines must never arrive as presses of Enter), and half a character or escape sequence.
+      class Decoder
+        CTRL_C = 0x03_u8
+
+        @held = Bytes.empty
+        @paste : IO::Memory?
+
+        # *more*: the read filled its buffer, so an escape sequence at its end may go on.
+        def feed(bytes : Bytes, more : Bool = false) : Array(Key)
+          keys = [] of Key
+          data = @held.empty? ? bytes : join(@held, bytes)
+          @held = Bytes.empty
+          until data.empty?
+            data = (paste = @paste) ? continue(paste, data, keys) : read(data, more, keys)
+          end
+          keys
+        end
+
+        # Adds *data* to the open paste; what follows its end is left to read.
+        private def continue(paste : IO::Memory, data : Bytes, keys : Array(Key)) : Bytes
+          if data.size == 1 && data[0] == CTRL_C # the terminal never sent the end: Ctrl-C must still work
+            @paste = nil
+            return data
+          end
+          from = Math.max(0, paste.size - PASTE_END.bytesize + 1)
+          paste.write(data)
+          written = paste.to_slice
+          return Bytes.empty unless finish = Decoder.index(written, PASTE_END.to_slice, from)
+
+          keys << Key.new(KeyCode::Paste, text: String.new(written[0, finish]))
+          @paste = nil
+          written[finish + PASTE_END.bytesize..]
+        end
+
+        # Reads up to the next paste; a cut-off end is held.
+        private def read(data : Bytes, more : Bool, keys : Array(Key)) : Bytes
+          if start = Decoder.index(data, PASTE_START.to_slice)
+            keys.concat(Input.parse(data[0, start]))
+            @paste = IO::Memory.new
+            return data[start + PASTE_START.bytesize..]
+          end
+          size = complete_size(data, more)
+          @held = data[size..].dup
+          keys.concat(Input.parse(data[0, size]))
+          Bytes.empty
+        end
+
+        # How much of *data* is whole characters and, when more follows, whole escape sequences.
+        private def complete_size(data : Bytes, more : Bool) : Int32
+          if more && (escape = data.rindex(0x1B_u8)) && String.new(data[escape..]).matches?(/\A\e(?:[\[O][0-9;]*)?\z/)
+            return escape
+          end
+          lead = data.rindex { |byte| byte & 0xC0 != 0x80 } || return data.size
+          length = case data[lead]
+                   when 0xC2..0xDF then 2
+                   when 0xE0..0xEF then 3
+                   when 0xF0..0xF4 then 4
+                   else                 1
+                   end
+          data.size - lead < length ? lead : data.size
+        end
+
+        private def join(first : Bytes, second : Bytes) : Bytes
+          Bytes.new(first.size + second.size).tap do |both|
+            first.copy_to(both)
+            second.copy_to(both + first.size)
+          end
+        end
+
+        def self.index(data : Bytes, pattern : Bytes, from : Int32 = 0) : Int32?
+          (from..data.size - pattern.size).find { |position| data[position, pattern.size] == pattern }
+        end
+      end
 
       def self.parse(bytes : Bytes) : Array(Key)
         parse(String.new(bytes))

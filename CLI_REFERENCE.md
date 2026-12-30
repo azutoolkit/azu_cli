@@ -298,7 +298,7 @@ Run pending database migrations
 | `-s N, --steps N` | Apply only the next N migrations |
 | `--verbose` | Show the database and each step |
 | `--dry-run` | Show what would run; change nothing |
-| `--test-rollback` | Apply, roll back and apply again, to prove each migration reverses |
+| `--test-rollback` | Prove each migration reverses, on a new database dropped afterwards; yours is not touched |
 | `--skip-validation` | Do not check the migration files first |
 
 ### `azu db:rollback [options]`
@@ -309,7 +309,7 @@ Rollback the last migration(s)
 | --- | --- |
 | `-e NAME, --env NAME` | Environment (default: CRYSTAL_ENV, else development) |
 | `-s N, --steps N` | Roll back N migrations (default: 1) |
-| `-v VERSION, --version VERSION` | Roll back to this version |
+| `-v VERSION, --version VERSION` | Roll back to this version, which stays applied |
 | `--verbose` | Show the database and each step |
 | `--dry-run` | Show what would run; change nothing |
 | `-f, --force` | Do not ask for confirmation |
@@ -356,8 +356,8 @@ setup database (create, migrate, seed)
 | Option | Description |
 | --- | --- |
 | `-e NAME, --env NAME` | Environment (default: CRYSTAL_ENV, else development) |
-| `--seed` | Seed after migrating (default) |
-| `--no-seed` | Do not seed |
+| `--seed` | Seed after migrating |
+| `--no-seed` | Do not seed (default) |
 
 ### `azu db:schema:load [options]`
 
@@ -367,7 +367,8 @@ Load schema from file
 | --- | --- |
 | `-e NAME, --env NAME` | Environment (default: CRYSTAL_ENV, else development) |
 | `-f FILE, --file FILE` | Schema file (default: src/db/schema.cr) |
-| `--force` | Load into a database that already has tables |
+| `--force` | Drop the schema's tables, with their rows, and create them again (asks first) |
+| `-y, --yes` | With --force: do not ask for confirmation |
 
 ### `azu db:data:migrate [options]`
 
@@ -388,7 +389,7 @@ Verify all migrations can be applied and rolled back
 | Option | Description |
 | --- | --- |
 | `-e NAME, --env NAME` | Environment (default: CRYSTAL_ENV, else development) |
-| `--no-rollback` | Do not roll each migration back and forth |
+| `--no-rollback` | Do not test that each migration rolls back (on a new database, dropped afterwards) |
 | `--verbose` | Show the database and each step |
 
 ### `azu db:validate [options]`

@@ -38,12 +38,20 @@ module AzuCLI
   def self.command_environment(args : Array(String)) : String?
     return "test" if {"test", "t"}.includes?(args.first?)
 
+    # The option parser takes `-etest` too, and the last of several: a form this one missed would load another
+    # environment's database than the one the command was told.
+    environment = nil
     args.each_with_index do |arg, index|
-      return if arg == "--" # what follows belongs to the program being run
-      return args[index + 1]?.try { |value| value.starts_with?("-") ? nil : value } if arg == "--env" || arg == "-e"
-      return arg.lchop("--env=") if arg.starts_with?("--env=")
+      break if arg == "--" # what follows belongs to the program being run
+      if arg == "--env" || arg == "-e"
+        args[index + 1]?.try { |value| environment = value unless value.starts_with?("-") }
+      elsif arg.starts_with?("--env=")
+        environment = arg.lchop("--env=")
+      elsif arg.starts_with?("-e")
+        environment = arg.lchop("-e")
+      end
     end
-    nil
+    environment
   end
 
   # Loads the project's `.env` files into the process environment, so database commands, the server, the
@@ -54,7 +62,8 @@ module AzuCLI
   def self.load_project_env(args : Array(String), dir : String = ".") : Array(String)
     return [] of String if args.empty? || COMMANDS_WITHOUT_DOT_ENV.includes?(args.first)
 
-    if environment = command_environment(args).try(&.presence)
+    # AZU_ENV before CRYSTAL_ENV, as the commands read them
+    if environment = command_environment(args).try(&.presence) || ENV["AZU_ENV"]?.presence
       ENV["CRYSTAL_ENV"] = environment.downcase
     end
     warn_about_inherited_database_url(args)

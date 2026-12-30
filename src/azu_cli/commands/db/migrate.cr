@@ -22,7 +22,7 @@ module AzuCLI
         def execute : Result
           db_name = @database_name || infer_database_name
 
-          unless database_exists?(db_name)
+          unless @test_rollback || database_exists?(db_name)
             # A SQLite database is a file: create it, as `azu db:create` would. A server database is never created here.
             return error("Database '#{db_name}' does not exist. Run 'azu db:create' first (or 'azu db:setup' to create and migrate).") unless sqlite?
             if @dry_run
@@ -95,7 +95,7 @@ module AzuCLI
           parser.on("-s N", "--steps N", "Apply only the next N migrations") { |value| @steps = positive_integer(value, "--steps") }
           parser.on("--verbose", "Show the database and each step") { @verbose = true }
           parser.on("--dry-run", "Show what would run; change nothing") { @dry_run = true }
-          parser.on("--test-rollback", "Apply, roll back and apply again, to prove each migration reverses") { @test_rollback = true }
+          parser.on("--test-rollback", "Prove each migration reverses, on a new database dropped afterwards; yours is not touched") { @test_rollback = true }
           parser.on("--skip-validation", "Do not check the migration files first") { @skip_validation = true }
         end
 
@@ -187,75 +187,16 @@ module AzuCLI
 
         # Execute test-rollback mode
         private def execute_test_rollback : Result
-          Logger.info("TEST ROLLBACK MODE - Testing rollback capability")
-          Logger.info("=" * 50)
+          Logger.info("Testing that each migration rolls back, on a database made for it...") unless rich?
+          return error("Rollback test failed") unless migrations_reverse?("Rollback test")
 
-          validator = AzuCLI::Validators::MigrationValidator.new(migrations_dir)
-          validator.validate_all
-
-          # Get applied migrations
-          applied_versions = applied_migration_versions
-
-          if applied_versions.empty?
-            Logger.info("No applied migrations to test rollback")
-            return success("No applied migrations")
-          end
-
-          # Test rollback for the most recent migration
-          latest_version = applied_versions.max
-          class_name = validator.migration_class_for_version(latest_version) || "Unknown"
-
-          Logger.info("Testing rollback for migration: #{latest_version} - #{class_name}")
-
-          # Create test script that applies and immediately rolls back
-          test_script = create_test_rollback_script(latest_version)
-
-          Logger.info("Applying migration in transaction...")
-          result = execute_runner_script(test_script)
-
-          # Clean up
-          File.delete(test_script) if File.exists?(test_script)
-
-          if result
-            Logger.info("✓ Rollback test passed - migration can be safely applied and rolled back")
-            success("Rollback test completed")
-          else
-            Logger.error("✗ Rollback test failed - migration may have issues")
-            error("Rollback test failed")
-          end
-        end
-
-        # Create test rollback script
-        private def create_test_rollback_script(version : Int64) : String
-          scratch_prefix = ".azu_test_rollback_"
-
-          script_content = String.build do |io|
-            io << migrator_script_header
-            io << "# Test rollback for version #{version}\n"
-            io << "begin\n"
-            io << "  # Apply migration\n"
-            io << "  migrator.up_to(#{version}_i64)\n"
-            io << "  puts \"Migration #{version} applied successfully\"\n"
-            io << "  \n"
-            io << "  # Immediately rollback\n"
-            io << "  migrator.rollback(1)\n"
-            io << "  puts \"Migration #{version} rolled back successfully\"\n"
-            io << "rescue ex\n"
-            io << "  puts \"Test rollback failed: \" + ex.message\n"
-            io << "  exit(1)\n"
-            io << "end\n"
-          end
-
-          ScratchFile.create(scratch_prefix, script_content, Dir.current)
+          Logger.info("✓ Every migration applies, rolls back and applies again. Run without --test-rollback to migrate your database") unless rich?
+          success("Rollback test completed")
         end
 
         # Public test helper to access private method for testing
         def test_create_migration_runner_script(action : String, version : Int64? = nil, steps : Int32? = nil) : String
           create_migration_runner_script(action, version, steps)
-        end
-
-        def test_create_test_rollback_script(version : Int64) : String
-          create_test_rollback_script(version)
         end
       end
     end

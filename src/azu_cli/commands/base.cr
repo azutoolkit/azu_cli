@@ -218,9 +218,9 @@ module AzuCLI
       # Asks before a destructive step and answers nil to go on. `assumed` is the command's `--force`/`--yes`.
       # Without a terminal nobody can answer, so the command ends as a usage error (exit code 2) instead of
       # waiting on stdin: a script or an agent passes the flag.
-      protected def confirmation(question : String, assumed : Bool) : Result?
+      protected def confirmation(question : String, assumed : Bool, flags : String = "--force (or --yes)") : Result?
         return if assumed
-        return usage_error("Confirmation required: #{question} Pass --force (or --yes) to run without a prompt.") unless STDIN.tty?
+        return usage_error("Confirmation required: #{question} Pass #{flags} to run without a prompt.") unless STDIN.tty?
 
         STDERR.print "#{question} [y/N]: "
         return if STDIN.gets.try(&.strip.downcase.starts_with?("y"))

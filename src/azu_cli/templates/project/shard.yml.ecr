@@ -1,9 +1,9 @@
 name: <%= @project.downcase %>
 version: 0.1.0
 authors:
-  - <%= @author %> <<%= @email %>>
+  - <%= yaml_text("#{@author} <#{@email}>") %>
 crystal: '>= 1.22.1'
-license: <%= @license %>
+license: <%= yaml_text(@license) %>
 
 targets:
   <%= @project.downcase.gsub(/[^a-z0-9_]/, "_") %>:

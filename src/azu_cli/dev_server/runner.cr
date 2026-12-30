@@ -51,6 +51,8 @@ module AzuCLI
       getter env : Hash(String, String)
       # When set, the app's stdout and stderr go through pipes to this (line, from stderr?) instead of the terminal.
       property on_output : Proc(String, Bool, Nil)?
+      # What each start adds below `env`: the `.env` files as they are now (nil unsets a name).
+      property fresh_env : Proc(Hash(String, String?))?
       @process : Process?
 
       def initialize(@binary : String, @env : Hash(String, String), @args : Array(String) = [] of String, @chdir : String = ".", @grace : Time::Span = 5.seconds)
@@ -73,7 +75,14 @@ module AzuCLI
         process.wait
       end
 
+      # `env` over `fresh_env`, for the next start.
+      def start_env : Hash(String, String?)
+        fresh = @fresh_env.try(&.call) || {} of String => String?
+        fresh.merge(env)
+      end
+
       def start : Nil
+        env = start_env
         unless on_output = @on_output
           @process = Process.new(binary, @args, env: env, chdir: @chdir, input: Process::Redirect::Close, output: Process::Redirect::Inherit, error: Process::Redirect::Inherit)
           return

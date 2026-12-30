@@ -323,6 +323,9 @@ module AzuCLI
         if type == "migration" && (message = Generators::Migration.problem(@generator_name, @attributes))
           return message
         end
+        if type == "component" && (message = Generators::Component.error_for(@attributes))
+          return message
+        end
         if type == "validator" && (record = @options["record"]?) && !record.matches?(CONSTANT)
           return "Invalid --record '#{record}': it is the class the validator checks, for example User or Billing::Invoice"
         end

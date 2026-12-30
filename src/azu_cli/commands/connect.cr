@@ -35,15 +35,11 @@ module AzuCLI::Commands
       screen = DevServer::MissionControl.new(classic, target.host, terminal.reduced_motion?, read_only: true)
       program = UI::Program.new(screen, terminal, UI::FullScreenRenderer.new(terminal.output))
       monitor = Remote::Monitor.new(Remote::Reader.new(target), ->(message : UI::Message) { program.send(message) })
-      begin
-        {Signal::INT, Signal::TERM, Signal::HUP}.each do |signal|
-          signal.trap { program.events.send(UI::Key.new(UI::KeyCode::CtrlC)) rescue nil }
-        end
+      Termination.with(-> { monitor.stop }, exit_code: 0) do
         monitor.start
         program.run
       ensure
         monitor.stop
-        {Signal::INT, Signal::TERM, Signal::HUP}.each(&.reset)
       end
       success
     rescue ex : ArgumentError

@@ -63,4 +63,13 @@ describe AzuCLI::Generate::Component do
       Crystal.format(content).should eq(content)
     end
   end
+
+  it "makes a property nilable for a type with a ?, and refuses a type it does not know" do
+    generator = AzuCLI::Generate::Component.new("Card", {"age" => "int32?", "owner" => "uuid"})
+    generator.crystal_type("int32?").should eq("Int32?")
+    generator.crystal_type("uuid").should eq("UUID")
+    AzuCLI::Generate::Component.error_for({"age" => "int32?"}).should be_nil
+    AzuCLI::Generate::Component.error_for({"price" => "money"}).to_s.should contain("Unsupported property type 'money'")
+    AzuCLI::CLI.new.run(["generate", "component", "Card", "price:money"]).should eq(2)
+  end
 end

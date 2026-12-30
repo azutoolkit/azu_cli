@@ -31,12 +31,7 @@ module AzuCLI::Commands
         program = AzuCLI::UI::Program.new(screen, terminal, AzuCLI::UI::FullScreenRenderer.new(terminal.output))
         running = AzuCLI::JoobQDashboard::Controller.new(source, ->(event : AzuCLI::UI::Message) { program.send(event) })
         controller = running
-        begin
-          {Signal::INT, Signal::TERM, Signal::HUP}.each do |signal|
-            signal.trap do
-              program.events.send(AzuCLI::UI::Key.new(AzuCLI::UI::KeyCode::CtrlC)) rescue nil
-            end
-          end
+        Termination.with(-> { running.stop }, exit_code: 0) do
           running.start
           program.run
         ensure

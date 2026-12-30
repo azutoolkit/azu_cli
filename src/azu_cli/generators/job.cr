@@ -21,12 +21,17 @@ module AzuCLI
       FIELD_NAME = /\A[a-z_][a-z0-9_]*\z/
       QUEUE_NAME = /\A[A-Za-z0-9_.:\-]+\z/
 
+      TYPES = %w[string text int32 integer int64 float32 float64 float bool boolean time datetime date array hash json uuid]
+      # What `JoobQ::Job` keeps in every job: a parameter of that name would replace it (`queue`, `retries`) or not compile.
+      RESERVED = %w[jid queue retries max_retries expires status format_version error enqueue_time]
+
       # Why this job cannot be generated, if it cannot: everything here ends up as Crystal source
       def self.error_for(name : String, parameters : Hash(String, String), queue : String = "default", expires : String = "1.days") : String?
         return "Invalid job name '#{name}'. Use letters, digits and underscores, starting with a letter." unless name.matches?(IDENTIFIER)
         parameters.each do |parameter, type|
           return "Invalid parameter name '#{parameter}'. Use lowercase letters, digits and underscores, not starting with a digit." unless parameter.matches?(FIELD_NAME)
-          return "Invalid type '#{type}' for parameter '#{parameter}'." unless type.matches?(/\A[A-Za-z][A-Za-z0-9_]*\??\z/)
+          return "Parameter '#{parameter}' is a field every JoobQ job has; choose another name." if RESERVED.includes?(parameter)
+          return "Invalid type '#{type}' for parameter '#{parameter}'. Supported types: #{TYPES.join(", ")}." unless TYPES.includes?(type.chomp('?').downcase)
         end
         return "Invalid queue name '#{queue}'." unless queue.matches?(QUEUE_NAME)
         "Unsupported expiry '#{expires}'. Use a form such as 30.minutes, 1.hour, 2.days or 1.week." unless EXPIRY.matches?(expires.downcase)
@@ -95,8 +100,10 @@ module AzuCLI
           "Hash(String, String)"
         when "json"
           "JSON::Any"
+        when "uuid"
+          "UUID"
         else
-          "String"
+          raise ArgumentError.new("Unsupported type '#{param_type}'")
         end
       end
 

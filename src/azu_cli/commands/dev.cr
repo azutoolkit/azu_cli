@@ -190,12 +190,14 @@ module AzuCLI
         end
         @vite.try(&.on_output=(->(line : String, error : Bool) { program.send(Events::LogLine.new("vite | #{line}", error)); nil }))
         telemetry.start { |data| program.send(Events::Telemetry.new(data)) } unless @telemetry
-        Process.on_terminate do |_reason|
-          terminal.restore(full_screen: true)
+        shutdown = -> do
+          evaluator.stop
+          @jobs_controller.try(&.stop)
           stop
           telemetry.stop
-          exit 0
         end
+        # The program gives the terminal back on a signal; this ends everything the dashboard started.
+        scope = Termination.enter(exit_code: 0) { shutdown.call }
         control.start
         spawn { emit(AzuCLI::DevServer::Events::InterpreterProbe.new(Console.environment.interpreter?)) }
         spawn serve(target)
@@ -204,10 +206,9 @@ module AzuCLI
         begin
           program.run
         ensure
-          @jobs_controller.try(&.stop)
-          control.stop
-          stop
-          telemetry.stop
+          shutdown.call
+          Termination.clean_above(scope) # the JoobQ adapter's fiber does not get to run again
+          Termination.leave(scope)
         end
         stdout.puts workspace.summary
         success
@@ -298,9 +299,12 @@ module AzuCLI
         program = File.join(Dir.current, "bin", target)
         # The window starts the app itself, and ends it when it closes.
         if native = @native
-          return @child = Child.new(native.debug_program, child_env.merge({"AZU_NATIVE_PROGRAM" => program}))
+          child = Child.new(native.debug_program, child_env.merge({"AZU_NATIVE_PROGRAM" => program}))
+        else
+          child = Child.new(program, child_env)
         end
-        @child = Child.new(program, child_env)
+        child.fresh_env = -> { DotEnv.current }
+        @child = child
       end
 
       # Vite beside the app, for a project that has a vite.config.js (`azu new --frontend vite|inertia-*`). Its
@@ -318,8 +322,8 @@ module AzuCLI
         @vite = Child.new(binary, {} of String => String, chdir: directory)
       end
 
-      # The environment the flags add to the app's: they win over what the shell and the .env files
-      # (loaded at startup) say; without a flag nothing is overridden.
+      # The environment the flags add to the app's: they win over what the shell and the .env files (read again at
+      # each start, `DotEnv.current`) say; without a flag nothing is overridden.
       def child_env : Hash(String, String)
         env = {} of String => String
         @port.try { |port| env["PORT"] = port.to_s }
@@ -337,10 +341,9 @@ module AzuCLI
 
       # Ends the child with the CLI: SIGINT and SIGTERM stop the app (it holds the port) and exit.
       private def trap_termination
-        Process.on_terminate do |_reason|
+        Termination.enter(exit_code: 0) do
           stop
           Logger.info("azu dev stopped")
-          exit 0
         end
       end
 

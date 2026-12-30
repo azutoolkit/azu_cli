@@ -185,4 +185,13 @@ describe AzuCLI::ProcessTree do
       parent.wait
     end
   {% end %}
+
+  it "reads the .env files again for each start, below what the CLI itself sets" do
+    value = "1"
+    child = AzuCLI::DevServer::Child.new("true", {"PORT" => "3000"})
+    child.fresh_env = -> { {"A" => value, "PORT" => "9"} of String => String? }
+    child.start_env.should eq({"A" => "1", "PORT" => "3000"})
+    value = "2"
+    child.start_env["A"].should eq "2"
+  end
 end

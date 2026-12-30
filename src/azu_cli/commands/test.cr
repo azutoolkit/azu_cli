@@ -131,9 +131,9 @@ module AzuCLI
 
       private def run_with_watch : Result
         Logger.info("Watching for changes; press Ctrl+C to stop")
-        run_tests
-
+        # Before the first run: a file saved while it compiles is a change too
         watcher = DevServer::GlobWatcher.new(AzuCLI::Config.instance.test_watch_patterns)
+        run_tests
 
         loop do
           sleep(0.5.seconds)

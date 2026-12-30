@@ -77,6 +77,13 @@ module AzuCLI
         @github_name = extract_github_name(@email, @author)
       end
 
+      # What a person typed (their name, their email) as one YAML value: plain when it can only be read as text, else
+      # quoted (a JSON string is a YAML string).
+      def yaml_text(text : String) : String
+        plain = text.matches?(/\A\p{L}[\p{L}\p{N} _.+\-'@<>()]*\z/) && text == text.strip && !text.matches?(/\A(?:true|false|yes|no|on|off|null|y|n)\z/i)
+        plain ? text : text.to_json
+      end
+
       # Secret the CSRF handler signs its tokens with; goes into the git-ignored .env as CSRF_SECRET (the app loads it at boot with Azu::Env.load_all)
       def csrf_secret : String
         @csrf_secret ||= Random::Secure.hex(32)

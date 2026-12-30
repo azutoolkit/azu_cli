@@ -134,4 +134,10 @@ describe AzuCLI::Generate::Resource do
       generator.app_dir.should eq("blog")
     end
   end
+
+  it "wants a references field to be named after its column, since the association takes the name without _id" do
+    AzuCLI::Generate::Field.new("post", "references").type_error(["references"]).to_s.should contain("write post_id:references")
+    AzuCLI::Generate::Field.new("post", "belongs_to").type_error(["belongs_to"]).to_s.should contain("write post_id:belongs_to")
+    AzuCLI::Generate::Field.new("post_id", "references").type_error(["references"]).should be_nil
+  end
 end

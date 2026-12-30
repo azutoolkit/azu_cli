@@ -101,7 +101,7 @@ module AzuCLI::Commands::Jobs
       relative = Path[File.expand_path(@boot)].relative_to(Dir.current).to_s
       script = "require #{("./" + relative).inspect}\n#{ADAPTER}"
       ScratchFile.with(".azu_jobs_", script) do |source|
-        binary = source + ".bin"
+        binary = ScratchFile.remove_with(source + ".bin")
         begin
           args = ["build", source, "-o", binary]
           args << "--release" if release

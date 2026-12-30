@@ -247,6 +247,37 @@ describe AzuCLI::DotEnv do
       end
     end
 
+    it "reads every form of --env the option parser takes, and the last of several" do
+      AzuCLI.command_environment(["db:drop", "-etest"]).should eq "test"
+      AzuCLI.command_environment(["db:drop", "-e", "production", "--env", "test"]).should eq "test"
+      AzuCLI.command_environment(["db:drop", "--env=production", "-estaging"]).should eq "staging"
+    end
+
+    it "takes AZU_ENV before CRYSTAL_ENV, as the commands do" do
+      with_dir do |dir|
+        File.write(File.join(dir, ".env.development"), "AZU_CLI_SPEC_DB=dev\n")
+        File.write(File.join(dir, ".env.test"), "AZU_CLI_SPEC_DB=test\n")
+        with_env({"AZU_CLI_SPEC_DB" => nil, "AZU_ENV" => "test", "CRYSTAL_ENV" => "development"}) do
+          AzuCLI.load_project_env(["db:migrate"], dir)
+          ENV["AZU_CLI_SPEC_DB"].should eq "test"
+          ENV["CRYSTAL_ENV"].should eq "test"
+        end
+      end
+    end
+
+    it "gives a restarted app the files as they are now, and keeps the shell's own variables" do
+      with_dir do |dir|
+        File.write(File.join(dir, ".env"), "AZU_CLI_SPEC_A=1\nAZU_CLI_SPEC_B=file\n")
+        with_env({"AZU_CLI_SPEC_A" => nil, "AZU_CLI_SPEC_B" => "shell", "CRYSTAL_ENV" => nil}) do
+          AzuCLI.load_project_env(["dev"], dir)
+          File.write(File.join(dir, ".env"), "AZU_CLI_SPEC_A=2\nAZU_CLI_SPEC_B=file\n")
+          current = AzuCLI::DotEnv.current(dir)
+          current["AZU_CLI_SPEC_A"]?.should eq "2"
+          current["AZU_CLI_SPEC_B"]?.should be_nil
+        end
+      end
+    end
+
     it "ignores an --env value that is another flag, and flags after --" do
       AzuCLI.command_environment(["serve", "--env", "--port", "3000"]).should be_nil
       AzuCLI.command_environment(["serve", "-e"]).should be_nil
@@ -286,7 +317,7 @@ describe AzuCLI::DotEnv do
         {
           {["serve"], "dev"}, {["serve", "--env", "production"], "prod"}, {["db:migrate", "-e", "test"], "test"}, {["test"], "test"},
         }.each do |args, expected|
-          with_env({"AZU_CLI_SPEC_DB" => nil, "CRYSTAL_ENV" => nil}) do
+          with_env({"AZU_CLI_SPEC_DB" => nil, "AZU_ENV" => nil, "CRYSTAL_ENV" => nil}) do
             AzuCLI.load_project_env(args, dir)
             ENV["AZU_CLI_SPEC_DB"].should eq expected
           end

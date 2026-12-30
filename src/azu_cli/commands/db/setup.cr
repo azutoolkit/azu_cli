@@ -49,8 +49,8 @@ module AzuCLI
             seed_cmd.database_name = @database_name
             seed_cmd.environment = @environment
             seed_cmd.ui = ui
-            seed_cmd.execute
-            # Don't fail if seeding fails
+            result = seed_cmd.execute
+            return error("The database was set up and migrated, but not seeded. #{result.error || result.message}") unless result.success?
           end
 
           Logger.info("✓ Database setup completed successfully")
@@ -59,8 +59,8 @@ module AzuCLI
 
         protected def options(parser : OptionParser) : Nil
           super
-          parser.on("--seed", "Seed after migrating (default)") { @with_seed = true }
-          parser.on("--no-seed", "Do not seed") { @with_seed = false }
+          parser.on("--seed", "Seed after migrating") { @with_seed = true }
+          parser.on("--no-seed", "Do not seed (default)") { @with_seed = false }
         end
       end
     end
