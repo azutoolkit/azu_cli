@@ -52,10 +52,6 @@ Azu::Dev::IntegrationEvents.session("sign-in", "accepted")
 
 Supported session backends are `cookie`, `redis`, and `memory`. Applications with an authoritative server-side inventory may supply `active: count.to_i64` to `sessions`. Cookie backends always export an unavailable count. Events accept only defined lifecycle names/outcomes and never accept session values or credentials.
 
-### Deployments
-
-`flint/dev` publishes a stream of its own on the same socket, `{"v": 1, "stream": "deploy", "deploy": {...}}`. It replaces nothing in the application's snapshot. Fields: `service`, `serving` (the release that serves), and `recent`, newest first, each with `id`, `kind`, `version`, `status`, `at` (milliseconds), `reason`, `steps` (`id`, `targets` with `host`, `progress` and `error`) and, for the newest, `lines`. The view only shows it, and `--snapshot` files leave it out.
-
 ### Mailers
 
 Mail sent through `azu/mail` reports each delivery or failure by itself (the mailer's name and the outcome, never an address or a body). Other mailers can use the same optional seam:

@@ -198,9 +198,7 @@ module AzuCLI
       @server : UNIXServer?
       @clients = Set(UNIXSocket).new
       MAX_SNAPSHOT = 1_048_576
-      # Publishers beside the app's own snapshot. Each sends its section under its own name.
-      STREAMS     = {"auth", "deploy"}
-      MAX_CLIENTS = 4
+      MAX_CLIENTS  =         4
 
       # The socket lives in a directory only this user can enter, so no one else can connect, even in the moment
       # between creating the socket and restricting it.
@@ -246,10 +244,9 @@ module AzuCLI
         root = snapshot.as_h?
         return false unless root && root["v"]?.try(&.as_i?) == 1
         if stream = root["stream"]?
-          name = stream.as_s?
-          return false unless name && STREAMS.includes?(name) && root[name]?.try(&.as_h?)
+          return false unless stream.as_s? == "auth" && root["auth"]?.try(&.as_h?)
         end
-        %w[requests sql runtime auth deploy dashboard database].each do |key|
+        %w[requests sql runtime auth dashboard database].each do |key|
           value = root[key]?
           next if value.nil? || value.raw.nil?
           fields = value.as_h?

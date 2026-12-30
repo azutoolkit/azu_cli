@@ -20,8 +20,6 @@ module AzuCLI::DevServer
                    {"Failed", @dashboard.value("runs", "failed")}]
                 when .features?
                   [{"Flags", @dashboard.value("flags", "total")}, {"On", @dashboard.value("flags", "on")}]
-                when .deployments?
-                  @deployments.metrics
                 when .auth?
                   [{"Backend", @dashboard.value("sessions", "backend")}, {"Active sessions", @dashboard.value("sessions", "active")}]
                 else [] of {String, String}
