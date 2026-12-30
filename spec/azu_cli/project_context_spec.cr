@@ -65,6 +65,17 @@ describe AzuCLI::ProjectContext do
     end
   end
 
+  it "lists what the app declares with Azu.infrastructure, and whether it is set" do
+    project(BLOG.merge({"src/initializers/infrastructure.cr" => %(Azu.infrastructure do\n  database :main, url: "DATABASE_URL", engine: :sqlite\n  secret "STRIPE_KEY"\nend\n)})) do |root|
+      context = AzuCLI::ProjectContext.new(root, ->(name : String) { name == "STRIPE_KEY" ? "hunter2" : nil })
+      context.infrastructure.map { |one| {one.kind, one.name, one.variable, one.engine, one.set} }.should eq([
+        {"database", "main", "DATABASE_URL", "sqlite", false}, {"secret", "STRIPE_KEY", "STRIPE_KEY", nil, true},
+      ])
+      JSON.parse(context.to_json)["infrastructure"][0]["variable"].should eq "DATABASE_URL"
+      (context.to_json + context.to_text).should_not contain "hunter2"
+    end
+  end
+
   it "says which variables are set, and never a value" do
     project(BLOG) do |root|
       context = AzuCLI::ProjectContext.new(root, ->(name : String) { name == "DATABASE_URL" ? "postgres://u:hunter2@db/blog" : nil })
