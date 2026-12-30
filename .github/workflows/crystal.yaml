@@ -183,6 +183,11 @@ jobs:
           name: azu-cli-${{ matrix.crystal }}
           path: bin
       - run: chmod +x bin/azu
+      # The api project's TypeScript client is compiled and used against the running app.
+      - uses: actions/setup-node@v4
+        if: matrix.type == 'api'
+        with:
+          node-version: 22
       # On SQLite the script also generates a Post scaffold (and, for web, a Chat channel and authentication), migrates it
       # with `azu db:setup` and exercises them.
       - name: Generate, build, boot and request a new project and its scaffold
