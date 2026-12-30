@@ -95,6 +95,9 @@ module AzuCLI
         stdout.puts "  runs:cancel            Cancel a run"
         stdout.puts "  runs:approve           Approve or decline a waiting step (a person, at a terminal)"
         stdout.puts
+        stdout.puts "Mail Commands (azu/mail):"
+        stdout.puts "  mail:preview           List the app's mail previews, or build one"
+        stdout.puts
         stdout.puts "Session Commands:"
         stdout.puts "  session:setup          Setup session management"
         stdout.puts "  session:clear          Clear all sessions"

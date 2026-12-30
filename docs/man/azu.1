@@ -899,6 +899,17 @@ Decline: the run fails
 A note recorded with the decision
 .RE
 .TP
+\fBazu mail:preview [preview] [options]\fR
+List the app's mail previews (azu/mail), or build one
+.RS
+.TP
+\fB\-\-part PART\fR
+The body to show: text or html (default: text when the mail has one)
+.TP
+\fB\-\-output FILE\fR
+Write the body to FILE, replacing it
+.RE
+.TP
 \fBazu native:build [options]\fR
 Build the desktop app's installer for this system
 .RS

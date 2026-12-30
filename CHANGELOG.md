@@ -5,6 +5,10 @@
 - Added: `azu dev` has a Deployments view (`P`) for a project deployed with Flint: every deploy with its steps on each
   server, the newest one's output, and the command to run when one waits for a person. It appears when the app loads
   `flint/dev`.
+- Added: `azu generate mailer` also writes a layout for all mails (HTML and text), a spec, and, when the project's azu has mail
+  previews, a preview of each email. A layout or initializer that exists is left alone.
+- Added: `azu mail:preview` lists the app's mail previews, or builds one to the terminal, a file or JSON. Nothing is sent.
+- Added: `azu doctor` checks `MAIL_URL` and `PUBLIC_URL` in a project that uses mail, and never prints their values.
 
 ## v0.4.9
 

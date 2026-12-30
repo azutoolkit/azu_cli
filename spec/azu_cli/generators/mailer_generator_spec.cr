@@ -31,7 +31,29 @@ describe AzuCLI::Generate::Mailer do
       "public/templates/mailers/user/welcome.text.jinja",
       "public/templates/mailers/user/password_reset.html.jinja",
       "public/templates/mailers/user/password_reset.text.jinja",
+      "src/mailers/previews/user_mailer_preview.cr",
+      "spec/mailers/user_mailer_spec.cr",
     ]
+  end
+
+  it "writes a preview and a spec per email, and no preview for an azu that has none" do
+    generator = AzuCLI::Generate::Mailer.new("User", ["password_reset"])
+    generator.preview_source.should contain("class UserMailerPreview < Azu::Mail::Preview\n  def password_reset : Azu::Mail::Message\n")
+    generator.spec_source.should contain(%(message.subject.should eq "Password reset"))
+    older = AzuCLI::Generate::Mailer.new("User", previews: false)
+    older.files.keys.should_not contain("src/mailers/previews/user_mailer_preview.cr")
+    older.initializer_source.should_not contain("azu/mail/postmark")
+  end
+
+  it "shares one layout per body between the mailers, and leaves an edited one alone" do
+    in_temp_dir do |dir|
+      AzuCLI::Generate::Mailer.new("User").render(dir).should contain("public/templates/mailers/layout.html.jinja")
+      layout = File.join(dir, "public/templates/mailers/layout.html.jinja")
+      File.write(layout, "mine")
+      AzuCLI::Generate::Mailer.new("User").render(dir, force: true)
+      File.read(layout).should eq("mine")
+      File.read(File.join(dir, "public/templates/mailers/user/welcome.html.jinja")).should start_with(%({% extends "mailers/layout.html.jinja" %}))
+    end
   end
 
   it "builds on Azu::Mailer, without Carbon or placeholder renderers" do
@@ -54,7 +76,7 @@ describe AzuCLI::Generate::Mailer do
     generator = AzuCLI::Generate::Mailer.new("User")
     generator.html_template("welcome").should contain("{{ email }}")
     generator.html_template("welcome").should_not contain("| safe")
-    generator.text_template("welcome").should start_with("Welcome\n")
+    generator.text_template("welcome").should contain("{% block content %}Welcome\n")
   end
 
   it "refuses names that would not be valid Crystal" do

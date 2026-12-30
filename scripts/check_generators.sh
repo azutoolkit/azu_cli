@@ -84,6 +84,16 @@ fi
 # The mailer generator builds on azu/mail. With an azu that has none it must refuse, and write nothing.
 if [ -f lib/azu/src/azu/mail/mail.cr ]; then
   "$AZU_BIN" generate mailer Notification welcome password_reset
+  crystal tool format --check src/mailers spec/mailers src/initializers/mail.cr
+  crystal spec spec/mailers
+  # Previews need an azu that has them; with an older one the generator leaves them out.
+  if [ -f lib/azu/src/azu/mail/preview.cr ]; then
+    "$AZU_BIN" mail:preview | grep -qx "NotificationMailer#password_reset" || { echo "mail:preview does not list the generated preview" >&2; exit 1; }
+    "$AZU_BIN" mail:preview 'NotificationMailer#welcome' --part html --output preview.html
+    grep -q "<h1>Welcome</h1>" preview.html && grep -q "<!doctype html>" preview.html || { echo "mail:preview did not write the mail in its layout" >&2; exit 1; }
+  else
+    [ ! -e src/mailers/previews ] || { echo "a preview was generated for an azu without previews" >&2; exit 1; }
+  fi
 else
   if "$AZU_BIN" generate mailer Notification welcome >mailer.out 2>&1; then echo "the mailer generator accepted an azu without azu/mail" >&2; exit 1; fi
   grep -q "shards update azu" mailer.out || { echo "the mailer generator did not say how to get azu/mail" >&2; cat mailer.out >&2; exit 1; }

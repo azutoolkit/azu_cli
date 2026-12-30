@@ -82,6 +82,9 @@ module AzuCLI
       register_command("runs:cancel", Commands::RunsCancel)
       register_command("runs:approve", Commands::RunsApprove)
 
+      # Mail (azu/mail)
+      register_command("mail:preview", Commands::MailPreview)
+
       # Desktop apps (azu/native)
       register_command("native:build", Commands::NativeBuildCommand)
 

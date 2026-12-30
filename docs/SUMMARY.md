@@ -31,6 +31,7 @@
 * [azu verify](command-reference/azu-verify.md)
 * [azu db:*](command-reference/azu-db.md)
 * [azu jobs:*](command-reference/azu-jobs.md)
+* [azu mail:preview](command-reference/azu-mail.md)
 * [azu runs:*](command-reference/azu-runs.md)
 * [azu native:build](command-reference/azu-native-build.md)
 * [azu session:*](command-reference/azu-session.md)
