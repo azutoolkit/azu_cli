@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v0.6.0
+
 - Added: `azu dev` has a Deployments view (`P`) for a project deployed with Flint: every deploy with its steps on each
   server, the newest one's output, and the command to run when one waits for a person. It appears when the app loads
   `flint/dev`.
