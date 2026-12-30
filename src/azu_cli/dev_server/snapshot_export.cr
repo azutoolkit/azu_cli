@@ -20,9 +20,7 @@ module AzuCLI::DevServer
 
     def write(snapshot : JSON::Any) : Nil
       @mutex.synchronize do
-        stream = snapshot["stream"]?.try(&.as_s?)
-        return if stream == "deploy"
-        if stream == "auth"
+        if snapshot["stream"]?.try(&.as_s?) == "auth"
           fields = snapshot["auth"].as_h.dup
           fields["captured_at"] = JSON::Any.new(Time.utc.to_rfc3339)
           @auth = JSON::Any.new(fields)

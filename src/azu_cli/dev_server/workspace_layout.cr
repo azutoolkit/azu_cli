@@ -19,17 +19,17 @@ module AzuCLI::DevServer
 
     private def section_group(section : Tab) : String
       case section
-      when .db?, .migrations?, .auth?, .sql?, .database?, .cache?                                                                                              then "Data & Access"
-      when .jobs?, .joob_q?, .runs?                                                                                                                            then "Jobs"
-      when .console?, .commands?, .build?, .config?, .generators?, .serve?, .server?, .pipeline?, .doctor?, .components?, .mailers?, .features?, .deployments? then "Develop"
-      else                                                                                                                                                          "Observe"
+      when .db?, .migrations?, .auth?, .sql?, .database?, .cache?                                                                               then "Data & Access"
+      when .jobs?, .joob_q?, .runs?                                                                                                             then "Jobs"
+      when .console?, .commands?, .build?, .config?, .generators?, .serve?, .server?, .pipeline?, .doctor?, .components?, .mailers?, .features? then "Develop"
+      else                                                                                                                                           "Observe"
       end
     end
 
     private def navigation_tabs : Array(Tab)
       NAVIGATION.select do |section|
         name = section_name(section).downcase
-        tabs.includes?(section) && @dashboard.enabled?(name) && (!section.deployments? || @deployments.available?)
+        tabs.includes?(section) && @dashboard.enabled?(name)
       end
     end
 
@@ -109,7 +109,7 @@ module AzuCLI::DevServer
           previous_group = group
         end
         selection = labels.size if section == tab
-        label = Width.pad("#{nav_icon(section, frame)} #{section.jobs? ? "Queues" : (section.deployments? ? "Deploys" : section_name(section))}", rail.w - 7) + "[#{shortcut(section)}]"
+        label = Width.pad("#{nav_icon(section, frame)} #{section.jobs? ? "Queues" : section_name(section)}", rail.w - 7) + "[#{shortcut(section)}]"
         labels << label
       end
       area = Rect.new(rail.x + 1, 7, rail.w - 2, Math.max(0, rail.h - 12))
@@ -288,13 +288,7 @@ module AzuCLI::DevServer
               else
                 "No samples received"
               end
-      empty = @deployments.empty_message if tab.deployments? && query.empty?
-      at = case tab
-           when .deployments? then @deployments.received
-           when .jobs?        then @jobs_received
-           when .auth?        then @auth.available? ? @auth.received : @received
-           else                    @received
-           end
+      at = tab.jobs? ? @jobs_received : (tab.auth? && @auth.available? ? @auth.received : @received)
       if {Tab::Tracing, Tab::Profiler, Tab::Cache, Tab::Components, Tab::Mailers, Tab::Features, Tab::Runs, Tab::Runtime}.includes?(tab)
         name = tab.runtime? ? "process" : (tab.features? ? "flags" : section_name(tab).downcase)
         title += " · #{@dashboard.status(name)}"

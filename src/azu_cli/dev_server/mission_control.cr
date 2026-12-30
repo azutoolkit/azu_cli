@@ -1,7 +1,6 @@
 require "./hud"
 require "./command_composer"
 require "./auth_tab"
-require "./deployments_tab"
 require "./shared_telemetry"
 require "./dashboard_state"
 require "./pipeline_tab"
@@ -42,14 +41,13 @@ module AzuCLI::DevServer
       Features
       Pipeline
       Runs
-      Deployments
     end
 
     # Stable keys follow the sidebar, even when an optional integration is hidden.
     NAVIGATION = {Tab::Dashboard, Tab::Errors, Tab::Tracing, Tab::Logs, Tab::Profiler,
                   Tab::Auth, Tab::Database, Tab::Cache, Tab::JoobQ, Tab::Jobs, Tab::Runs,
                   Tab::Commands, Tab::Console, Tab::Build, Tab::Config, Tab::Generators,
-                  Tab::Serve, Tab::Server, Tab::Pipeline, Tab::Doctor, Tab::Components, Tab::Mailers, Tab::Features, Tab::Deployments}
+                  Tab::Serve, Tab::Server, Tab::Pipeline, Tab::Doctor, Tab::Components, Tab::Mailers, Tab::Features}
     SHORTCUTS = {
       Tab::Dashboard => '1', Tab::Errors => '2', Tab::Tracing => '3',
       Tab::Logs => '4', Tab::Profiler => '5', Tab::Auth => '6',
@@ -58,7 +56,7 @@ module AzuCLI::DevServer
       Tab::Generators => 'g', Tab::Serve => 'S', Tab::Doctor => 'D',
       Tab::SQL => 's', Tab::DB => 'u', Tab::Migrations => 'i',
       Tab::Console => '`', Tab::Build => 'd', Tab::Commands => 'x',
-      Tab::Config => 'v', Tab::Server => 'a', Tab::Runtime => 'w', Tab::Pipeline => 'p', Tab::Deployments => 'P',
+      Tab::Config => 'v', Tab::Server => 'a', Tab::Runtime => 'w', Tab::Pipeline => 'p',
     }
 
     getter tab = Tab::Dashboard
@@ -91,7 +89,6 @@ module AzuCLI::DevServer
     @now = Time.instant
     @composer : CommandComposer
     @auth = AuthTab.new
-    @deployments = DeploymentsTab.new
     @dashboard = DashboardState.new
     @joobq : JoobQDashboard::Screen
     @pipeline = Viewport.new
@@ -133,18 +130,19 @@ module AzuCLI::DevServer
       @joobq.update(event) if event.is_a?(JoobQDashboard::Snapshot) || event.is_a?(JoobQDashboard::Notice)
       @composer.update(event) unless event.is_a?(Key)
       return key(event) if event.is_a?(Key)
-      # Independent publishers must not replace the main app snapshot or
-      # clear SQL/errors in the embedded workspace on every heartbeat.
-      if event.is_a?(Events::Telemetry) && (stream = field(event.data, "stream").try(&.as_s?))
-        publish(stream, event.data) unless @read_only
+      # Independent auth publishers must not replace the main app snapshot or
+      # clear SQL/errors in the embedded workspace on every auth heartbeat.
+      if event.is_a?(Events::Telemetry) && field(event.data, "stream").try(&.as_s?) == "auth"
+        unless @read_only
+          @auth.update(event.data, @now)
+          replace(Tab::Auth, @auth.items(field(@snapshot, "requests")))
+        end
         return Action::Redraw
       end
       @workspace.update(event) unless @read_only
       case event
       when Events::AppStarted
         @auth.reset
-        @deployments.reset
-        replace(Tab::Deployments, @deployments.items)
         @dashboard.reset
         @output_logs.clear
         @request_logs.clear
@@ -184,17 +182,6 @@ module AzuCLI::DevServer
         @second = second
       end
       Action::Redraw
-    end
-
-    private def publish(stream : String, data : JSON::Any) : Nil
-      case stream
-      when "auth"
-        @auth.update(data, @now)
-        replace(Tab::Auth, @auth.items(field(@snapshot, "requests")))
-      when "deploy"
-        @deployments.update(data, @now)
-        replace(Tab::Deployments, @deployments.items)
-      end
     end
 
     private def key(key : Key) : Action
@@ -372,7 +359,7 @@ module AzuCLI::DevServer
     end
 
     private def tabs : Array(Tab)
-      @read_only ? Tab.values.reject { |item| item.build? || item.commands? || item.console? || item.config? || item.errors? || item.generators? || item.serve? || item.doctor? || item.deployments? } : Tab.values
+      @read_only ? Tab.values.reject { |item| item.build? || item.commands? || item.console? || item.config? || item.errors? || item.generators? || item.serve? || item.doctor? } : Tab.values
     end
 
     private def shortcut(section : Tab) : Char
