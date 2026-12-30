@@ -62,7 +62,8 @@ describe MC do
     expected = {MC::Tab::Commands, MC::Tab::Console, MC::Tab::Build, MC::Tab::Config,
                 MC::Tab::Generators, MC::Tab::Serve, MC::Tab::Server, MC::Tab::Pipeline, MC::Tab::Doctor,
                 MC::Tab::Components, MC::Tab::Mailers, MC::Tab::Features}
-    MC::NAVIGATION.to_a.last(12).should eq expected.to_a
+    # Deployments is listed once the app sends deploys: see deployments_tab_spec.cr.
+    MC::NAVIGATION.to_a.last(13).should eq expected.to_a + [MC::Tab::Deployments]
     [{200, 60}, {140, 45}, {100, 30}, {80, 24}].each do |width, height|
       screen.update(MCUI::Key.new(MCUI::KeyCode::Char, 'x'))
       expected.each_with_index do |section, index|
