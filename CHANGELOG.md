@@ -9,6 +9,8 @@
   previews, a preview of each email. A layout or initializer that exists is left alone.
 - Added: `azu mail:preview` lists the app's mail previews, or builds one to the terminal, a file or JSON. Nothing is sent.
 - Added: `azu doctor` checks `MAIL_URL` and `PUBLIC_URL` in a project that uses mail, and never prints their values.
+- Added: the Tracing view of `azu dev` lists the app's newest requests and jobs, each with its queries, cache reads, mail
+  and calls drawn over time, and marks a query that ran again and again (N+1). Needs azu 1.31.0 or newer.
 
 ## v0.4.9
 
