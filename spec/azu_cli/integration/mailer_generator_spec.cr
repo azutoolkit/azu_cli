@@ -3,13 +3,19 @@ require "../../support/integration_helpers"
 
 include IntegrationHelpers
 
+# The installed azu decides what is generated, and `azu new` installs the latest release: stand in for one whose
+# `azu/mail` has only *files*, or the answer changes when azu is released.
+private def with_mail_module(project_path : String, files : Array(String)) : Nil
+  directory = File.join(project_path, "lib/azu/src/azu/mail")
+  FileUtils.rm_rf(directory)
+  FileUtils.mkdir_p(directory)
+  files.each { |file| File.write(File.join(directory, file), "") }
+end
+
 describe "Mailer Generator E2E" do
   it "generates a mailer, its templates and the mail initializer" do
     with_temp_project("testapp", "web") do |project_path|
-      # The installed azu decides, and this project has none installed (no `shards install` in specs): stand in
-      # for the azu a new project installs, which has azu/mail
-      FileUtils.mkdir_p(File.join(project_path, "lib/azu/src/azu/mail"))
-      File.write(File.join(project_path, "lib/azu/src/azu/mail/mail.cr"), "")
+      with_mail_module(project_path, ["mail.cr"])
       result = run_generator("generate mailer Welcome welcome reminder", project_path)
       result.success?.should be_true
 
@@ -24,6 +30,10 @@ describe "Mailer Generator E2E" do
       file_exists?(project_path, "src/mailers/previews").should be_false
       read_file(project_path, "src/initializers/mail.cr").not_nil!.should contain(%(require "azu/mail"))
       read_file(project_path, ".env.example").not_nil!.should contain("# MAIL_URL=")
+
+      with_mail_module(project_path, ["mail.cr", "preview.cr"])
+      run_generator("generate mailer Receipt sent", project_path).success?.should be_true
+      read_file(project_path, "src/mailers/previews/receipt_mailer_preview.cr").not_nil!.should contain("Azu::Mail::Preview")
     end
   end
 
