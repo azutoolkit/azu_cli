@@ -272,6 +272,13 @@ module AzuCLI
         @attributes.map { |name, type| Field.new(name, type) }.select(&.attachment?)
       end
 
+      # The form sends its files to the storage service itself, and their signed ids to the app.
+      property? direct_uploads : Bool = false
+
+      def direct? : Bool
+        direct_uploads? && !attachments.empty?
+      end
+
       # The field's name as a string literal, padded as the formatter lines up the branches of a list of attachments.
       def quoted(field : Field) : String
         field.name.inspect.ljust(attachments.max_of(&.name.size) + 2)

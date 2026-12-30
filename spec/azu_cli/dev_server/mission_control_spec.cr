@@ -538,11 +538,34 @@ describe MCUI::Highlight do
     text.should contain "service   s3 · S3 · new files"
     text.should contain "service   scratch · Memory"
     [{100, 30}, {80, 24}].each { |width, height| mission_frame(screen, width, height).to_text.should contain "Storage" }
+    text.should_not contain "Variants made" # an older azu does not say
+    text.should_not contain "program  "
+  end
+
+  it "lists the programs variants and previews need, and names the package of a missing one" do
+    screen = mission
+    screen.update(MCUI::Key.new(MCUI::KeyCode::Char, 'o'))
+    snapshot = {v: 1, at: "2026-01-01T10:00:06Z", dashboard: {
+      process:  {pid: 7, started_at: "2026-01-01T09:00:00Z"},
+      features: {storage: "enabled"},
+      storage:  {
+        services: [{name: "disk", kind: "Service::Disk", main: true, durable: true}],
+        operations: 1, failed: 0, uploaded_bytes: 0, downloaded_bytes: 0, variants: 1,
+        tools: [{purpose: "images", program: "vips", package: "libvips-tools"}, {purpose: "images of PDFs", program: nil, package: "poppler-utils"}],
+        recent: [{at: "2026-01-01T10:00:05Z", operation: "transform", service: "disk", bytes: 100, ms: 40.0, error: nil}],
+      },
+    }}
+    screen.update(MCE::Telemetry.new(JSON.parse(snapshot.to_json)))
+    text = mission_frame(screen, 220, 50).to_text
+    text.should contain "transform"
+    text.should contain "Variants made"
+    text.should contain "program   images · vips"
+    text.should contain "program   images of PDFs · missing, install poppler-utils"
   end
 
   it "reads a malformed storage section as missing fields" do
-    data = JSON.parse(%({"recent": [3, {"operation": 5, "bytes": "x"}], "services": [null, {"main": "yes"}], "uploaded_bytes": "x"}))
-    AzuCLI::DevServer::StorageTab.items(data).size.should eq 2
+    data = JSON.parse(%({"recent": [3, {"operation": 5, "bytes": "x"}], "services": [null, {"main": "yes"}], "tools": [1, {"program": 2}], "uploaded_bytes": "x"}))
+    AzuCLI::DevServer::StorageTab.items(data).size.should eq 3
     AzuCLI::DevServer::StorageTab.items(nil).should be_empty
     AzuCLI::DevServer::StorageTab.bytes(data, "uploaded_bytes").should eq "—"
   end

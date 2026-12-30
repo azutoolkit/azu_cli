@@ -30,7 +30,8 @@ module AzuCLI
 
       # The parameter with the uploaded files, by the name of their form field.
       def files_parameter : String
-        attachments.empty? ? "" : ", files : Hash(String, Azu::Params::Multipart::File)"
+        return "" if attachments.empty?
+        ", files : Hash(String, Azu::Params::Multipart::File)#{", signed_ids : Hash(String, String?)" if direct?}"
       end
 
       def assignments : String

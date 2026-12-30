@@ -136,6 +136,17 @@ azu db:migrate
 - An API takes the files as `multipart/form-data` (`curl -F title=Hi -F cover=@a.png`) and answers `{filename, content_type, byte_size, path}` for each.
 - The record and its files are saved in one transaction, and the files are deleted with the record.
 
+With `--direct-uploads` the browser sends each file to the storage service itself, and the form only carries a signed id:
+
+```bash
+azu g scaffold post title:string cover:attachment --direct-uploads
+```
+
+- The form loads `/files/azu_storage.js`. Without JavaScript the files still come with the form.
+- `POST /direct_uploads` (`src/endpoints/direct_uploads/create_endpoint.cr`) says where to send a file of up to 20 MB. It is written once, and yours to change.
+- After `azu generate auth` only a signed-in user may upload. Without it **anyone may**: say in the endpoint who, before the app is public.
+- A bucket needs a CORS rule for your pages: see "Upload straight to the storage service" in azu's documentation. This needs azu 1.36.0 or later.
+
 Fields for files are never required, and any type up to azu's upload limit (10 MB) is taken: check the type in the service's `attach` when it matters. They cannot be used with `--spark` or `--inertia`.
 
 {% hint style="warning" %}

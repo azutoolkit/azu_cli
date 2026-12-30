@@ -18,10 +18,20 @@ module AzuCLI
         STORAGE_SECRET=
 
         ENV
-      VOLUME = "ENV STORAGE_URL=disk:/data/storage"
+      CQL_REQUIRE      = /^require "azu\/storage\/cql"$/m
+      RUNTIME_PACKAGES = /apt-get install -y --no-install-recommends ca-certificates(?: [a-z0-9.+-]+)*/
+      VOLUME           = "ENV STORAGE_URL=disk:/data/storage"
 
-      def initialize(app_module : String, @schema : String = Utils.schema_name, @root : String = ".")
+      def initialize(app_module : String, @schema : String = Utils.schema_name, @root : String = ".", @modules : Array(String) = [] of String)
         super(app_module)
+      end
+
+      # For a project that has the initializer: loads the modules in it, and has the Dockerfile install their programs.
+      def add_modules(root : String) : AppWiring
+        AppWiring.new(root).tap do |wiring|
+          load_modules(wiring)
+          docker_programs(wiring)
+        end
       end
 
       getter files : Hash(String, String) do
@@ -39,6 +49,29 @@ module AzuCLI
         ignore(wiring, ".gitignore", "/storage/")
         ignore(wiring, ".dockerignore", "storage")
         docker_volume(wiring)
+        return if @modules.empty?
+        load_modules(wiring)
+        docker_programs(wiring)
+      end
+
+      private def load_modules(wiring : AppWiring) : Nil
+        lines = @modules.map { |name| %(require "azu/storage/#{name}") }
+        wiring.edit(AzuCLI::Storage::INITIALIZER, "Add after `require \"azu/storage/cql\"`: #{lines.join("; ")}") do |source|
+          missing = lines.reject { |line| source.lines.any? { |existing| existing.strip == line } }
+          next source if missing.empty?
+          source.sub(CQL_REQUIRE) { |line| "#{line}\n#{missing.join('\n')}" } if source.matches?(CQL_REQUIRE)
+        end
+      end
+
+      # Into the `apt-get install` of the runtime stage, which `azu new` starts with ca-certificates.
+      private def docker_programs(wiring : AppWiring) : Nil
+        return unless File.exists?(File.join(wiring.root, "Dockerfile"))
+        packages = AzuCLI::Storage.packages(@modules)
+        wiring.edit("Dockerfile", "Install in the image that runs the app: #{packages.join(" ")}") do |source|
+          line = source[RUNTIME_PACKAGES]? || next
+          missing = packages - line.split
+          source.sub(line, ([line] + missing).join(' '))
+        end
       end
 
       private def ignore(wiring : AppWiring, path : String, line : String) : Nil

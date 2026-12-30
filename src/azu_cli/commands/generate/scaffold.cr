@@ -21,12 +21,8 @@ module AzuCLI
         inertia = inertia_scaffold
         return inertia if inertia.is_a?(Result)
 
-        generated = scaffold_steps.compact_map do |component, (generators, output_dir)|
-          next if should_skip_component?(component)
-
-          generators.each { |generator| render_generator(generator, output_dir) }
-          component
-        end
+        generated = render_steps
+        render_direct_uploads if @direct_uploads
         if inertia
           inertia.render(".").each { |path| Logger.info("  #{path}") }
           generated << "inertia pages (#{inertia.framework})"
@@ -40,6 +36,28 @@ module AzuCLI
         success("Generated scaffold #{@generator_name} successfully")
       rescue ex : Exception
         error("Scaffold generation failed: #{ex.message}")
+      end
+
+      # Renders the components that are not skipped, and gives their names.
+      private def render_steps : Array(String)
+        scaffold_steps.compact_map do |component, (generators, output_dir)|
+          next if should_skip_component?(component)
+
+          generators.each do |generator|
+            generator.direct_uploads = @direct_uploads if generator.is_a?(Generators::Resource)
+            render_generator(generator, output_dir)
+          end
+          component
+        end
+      end
+
+      # `--direct-uploads`: the endpoint the forms ask, once for the whole app.
+      private def render_direct_uploads : Nil
+        generator = Generators::DirectUploads.new(Utils.project_module_name)
+        advice = generator.note
+        generator.files.each_key { |path| Logger.info("  #{path}") }
+        generator.render(".")
+        note(advice) if advice
       end
 
       # `--inertia`: the generator of the Inertia read side, an error when this project cannot take it, nil without the flag.

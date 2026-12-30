@@ -232,6 +232,9 @@ Generate a database\-backed live CRUD scaffold
 \fB\-\-inertia\fR
 Generate a scaffold whose pages are Inertia page components
 .TP
+\fB\-\-direct\-uploads\fR
+Scaffold: the form sends files to the storage service itself, not through the app
+.TP
 \fB\-\-page\fR
 Include a runnable demo page for a Spark component
 .TP
@@ -919,6 +922,9 @@ Add file storage (azu/storage) to the project: tables, initializer, settings
 .TP
 \fB\-f, \-\-force\fR
 Replace the initializer when it exists
+.TP
+\fB\-\-with MODULES\fR
+Also load variants,previews,analysis (comma\-separated), and install their programs in the Dockerfile
 .RE
 .TP
 \fBazu storage:status [options]\fR
@@ -966,7 +972,7 @@ bash, zsh or fish (default: from $SHELL)
 .RE
 .SH GENERATORS
 .TP
-\fBazu generate scaffold <name> [attr:type] [\-\-spark|\-\-inertia]\fR
+\fBazu generate scaffold <name> [attr:type] [\-\-spark|\-\-inertia|\-\-direct\-uploads]\fR
 CRUD: model, migration, endpoints, services, requests, pages, templates
 .TP
 \fBazu generate model <name> [attr:type]\fR
