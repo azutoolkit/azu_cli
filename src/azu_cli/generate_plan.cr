@@ -37,7 +37,10 @@ module AzuCLI
     getter entries : Array(Entry)
     getter output : String
 
-    def initialize(@shadow : String, @project : String, @entries : Array(Entry), @output : String)
+    @given_notes : Array(String)
+
+    def initialize(@shadow : String, @project : String, @entries : Array(Entry), @output : String, notes : Array(String) = [] of String)
+      @given_notes = notes
     end
 
     def new_files : Array(Entry)
@@ -62,7 +65,7 @@ module AzuCLI
     # What the generator said the person has to know or do next.
     getter notes : Array(String) do
       path = File.join(shadow, NOTES)
-      File.exists?(path) ? File.read_lines(path).map { |line| String.from_json(line) } : [] of String
+      @given_notes + (File.exists?(path) ? File.read_lines(path).map { |line| String.from_json(line) } : [] of String)
     end
 
     # The exit code of the last generator that refused in the shadow (2 is a usage error).
@@ -83,6 +86,19 @@ module AzuCLI
         end
         new(shadow, project, compare(shadow, project), output.to_s)
       end
+    end
+
+    # A plan of *files* (path => content) worked out here rather than by a generator in a copy of the project.
+    def self.of(files : Hash(String, String), notes : Array(String) = [] of String, project : String = Dir.current) : GeneratePlan
+      shadow = File.join(Dir.tempdir, "azu-shadow-#{Random::Secure.hex(6)}")
+      Dir.mkdir_p(shadow, 0o700)
+      entries = files.compact_map do |path, content|
+        target = File.join(shadow, path)
+        Dir.mkdir_p(File.dirname(target))
+        File.write(target, content)
+        entry(path, content, File.join(project, path))
+      end
+      new(shadow, project, entries, "", notes)
     end
 
     def self.copy_project(from : String, to : String) : Nil
@@ -129,14 +145,18 @@ module AzuCLI
           Logger.warn("#{relative} is a symlink; generated changes were skipped. Configure it manually.")
           next
         end
-        written = File.read(path)
-        if !File.exists?(theirs)
-          entries << Entry.new(relative, Kind::New, written.lines.size, shown(relative, written).first(400).map_with_index { |line, index| DiffLine.new('+', index + 1, line) })
-        elsif (before = File.read(theirs)) != written
-          entries << Entry.new(relative, Kind::Changed, written.lines.size, Diff.lines(shown(relative, before), shown(relative, written)), Undo.digest(before))
-        end
+        entry(relative, File.read(path), theirs).try { |entry| entries << entry }
       end
       entries
+    end
+
+    # What writing *written* to *theirs*, the project's file at *relative*, changes; nil when it is the same.
+    private def self.entry(relative : String, written : String, theirs : String) : Entry?
+      if !File.exists?(theirs)
+        Entry.new(relative, Kind::New, written.lines.size, shown(relative, written).first(400).map_with_index { |line, index| DiffLine.new('+', index + 1, line) })
+      elsif (before = File.read(theirs)) != written
+        Entry.new(relative, Kind::Changed, written.lines.size, Diff.lines(shown(relative, before), shown(relative, written)), Undo.digest(before))
+      end
     end
 
     # The lines a preview may show: those of an environment file without their values, which are secrets.

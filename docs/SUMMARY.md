@@ -68,6 +68,7 @@
 * [Model question](generators/ai.md)
 * [Durable run](generators/run.md)
 * [API Resource](generators/api-resource.md)
+* [TypeScript client](generators/client.md)
 
 ## Advanced
 

@@ -172,6 +172,27 @@ check_api_scaffold() {
   api_request GET /posts/1 404
 }
 
+# `azu generate client`: written once, current after that, and used by a strictly checked TypeScript program (needs node 22.18+
+# and npx; without them only the file is checked).
+check_client() {
+  code=0
+  "$AZU_BIN" generate client --check >/dev/null 2>&1 || code=$?
+  [ "$code" = 1 ] || fail "azu generate client --check exited $code without a file, expected 1"
+  "$AZU_BIN" generate client --yes || fail "azu generate client failed"
+  grep -q "export class ${MODULE}Client {" frontend/api/client.ts || fail "frontend/api/client.ts has no ${MODULE}Client"
+  "$AZU_BIN" generate client --check || fail "azu generate client --check calls the file it wrote out of date"
+  echo "ok: azu generate client writes the client and --check knows it"
+  command -v npx >/dev/null || { echo "skipped: no node here to use the client with"; return 0; }
+  mkdir -p "$WORK/client"
+  cp frontend/api/client.ts "$WORK/client/client.ts"
+  sed "s/__CLIENT__/${MODULE}Client/g" "$REPO_ROOT/scripts/e2e_client.ts" >"$WORK/client/use.ts"
+  echo '{"type":"module"}' >"$WORK/client/package.json"
+  (cd "$WORK/client" && npx --yes --package typescript@5.9.3 tsc --noEmit --strict --target es2022 --module es2022 --moduleResolution bundler \
+    --lib es2022,dom,dom.iterable --allowImportingTsExtensions --noUncheckedIndexedAccess --exactOptionalPropertyTypes use.ts) || fail "the client does not compile with tsc --strict"
+  echo "ok: the client compiles with tsc --strict"
+  E2E_URL="http://127.0.0.1:$PORT" node "$WORK/client/use.ts" || fail "the client does not work against the running app"
+}
+
 # The Post scaffold of a web project: list, form, create, show, edit, update, delete. Every form is
 # fetched with a fresh cookie jar because the CSRF cookie is scoped to the page that set it.
 check_web_scaffold() {
@@ -939,6 +960,11 @@ echo "ok: /dev-dashboard lists the requests"
 if [ "$SCAFFOLD" = 1 ]; then
   step "check the Post scaffold"
   if [ "$TYPE" = web ]; then check_web_scaffold; else check_api_scaffold; fi
+fi
+
+if [ "$SCAFFOLD" = 1 ] && [ "$TYPE" = api ]; then
+  step "azu generate client"
+  check_client
 fi
 
 if [ "$FILES" = 1 ]; then
