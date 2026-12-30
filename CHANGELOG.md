@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v0.4.9
+
 - Fixed: `-etest`, and the last of several `--env`, now also decide which `.env` files are loaded. `azu db:drop -etest`
   dropped the development database. `AZU_ENV` is read before `CRYSTAL_ENV` everywhere, as documented.
 - Changed: `db:drop`, `db:create --force`, `db:reset`, `db:rollback` and `db:schema:load --force` refuse to run when `--env`
