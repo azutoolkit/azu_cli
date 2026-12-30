@@ -86,8 +86,6 @@ module AzuCLI
           "azu generate joobq", takes_name: false),
         GeneratorSpec.new("auth", "[--strategy session] [--social PROVIDERS]", "Sign up, sign in, sign out and a protected page (web projects)",
           "azu generate auth", aliases: ["authentication"], takes_name: false),
-        GeneratorSpec.new("client", "[--output PATH] [--check]", "TypeScript client of the app's endpoints, in one file (frontend/api/client.ts)",
-          "azu generate client", takes_name: false),
         GeneratorSpec.new("validate", "", "Check the Jinja templates of the project; writes nothing",
           "azu generate validate", takes_name: false),
       ]

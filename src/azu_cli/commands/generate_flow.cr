@@ -33,7 +33,6 @@ module AzuCLI
         {"feature", "feature flag", "new_checkout"},
         {"middleware", "HTTP handler", "request_timer"},
         {"auth", "session authentication", ""},
-        {"client", "TypeScript client of the endpoints", ""},
         {"joobq", "JoobQ setup", ""},
       ]
 
@@ -70,7 +69,7 @@ module AzuCLI
         ui = json? ? UI::Reporter.build("plain", IO::Memory.new) : UI::Reporter.build(@ui_mode, stdout)
         interactive = !json? && interactive?(ui)
         args = original_args.reject { |arg| PREVIEW_FLAGS.includes?(arg) }
-        type = positional.first? || ""
+        type = args.find { |arg| !arg.starts_with?("-") } || ""
         if type.empty?
           return usage_error("A generator type is required with --json: azu generate <type> <name> --json") if json?
           return unless interactive
@@ -80,7 +79,6 @@ module AzuCLI
           type = chosen.first
         end
         return if type == "validate"
-        return generate_client(args, ui, interactive) if type == "client"
         # --yes on a pipe goes through the plan too, so what a script or an agent generated can be undone.
         return unless @dry_run || @check || @yes || json? || interactive
 
@@ -109,11 +107,7 @@ module AzuCLI
           return Result.error("The generator stopped: nothing was written")
         end
 
-        present(built, args, ui, interactive)
-      end
-
-      # Shows *plan*, asks when a person is there, and writes it.
-      private def present(plan : GeneratePlan, args : Array(String), ui : UI::Reporter, interactive : Bool) : Result
+        plan = built
         # A signal while the preview is open must not leave the copy of the project, which holds its .env
         Termination.with(-> { plan.cleanup }) do
           if plan.empty?
@@ -159,11 +153,10 @@ module AzuCLI
       # The file browser; true when the person chose to write. The type-check runs while they look.
       private def browse(plan : GeneratePlan, title : String, ui : UI::Reporter) : Bool
         terminal = ui.as(UI::Rich).terminal
-        checking = @generator_type != "client" # its one file is not Crystal
-        screen = GeneratePreview.new(plan, title, checking: checking)
+        screen = GeneratePreview.new(plan, title, checking: true)
         renderer = UI::InlineRenderer.new(terminal.output, terminal.theme.color?)
         program = UI::Program.new(screen, terminal, renderer)
-        spawn { program.send(GeneratePreview::TypeChecked.new(plan.type_check)) } if checking
+        spawn { program.send(GeneratePreview::TypeChecked.new(plan.type_check)) }
         program.run
         renderer.clear
         screen.confirmed?

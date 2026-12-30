@@ -72,7 +72,7 @@ Options, for every generator:
 | --- | --- | --- |
 | `--force` | Overwrite existing files | off |
 | `--dry-run` | List the files and diffs, write nothing | off |
-| `--check` | Type-check with the generated files; write nothing if it does not compile. `client`: exit `1` when the file is out of date, write nothing | off |
+| `--check` | Type-check with the generated files; write nothing if it does not compile | off |
 | `--yes` | Write without asking (on a terminal the preview still shows) | off |
 | `--ui MODE` | `rich` (the preview) or `plain` | `rich` on a terminal |
 | `--skip-tests` | `model`: do not generate the migration | off |
@@ -82,7 +82,6 @@ Options, for every generator:
 | `--type TYPE` | Generator-specific: `middleware` type, `validator` kind | none |
 | `--owner COLUMN` | `policy`: the column with the id of the person a record belongs to | none |
 | `--read-only` | `mcp_tool`: it changes nothing, so it is served as a GET | off |
-| `--output PATH` | `client`: the file to write | `frontend/api/client.ts` |
 | `--record RECORD` | `validator`: the model the validator is for | none |
 | `--strategy STRATEGY` | `auth`: the authentication strategy (`session` is the one listed) | none |
 | `--help` | Show the generator help | |
@@ -120,7 +119,6 @@ The generator type is the first argument. Attributes follow the name as `name:ty
 | `run` | `<name> [step] [step:approval]` | `src/runs/<name>_run.cr`: a durable run. See [Durable run](../generators/run.md) |
 | `auth` | none | sign up, sign in, sign out and a protected page (web, session cookie) |
 | `api_resource` | `<name> [attr:type]` | a REST resource for an API project |
-| `client` | none | `frontend/api/client.ts`: a TypeScript client of the endpoints. See [TypeScript client](../generators/client.md) |
 | `joobq` | none | the JoobQ setup |
 | `validate` | none | checks the Jinja template syntax of the project |
 

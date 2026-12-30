@@ -3,9 +3,6 @@ module <%= app_module %>
     include Azu::Endpoint(<%= request_type %>, <%= response_type %>)
 
     delete "<%= route %>"
-<% if api? -%>
-    success_status 204
-<% end -%>
 
     def call : <%= response_type %>
       record = <%= find_record %>
