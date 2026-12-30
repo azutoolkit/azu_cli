@@ -51,6 +51,7 @@ The checks, in the order they run:
 | `docker`       | Docker is installed. Only a warning when the project has a `Dockerfile`.                                          |
 | `gitignore`    | `.env`, if present, is git-ignored. A tracked `.env` fails.                                                       |
 | `agents`       | Says whether the project has an `AGENTS.md` (optional). Warns when `.mcp.json` starts an azu server that is not installed. |
+| `infrastructure` | Only in a project that declares what it needs with `Azu.infrastructure`: every declared variable is set, and an address is of the declared kind. In production and staging a problem fails, as the app would refuse to start. |
 | `mail`         | Only in a project that loads `azu/mail`: `MAIL_URL` names a transport azu knows and the app requires. In production and staging mail that is only recorded fails. |
 | `public_url`   | Only when the app builds links with `absolute_url`: `PUBLIC_URL` must be set in production and staging. |
 

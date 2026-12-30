@@ -1,5 +1,6 @@
 require "json"
 require "yaml"
+require "./declared_infrastructure"
 
 module AzuCLI
   # What a project is made of, read from its files without compiling it: the first thing an agent (or a person
@@ -16,6 +17,9 @@ module AzuCLI
       include JSON::Serializable
     end
     record Migration, version : String, name : String, file : String do
+      include JSON::Serializable
+    end
+    record Resource, kind : String, name : String, variable : String, engine : String?, set : Bool do
       include JSON::Serializable
     end
     record Variable, name : String, set : Bool do
@@ -108,10 +112,22 @@ module AzuCLI
     # each one. Never a value.
     def variables : Array(Variable)
       example = read(".env.example") || return [] of Variable
-      local = %w[.env .env.local].flat_map { |file| read(file).try(&.scan(/^\s*([A-Z][A-Z0-9_]*)=\S/m).map(&.[1])) || [] of String }
-      example.scan(/^\s*#?\s*([A-Z][A-Z0-9_]*)=/m).map(&.[1]).uniq!.map do |name|
-        Variable.new(name, !@environment.call(name).to_s.empty? || local.includes?(name))
+      example.scan(/^\s*#?\s*([A-Z][A-Z0-9_]*)=/m).map(&.[1]).uniq!.map { |name| Variable.new(name, set?(name)) }
+    end
+
+    # What the app declares with `Azu.infrastructure`, by the names of its variables. Never a value.
+    def infrastructure : Array(Resource)
+      DeclaredInfrastructure.read(@root).map do |one|
+        Resource.new(one.kind, one.name, one.variable, one.engine, set?(one.variable))
       end
+    end
+
+    private def set?(name : String) : Bool
+      !@environment.call(name).to_s.empty? || local_names.includes?(name)
+    end
+
+    private getter local_names : Array(String) do
+      %w[.env .env.local].flat_map { |file| read(file).try(&.scan(/^\s*([A-Z][A-Z0-9_]*)=\S/m).map(&.[1])) || [] of String }
     end
 
     def agent_files : Array(String)
@@ -141,6 +157,7 @@ module AzuCLI
         json.field "routes", routes
         json.field "jobs", jobs
         json.field "channels", channels
+        json.field "infrastructure", infrastructure
         json.field "environment", variables
         json.field "agent_files", agent_files
         json.field "next" do
@@ -165,6 +182,7 @@ module AzuCLI
         section(text, "Routes (as written in src/endpoints)", routes.map { |route| "#{route.method.ljust(9)} #{route.path}  #{route.endpoint}" })
         section(text, "Jobs", jobs)
         section(text, "Channels", channels)
+        section(text, "Infrastructure", infrastructure.map { |one| "#{one.kind} #{one.name}  #{one.variable} #{one.set ? "set" : "not set"}" })
         section(text, "Environment (.env.example)", variables.map { |variable| "#{variable.name}  #{variable.set ? "set" : "not set"}" })
       end
     end

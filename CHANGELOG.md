@@ -12,6 +12,8 @@
 - Added: `azu generate mailer` also writes a layout for all mails (HTML and text), a spec, and, when the project's azu has mail
   previews, a preview of each email. A layout or initializer that exists is left alone.
 - Added: `azu mail:preview` lists the app's mail previews, or builds one to the terminal, a file or JSON. Nothing is sent.
+- Added: `azu doctor` checks what an app declares with `Azu.infrastructure`: that each variable is set and holds an address of
+  the declared kind. `azu context` lists the declarations. Values are never printed.
 - Added: `azu doctor` checks `MAIL_URL` and `PUBLIC_URL` in a project that uses mail, and never prints their values.
 - Added: the Tracing view of `azu dev` lists the app's newest requests and jobs, each with its queries, cache reads, mail
   and calls drawn over time, and marks a query that ran again and again (N+1). Needs azu 1.31.0 or newer.

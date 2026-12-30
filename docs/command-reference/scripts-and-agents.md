@@ -44,7 +44,7 @@ azu agents:init --mcp --dry-run
 
 | Command or option | What it gives you |
 | --- | --- |
-| `azu context` | The project, read from its files: name, module, type, locked `azu`/`cql`/`joobq` versions, database adapter, migrations, models, routes as written in `src/endpoints`, jobs, channels and the names in `.env.example` with `set` or not. Nothing is compiled, run or connected to. |
+| `azu context` | The project, read from its files: name, module, type, locked `azu`/`cql`/`joobq` versions, database adapter, migrations, models, routes as written in `src/endpoints`, jobs, channels, what `Azu.infrastructure` declares and the names in `.env.example` with `set` or not. Nothing is compiled, run or connected to. |
 | `azu commands` | Every command with its aliases, description, options, examples and whether it takes `--json`; the generator types and field types; the exit codes. |
 | `azu verify` | Format, compile, lint and specs, stopping at the first failure: `failed_step` and that step's diagnostics in one document. See [azu verify](azu-verify.md). |
 | `azu agents:init` | Writes `AGENTS.md` and a `CLAUDE.md` that imports it into an existing project (`azu new` writes them unless `--no-agents`). `--mcp` adds `.mcp.json` for the Azu MCP server, `--dry-run` lists the files, `--force` replaces files that exist. |
@@ -99,6 +99,7 @@ Commands that stream or need a terminal (`dev`, `serve`, `test`, `console`, `con
   "routes": [{"method": "POST", "path": "/posts", "endpoint": "Blog::Posts::CreateEndpoint", "request": "Posts::CreateRequest", "response": "Azu::Response::Empty", "file": "src/endpoints/posts/create_endpoint.cr"}],
   "jobs": [],
   "channels": [],
+  "infrastructure": [{"kind": "database", "name": "main", "variable": "DATABASE_URL", "engine": "postgres", "set": true}],
   "environment": [{"name": "CSRF_SECRET", "set": true}, {"name": "SESSION_SECRET", "set": false}],
   "agent_files": [],
   "next": {"discover": "azu commands --json", "routes": "azu routes --json", "migrations": "azu db:status --json", "health": "azu doctor --json", "test": "azu test", "verify": "azu verify --json"}
