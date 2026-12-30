@@ -123,6 +123,9 @@ module AzuCLI
         if message = input_error
           return usage_error(message)
         end
+        if @options["output"]?
+          return usage_error("--output is supported by client")
+        end
         if @spark && @generator_type != "scaffold"
           return error("--spark is supported by scaffold; use generate spark for a live component")
         end
@@ -224,6 +227,7 @@ module AzuCLI
         parser.on("--social PROVIDERS", "Authentication: social sign-in (github,google,microsoft,discord)") { |v| @options["social"] = v }
         parser.on("--percentage N", "Feature flag: on for N% of the scopes asked about") { |v| @options["percentage"] = v }
         parser.on("--owner COLUMN", "Policy: the column with the id of the person a record belongs to") { |v| @options["owner"] = v }
+        parser.on("--output PATH", "Client: the file to write (default: frontend/api/client.ts)") { |v| @options["output"] = v }
         parser.on("--read-only", "MCP tool: it only reads, so it is served as a GET") { @options["read-only"] = "true" }
 
         parser.on("--spark", "Generate a database-backed live CRUD scaffold") { @spark = true }
@@ -247,7 +251,7 @@ module AzuCLI
         end
         parser.on("--dry-run", "Show the files it would write, write nothing") { @dry_run = true }
         parser.on("--yes", "Write without asking (after the preview on a terminal)") { @yes = true }
-        parser.on("--check", "Type-check the project with the generated files before writing") { @check = true }
+        parser.on("--check", "Type-check the project with the generated files before writing (client: exit 1 when the file is out of date, write nothing)") { @check = true }
       end
 
       private def parse_attributes

@@ -3,6 +3,9 @@ module <%= app_module %>
     include Azu::Endpoint(<%= request_type %>, <%= response_type %>)
 
     post "<%= route %>"
+<% if api? -%>
+    success_status 201
+<% end -%>
 
     def call : <%= response_type %>
       record = <%= namespace %>::CreateService.new.call(create_request)

@@ -64,6 +64,8 @@ azu openapi:export --project "Blog API" --version 2.0.0
 
 It reads `./src/<project>.cr` and fails with exit `1` if that file is not there, so run it from the project root. The document covers every `Azu::Endpoint`, including scopes and mounted apps, with the path parameters, query parameters, request bodies and response schemas. Exit `0` when the file is written, `1` when the app does not compile or load, `2` for invalid usage.
 
+For a TypeScript client of the app you do not need the document: [`azu generate client`](../generators/client.md) writes it from the endpoints.
+
 ## Realistic output
 
 {% code title="terminal: azu openapi:export" %}

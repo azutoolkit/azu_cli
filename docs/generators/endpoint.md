@@ -132,6 +132,7 @@ module Blog
     include Azu::Endpoint(Posts::CreateRequest, Posts::ShowResponse)
 
     post "/posts"
+    success_status 201
 
     def call : Posts::ShowResponse
       record = Posts::CreateService.new.call(create_request)
