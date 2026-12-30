@@ -60,7 +60,7 @@ describe AzuCLI::DevServer::Control do
   it "lists every registered command but the ones it leaves out on purpose" do
     registered = File.read("src/azu_cli/cli.cr").scan(/register_command\("([^"]+)", (Commands::[\w:]+)\)/)
     aliases = registered.group_by(&.[2]).values.flat_map { |names| names[1..].map(&.[1]) } # g, server, s, t
-    listed = Control.catalog("bash", jobs: true, runs: true).map(&.id)
+    listed = Control.catalog("bash", jobs: true, runs: true, mail: true).map(&.id)
     (registered.map(&.[1]) - aliases - Control::LEFT_OUT.to_a).sort.should eq listed.sort
   end
 
@@ -77,6 +77,11 @@ describe AzuCLI::DevServer::Control do
     runs.first.confirm.should be_false
     # approving is a person's decision at a terminal; cancelling and showing need a run id typed with them
     {"runs:approve", "runs:cancel", "runs:show"}.each { |id| Control::LEFT_OUT.should contain id }
+  end
+
+  it "lists mail:preview only when the project's azu has previews" do
+    Control.catalog("bash", mail: false).map(&.id).should_not contain "mail:preview"
+    Control.catalog("bash", mail: true).find!(&.id.==("mail:preview")).confirm.should be_false
   end
 
   it "asks before every command that changes something, and runs it without a prompt of its own" do

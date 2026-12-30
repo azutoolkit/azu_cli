@@ -382,7 +382,8 @@ module AzuCLI
           return error("This project's azu has no `azu/mail`: #{AZU_UPDATE_HINT} and generate the mailer again")
         end
 
-        generator = Generators::Mailer.new(@generator_name, @actions, async: File.exists?("src/initializers/joobq.cr"))
+        generator = Generators::Mailer.new(@generator_name, @actions, async: File.exists?("src/initializers/joobq.cr"),
+          previews: !Dir.exists?("lib/azu") || Mail.available?)
         written = generator.render(Generators::Mailer::OUTPUT_DIR, force: @force)
         written.each { |path| Logger.info("  #{path}") }
         list_mail_settings
@@ -413,6 +414,8 @@ module AzuCLI
         # Mail (azu/mail). Unset: mail is logged in development; a production boot is refused.
         # MAIL_URL=smtp://user:password@smtp.example.com:587
         # MAIL_FROM="App <noreply@example.com>"
+        # Where people reach the app: links in a mail (`absolute_url`) start with it. Needs an azu with mail previews.
+        # PUBLIC_URL=https://example.com
 
         ENV
 

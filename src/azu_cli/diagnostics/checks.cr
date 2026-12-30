@@ -4,6 +4,7 @@ require "uri"
 require "./check"
 require "./system"
 require "../native_app"
+require "../mail/mail"
 
 module AzuCLI
   module Diagnostics
@@ -24,7 +25,7 @@ module AzuCLI
       end
 
       def run : Array(Check)
-        [crystal, shards, dependencies, database, environment, secrets, port, docker, gitignore, agents] + native
+        [crystal, shards, dependencies, database, environment, secrets, port, docker, gitignore, agents] + [mail, public_url].compact + native
       end
 
       def production? : Bool
@@ -271,6 +272,50 @@ module AzuCLI
         end
 
         Check.ok("agents", "no AGENTS.md (optional: 'azu agents:init' writes one)")
+      end
+
+      # -- mail ---------------------------------------------------------------------------------
+
+      # Where mail goes, for a project that loads azu/mail. `MAIL_URL` holds a password or a key: only the name of a
+      # transport azu knows is ever printed.
+      def mail : Check?
+        return unless source_files.any? { |file| File.read(file).matches?(/^\s*require "azu\/mail/m) }
+        scheme = @env.call("MAIL_URL").presence.try(&.partition(':').first)
+        case scheme
+        when nil                     then unsent("MAIL_URL is not set")
+        when "log", "memory", "file" then unsent("MAIL_URL is #{scheme}:")
+        when "smtp", "smtps"         then Check.ok("mail", "mail goes out over #{scheme} (the server is not tried)")
+        when .in?(Mail::PROVIDERS)   then provider(scheme)
+        else                              Check.fail("mail", "MAIL_URL does not start with a transport azu knows", "use smtp://user:password@host:587, or see src/initializers/mail.cr")
+        end
+      end
+
+      private def unsent(reason : String) : Check
+        return Check.fail("mail", "#{reason}, so mail would not leave the app and it refuses to start", "set MAIL_URL to smtp://user:password@host:587 or a provider") if strict?
+        Check.ok("mail", "#{reason}: mail is recorded, not sent")
+      end
+
+      private def provider(scheme : String) : Check
+        loaded = source_files.any? { |file| File.read(file).matches?(/^\s*require "azu\/mail\/#{scheme}"/m) }
+        return Check.ok("mail", "mail goes out through #{scheme} (the key is not tried)") if loaded
+        Check.fail("mail", "MAIL_URL names #{scheme}, which the app does not load", %(add `require "azu/mail/#{scheme}"` to src/initializers/mail.cr))
+      end
+
+      # Links in a mail start with PUBLIC_URL; azu raises without it in production and staging.
+      def public_url : Check?
+        files = source_files + Dir.glob(File.join(root, "public", "templates", "mailers", "**", "*.jinja"))
+        return unless files.any? { |file| File.read(file).includes?("absolute_url(") }
+        return Check.ok("public_url", "PUBLIC_URL is set") if @env.call("PUBLIC_URL").presence
+        return Check.ok("public_url", "PUBLIC_URL is not set: links start with the local address") unless strict?
+        Check.fail("public_url", "PUBLIC_URL is not set, and the app builds links with absolute_url", "set PUBLIC_URL=https://your.domain")
+      end
+
+      private def strict? : Bool
+        environment_name.in?("production", "staging")
+      end
+
+      private def source_files : Array(String)
+        Dir.glob(File.join(root, "src", "**", "*.cr"))
       end
 
       # What a project with a desktop window needs to build it.

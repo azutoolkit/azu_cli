@@ -5,7 +5,7 @@ description: Generate an Azu::Mailer with one method and a pair of Jinja templat
 # Mailer
 
 `azu generate mailer` writes a mailer on azu's `azu/mail`: a class with one method per email, an HTML and a
-text template for each, and the initializer that loads mail.
+text template for each, a preview, a spec, and the layout and initializer all mailers share.
 
 ## Overview & visual demo
 
@@ -15,6 +15,7 @@ text template for each, and the initializer that loads mail.
 flowchart LR
   A["azu g mailer User welcome"] --> B["src/mailers/user_mailer.cr"]
   A --> C["public/templates/mailers/user/welcome.html.jinja and .text.jinja"]
+  A --> P["src/mailers/previews/user_mailer_preview.cr"]
   A --> D["src/initializers/mail.cr (once)"]
   B --> E["UserMailer.new.welcome(to).deliver"]
   E --> F["MAIL_URL: SMTP, or the log in development"]
@@ -62,7 +63,11 @@ public/templates/mailers/user/welcome.html.jinja
 public/templates/mailers/user/welcome.text.jinja
 public/templates/mailers/user/password_reset.html.jinja
 public/templates/mailers/user/password_reset.text.jinja
-src/initializers/mail.cr          once; later mailers leave it alone
+src/mailers/previews/user_mailer_preview.cr
+spec/mailers/user_mailer_spec.cr
+public/templates/mailers/layout.html.jinja     once; later mailers leave it alone
+public/templates/mailers/layout.text.jinja     once
+src/initializers/mail.cr                       once
 .env.example                      MAIL_URL and MAIL_FROM, commented, once
 ```
 
@@ -85,6 +90,10 @@ class UserMailer < Azu::Mailer
 end
 ```
 {% endcode %}
+
+The templates extend `mailers/layout.html.jinja` and `mailers/layout.text.jinja`: change those for a header, footer or
+style every mail has. The preview shows each mail with example data in the Mail tab of `/dev-dashboard` and with
+[`azu mail:preview`](../command-reference/azu-mail.md). It is left out when the project's azu has no previews yet.
 
 Add parameters to a method and pass them in `data:`; the templates read them by name. The HTML template is
 escaped like a page.
