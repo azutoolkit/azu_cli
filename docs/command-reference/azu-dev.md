@@ -146,6 +146,7 @@ Don't stop `azu dev` with SIGKILL. It cannot stop the app then, and the app keep
 | Build | The compiler's stage while it builds, the build time, the last builds and the changed files |
 | App | pid, uptime, restarts, crashes, resident memory and its trend, the GC heap |
 | Requests | Rate, p50 and p95, 4xx and 5xx counts, and the last requests (from the app) |
+| Tracing | The newest requests and jobs. The selected one shows what it did, with a bar where each query, transaction, cache read, mail, model call and outgoing request ran, and `N+1` on a `SELECT` that ran again with other values. Below them the slowest requests and the endpoints. The statements themselves are in the browser's dashboard |
 | SQL | Live statements, duration and origin; pool checkouts, latency histogram and N+1 warnings |
 | Errors | Recent exceptions, route, redacted parameters, stack trace and normalized RFC 7807 details |
 | Jobs | Pending, busy and failed jobs per queue in `config/jobs.yml`, read from `REDIS_URL` (default `redis://localhost:6379`) |

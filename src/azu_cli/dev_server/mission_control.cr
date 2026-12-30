@@ -5,6 +5,7 @@ require "./deployments_tab"
 require "./shared_telemetry"
 require "./dashboard_state"
 require "./pipeline_tab"
+require "./traces_tab"
 require "../joobq/screen"
 
 module AzuCLI::DevServer
@@ -439,7 +440,8 @@ module AzuCLI::DevServer
     end
 
     private def ingest : Nil
-      {Tab::Tracing => "tracing", Tab::Profiler => "profiler", Tab::Database => "database",
+      replace(Tab::Tracing, TracesTab.items(@snapshot) + @dashboard.items("tracing"))
+      {Tab::Profiler => "profiler", Tab::Database => "database",
        Tab::Cache => "cache", Tab::Components => "components", Tab::Runtime => "process"}.each do |section, name|
         replace(section, @dashboard.items(name))
       end

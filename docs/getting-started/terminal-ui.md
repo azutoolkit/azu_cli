@@ -63,7 +63,7 @@ Text-entry views keep letters as input. Ctrl-P remains available from the consol
 
 | Group | Views and purpose |
 | --- | --- |
-| Observe | Overview health/cards; Errors and exception details; Tracing distributions/endpoints; highlighted Logs; Profiler spans and GC trend |
+| Observe | Overview health/cards; Errors and exception details; Tracing: each request and job as a waterfall, distributions, endpoints; highlighted Logs; Profiler spans and GC trend |
 | Data & Access | Sessions lifecycle and backend; Database summary, SQL/pool, schema, migrations; Cache operations |
 | Jobs | JoobQ workers/workflows/DLQ; Queues & Activity counters |
 | Develop | Commands, Console, Build, Config, Generators, Serve, Routes, Pipeline, Doctor, Components, Mailers, Features |
