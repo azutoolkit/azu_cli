@@ -188,6 +188,7 @@ Generate code from templates (alias: `g`)
 | `--social PROVIDERS` | Authentication: social sign-in (github,google,microsoft,discord) |
 | `--percentage N` | Feature flag: on for N% of the scopes asked about |
 | `--owner COLUMN` | Policy: the column with the id of the person a record belongs to |
+| `--output PATH` | Client: the file to write (default: frontend/api/client.ts) |
 | `--read-only` | MCP tool: it only reads, so it is served as a GET |
 | `--spark` | Generate a database-backed live CRUD scaffold |
 | `--inertia` | Generate a scaffold whose pages are Inertia page components |
@@ -202,7 +203,7 @@ Generate code from templates (alias: `g`)
 | `--record RECORD` | Record type for validators |
 | `--dry-run` | Show the files it would write, write nothing |
 | `--yes` | Write without asking (after the preview on a terminal) |
-| `--check` | Type-check the project with the generated files before writing |
+| `--check` | Type-check the project with the generated files before writing (client: exit 1 when the file is out of date, write nothing) |
 
 ```bash
 azu generate scaffold Post title:string content:text
@@ -259,6 +260,7 @@ azu undo --list
 | `job <name> [param:type]` | JoobQ background job | `azu generate job EmailNotification user_id:int32 template:string` |
 | `joobq [--redis URL] [--queue NAME] [--workers N] [--no-example]` | JoobQ setup: initializer, configuration, worker | `azu generate joobq` |
 | `auth [--strategy session] [--social PROVIDERS]` (authentication) | Sign up, sign in, sign out and a protected page (web projects) | `azu generate auth` |
+| `client [--output PATH] [--check]` | TypeScript client of the app's endpoints, in one file (frontend/api/client.ts) | `azu generate client` |
 | `validate` | Check the Jinja templates of the project; writes nothing | `azu generate validate` |
 
 Field types: `string`, `text`, `int32`, `integer`, `int64`, `float32`, `float64`, `float`, `bool`, `boolean`, `time`, `datetime`, `date`, `json`, `uuid`, `email`, `url`, `references`, `belongs_to`.

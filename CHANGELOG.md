@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Added: `azu generate client` writes a TypeScript client of the app's endpoints: one file with the types and a method per
+  endpoint, no npm package. It sends a token or the CSRF header, and a broken `validate` rule arrives as a typed error.
+  `--check` exits 1 when the file is out of date, for CI.
+- Changed: the API scaffold says what its endpoints answer (a list, `201`, `204`), so `openapi:export` and the client know.
 - Added: `azu dev` has a Deployments view (`P`) for a project deployed with Flint: every deploy with its steps on each
   server, the newest one's output, and the command to run when one waits for a person. It appears when the app loads
   `flint/dev`.
