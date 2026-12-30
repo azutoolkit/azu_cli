@@ -745,6 +745,21 @@ azu runs:approve 3f2c... ship
 azu runs:approve 3f2c... ship --decline --note "not today"
 ```
 
+### `azu mail:preview [preview] [options]`
+
+List the app's mail previews (azu/mail), or build one
+
+| Option | Description |
+| --- | --- |
+| `--part PART` | The body to show: text or html (default: text when the mail has one) |
+| `--output FILE` | Write the body to FILE, replacing it |
+
+```bash
+azu mail:preview
+azu mail:preview 'UserMailer#welcome'
+azu mail:preview 'UserMailer#welcome' --part html --output welcome.html
+```
+
 ### `azu native:build [options]`
 
 Build the desktop app's installer for this system

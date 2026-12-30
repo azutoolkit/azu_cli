@@ -1,6 +1,7 @@
 require "../ui"
 require "../bounded_capture"
 require "../process_tree"
+require "../mail/mail"
 require "../runs/runs"
 
 module AzuCLI
@@ -56,9 +57,9 @@ module AzuCLI
 
       # Every other command: they run to an end without a terminal. Commands that would ask "are you sure?" get
       # --force: `y` here is that answer. The jobs commands are listed in JoobQ projects (config/jobs.yml), runs:list
-      # when the project's azu has durable runs (azu/runs).
+      # and mail:preview when the project's azu has durable runs and mail previews.
       def self.catalog(shell : String = Control.shell, jobs : Bool = File.exists?("config/jobs.yml"),
-                       runs : Bool = Runs.available?) : Array(Command)
+                       runs : Bool = Runs.available?, mail : Bool = Mail.available?) : Array(Command)
         commands = [
           Command.new("doctor", "Health", ["doctor"], Trigger::Start | Trigger::Config, check: true),
           Command.new("routes", "App", ["routes"], Trigger::Build, check: true),
@@ -88,6 +89,7 @@ module AzuCLI
           commands << Command.new("jobs:resume", "Jobs", ["jobs:resume", "--force"], confirm: true)
         end
         commands << Command.new("runs:list", "Jobs", ["runs:list"], check: true) if runs
+        commands << Command.new("mail:preview", "App", ["mail:preview"], check: true) if mail
         commands + [
           Command.new("session:clear", "Sessions", ["session:clear", "--force"], confirm: true),
           Command.new("version", "Other", ["version"], Trigger::Start, check: true),

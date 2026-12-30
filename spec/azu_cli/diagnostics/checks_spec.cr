@@ -45,6 +45,50 @@ private def checks(root : String, env = {} of String => String, system = FakeSys
 end
 
 describe AzuCLI::Diagnostics::Checks do
+  describe "#mail" do
+    mailer = {"src/initializers/mail.cr" => %(require "azu/mail"\n# require "azu/mail/resend"\n)}
+
+    it "says nothing in a project without azu/mail" do
+      in_tmp_project(files: {"src/app.cr" => %(# require "azu/mail"\n)}) do |dir|
+        checks(dir, {"MAIL_URL" => "nonsense"}).mail.should be_nil
+        checks(dir).public_url.should be_nil
+      end
+    end
+
+    it "accepts mail that is only recorded, but not in production or staging" do
+      in_tmp_project(files: mailer) do |dir|
+        [{} of String => String, {"MAIL_URL" => "log:"}, {"MAIL_URL" => "file:tmp/mails"}].each do |env|
+          checks(dir, env).mail.not_nil!.status.ok?.should be_true
+          checks(dir, env.merge({"CRYSTAL_ENV" => "production"})).mail.not_nil!.status.fail?.should be_true
+          checks(dir, env.merge({"CRYSTAL_ENV" => "staging"})).mail.not_nil!.status.fail?.should be_true
+        end
+        checks(dir, {"MAIL_URL" => "smtp://u:p@h:587", "CRYSTAL_ENV" => "production"}).mail.not_nil!.status.ok?.should be_true
+      end
+    end
+
+    it "asks for the provider's require, and never prints the value" do
+      in_tmp_project(files: mailer) do |dir|
+        check = checks(dir, {"MAIL_URL" => "resend:re_secret"}).mail.not_nil!
+        check.status.fail?.should be_true
+        check.to_s.should_not contain "re_secret"
+        check.hint.to_s.should contain %(require "azu/mail/resend")
+        unknown = checks(dir, {"MAIL_URL" => "hunter2:x"}).mail.not_nil!
+        unknown.status.fail?.should be_true
+        unknown.message.should_not contain "hunter2"
+        File.write(File.join(dir, "src/initializers/mail.cr"), %(require "azu/mail"\nrequire "azu/mail/resend"\n))
+        checks(dir, {"MAIL_URL" => "resend:re_secret"}).mail.not_nil!.status.ok?.should be_true
+      end
+    end
+
+    it "wants PUBLIC_URL in production when the app builds links with it" do
+      in_tmp_project(files: {"public/templates/mailers/user/welcome.html.jinja" => %({{ absolute_url("/") }})}) do |dir|
+        checks(dir).public_url.not_nil!.status.ok?.should be_true
+        checks(dir, {"CRYSTAL_ENV" => "production"}).public_url.not_nil!.status.fail?.should be_true
+        checks(dir, {"CRYSTAL_ENV" => "production", "PUBLIC_URL" => "https://example.com"}).public_url.not_nil!.status.ok?.should be_true
+      end
+    end
+  end
+
   describe "#native" do
     it "asks for nothing without a desktop window" do
       in_tmp_project { |dir| checks(dir).native.should be_empty }

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Added: `azu generate mailer` also writes a layout for all mails (HTML and text), a spec, and, when the project's azu has mail
+  previews, a preview of each email. A layout or initializer that exists is left alone.
+- Added: `azu mail:preview` lists the app's mail previews, or builds one to the terminal, a file or JSON. Nothing is sent.
+- Added: `azu doctor` checks `MAIL_URL` and `PUBLIC_URL` in a project that uses mail, and never prints their values.
+
 ## v0.4.9
 
 - Fixed: `-etest`, and the last of several `--env`, now also decide which `.env` files are loaded. `azu db:drop -etest`

@@ -51,6 +51,8 @@ The checks, in the order they run:
 | `docker`       | Docker is installed. Only a warning when the project has a `Dockerfile`.                                          |
 | `gitignore`    | `.env`, if present, is git-ignored. A tracked `.env` fails.                                                       |
 | `agents`       | Says whether the project has an `AGENTS.md` (optional). Warns when `.mcp.json` starts an azu server that is not installed. |
+| `mail`         | Only in a project that loads `azu/mail`: `MAIL_URL` names a transport azu knows and the app requires. In production and staging mail that is only recorded fails. |
+| `public_url`   | Only when the app builds links with `absolute_url`: `PUBLIC_URL` must be set in production and staging. |
 
 With `CRYSTAL_ENV=production`, the `env` and `secrets` problems become failures instead of warnings.
 

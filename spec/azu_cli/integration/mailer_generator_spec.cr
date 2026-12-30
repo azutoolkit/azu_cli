@@ -18,6 +18,10 @@ describe "Mailer Generator E2E" do
       mailer.should contain("def reminder(to : String) : Azu::Mail::Message")
       file_exists?(project_path, "public/templates/mailers/welcome/reminder.html.jinja").should be_true
       file_exists?(project_path, "public/templates/mailers/welcome/reminder.text.jinja").should be_true
+      file_exists?(project_path, "public/templates/mailers/layout.html.jinja").should be_true
+      file_exists?(project_path, "spec/mailers/welcome_mailer_spec.cr").should be_true
+      # this azu has no previews, so a preview class would not compile
+      file_exists?(project_path, "src/mailers/previews").should be_false
       read_file(project_path, "src/initializers/mail.cr").not_nil!.should contain(%(require "azu/mail"))
       read_file(project_path, ".env.example").not_nil!.should contain("# MAIL_URL=")
     end
