@@ -7,6 +7,9 @@ module <%= app_module %>
     @records : Array(<%= namespace %>::ShowResponse)
 
     def initialize(records : Array(<%= model_name %>))
+<% unless attachments.empty? -%>
+      <%= model_name %>.preload_attachments(records)
+<% end -%>
       @records = records.map { |record| <%= namespace %>::ShowResponse.new(record) }
     end
 

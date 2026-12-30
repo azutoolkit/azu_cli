@@ -20,7 +20,7 @@ module AzuCLI
 
       # The columns declared by `name:type` attributes.
       def self.columns(attributes : Hash(String, String)) : Array(Field)
-        attributes.map { |name, type| new(name, type) }.reject { |field| field.association? || PROVIDED.includes?(field.name) }
+        attributes.map { |name, type| new(name, type) }.reject { |field| field.association? || field.attachment? || PROVIDED.includes?(field.name) }
       end
 
       # The attributes the model provides itself and the generators therefore leave out.
@@ -46,6 +46,10 @@ module AzuCLI
           return "A #{kind} field is named after its column: write #{name}_id:#{type}"
         end
 
+        if attachment? && (nilable? || !modifiers.empty?)
+          return "#{kind} field '#{name}' has no column, so it takes no `?` and no modifier: write #{name}:#{kind}"
+        end
+
         unknown = modifiers.reject { |modifier| MODIFIERS.includes?(modifier) }
         return if unknown.empty? || (unknown.first == "ref" && unknown.size == 2 && unknown.last.matches?(/\A[a-z_][a-z0-9_]*\z/))
         "Unsupported modifier '#{unknown.join(":")}' for field '#{name}'. Supported: #{MODIFIERS.join(", ")}, ref:<table>"
@@ -66,6 +70,15 @@ module AzuCLI
       # `comments:has_many` declares an association, not a column.
       def association? : Bool
         {"has_many", "has_one"}.includes?(kind)
+      end
+
+      # `cover:attachment` (one file) and `photos:attachments` (several) are files azu/storage keeps, not columns.
+      def attachment? : Bool
+        {"attachment", "attachments"}.includes?(kind)
+      end
+
+      def many? : Bool
+        kind == "attachments"
       end
 
       def crystal_type : String
@@ -252,6 +265,16 @@ module AzuCLI
 
       def fields : Array(Field)
         Field.columns(@attributes)
+      end
+
+      # The files the record has.
+      def attachments : Array(Field)
+        @attributes.map { |name, type| Field.new(name, type) }.select(&.attachment?)
+      end
+
+      # The field's name as a string literal, padded as the formatter lines up the branches of a list of attachments.
+      def quoted(field : Field) : String
+        field.name.inspect.ljust(attachments.max_of(&.name.size) + 2)
       end
 
       # Only the template of this generator's action: `<action>_<layer>.cr` (or `.jinja`).

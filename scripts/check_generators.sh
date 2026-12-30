@@ -108,6 +108,19 @@ else
   grep -q "shards update azu" feature.out || { echo "the feature generator did not say how to get azu/features" >&2; cat feature.out >&2; exit 1; }
   [ ! -e src/initializers/features.cr ] || { echo "the refused feature generator wrote files" >&2; exit 1; }
 fi
+# Uploaded files: the installer and the attachment fields need azu/storage/cql.
+if [ -f lib/azu/src/azu/storage/cql.cr ]; then
+  if "$AZU_BIN" generate model Early cover:attachment >storage.out 2>&1; then echo "an attachment was accepted before azu storage:install" >&2; exit 1; fi
+  grep -q "azu storage:install" storage.out || { echo "the refusal did not name azu storage:install" >&2; cat storage.out >&2; exit 1; }
+  "$AZU_BIN" storage:install >storage.out
+  if grep -qF "$(sed -n 's/^STORAGE_SECRET=//p' .env)" storage.out .env.example; then echo "the storage secret left .env" >&2; exit 1; fi
+  "$AZU_BIN" generate scaffold Album title:string cover:attachment photos:attachments
+  crystal tool format --check src/services src/responses src/initializers/storage.cr src/db/migrations
+else
+  if "$AZU_BIN" storage:install >storage.out 2>&1; then echo "storage:install accepted an azu without azu/storage/cql" >&2; exit 1; fi
+  grep -q "shards update azu" storage.out || { echo "storage:install did not say how to get azu/storage/cql" >&2; cat storage.out >&2; exit 1; }
+  [ ! -e src/initializers/storage.cr ] || { echo "the refused storage:install wrote files" >&2; exit 1; }
+fi
 "$AZU_BIN" generate api_resource Product name:string
 "$AZU_BIN" openapi:generate "$ROOT/spec/fixtures/generators/openapi.yaml"
 crystal tool format --check src/models src/endpoints src/requests src/pages

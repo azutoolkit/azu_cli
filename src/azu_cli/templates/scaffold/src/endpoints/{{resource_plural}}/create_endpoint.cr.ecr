@@ -8,12 +8,17 @@ module <%= app_module %>
 <% end -%>
 
     def call : <%= response_type %>
-      record = <%= namespace %>::CreateService.new.call(create_request)
+      record = <%= namespace %>::CreateService.new.call(<%= service_arguments("create_request") %>)
 <% if api? -%>
       status 201
       <%= response_type %>.new(record)
 <% else -%>
       redirect to: "<%= route %>/#{record.id}", status: 303
+<% end -%>
+<% unless attachments.empty? -%>
+    ensure
+      # The uploads are temporary files.
+      params.files.each_value(&.cleanup)
 <% end -%>
     end
   end

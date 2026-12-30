@@ -6,6 +6,7 @@ require "./system"
 require "../native_app"
 require "../mail/mail"
 require "../declared_infrastructure"
+require "../storage/storage"
 
 module AzuCLI
   module Diagnostics
@@ -26,7 +27,7 @@ module AzuCLI
       end
 
       def run : Array(Check)
-        [crystal, shards, dependencies, database, environment, secrets, port, docker, gitignore, agents] + [infrastructure, mail, public_url].compact + native
+        [crystal, shards, dependencies, database, environment, secrets, port, docker, gitignore, agents] + [infrastructure, mail, public_url, storage].compact + native
       end
 
       def production? : Bool
@@ -326,6 +327,56 @@ module AzuCLI
         return Check.ok("public_url", "PUBLIC_URL is set") if @env.call("PUBLIC_URL").presence
         return Check.ok("public_url", "PUBLIC_URL is not set: links start with the local address") unless strict?
         Check.fail("public_url", "PUBLIC_URL is not set, and the app builds links with absolute_url", "set PUBLIC_URL=https://your.domain")
+      end
+
+      # -- storage ------------------------------------------------------------------------------
+
+      # Where uploaded files go, for a project that loads azu/storage. An address can name a bucket and an endpoint: only
+      # the scheme of a service azu knows, or the directory, is printed.
+      def storage : Check?
+        return unless source_files.any? { |file| File.read(file).matches?(/^\s*require "azu\/storage/m) }
+        if strict? && !@env.call("STORAGE_SECRET").presence
+          return Check.fail("storage", "STORAGE_SECRET is not set, and the app refuses to start without it when it serves files", "set it to a random value: openssl rand -hex 32")
+        end
+        scheme, _, place = @env.call("STORAGE_URL").to_s.partition(':')
+        case scheme
+        when ""                       then default_directory
+        when "disk"                   then directory(place.lchop("//"))
+        when "memory"                 then strict? ? files_lost("STORAGE_URL is memory:") : Check.ok("storage", "files are kept in memory, until the app stops")
+        when .in?(Storage::PROVIDERS) then bucket(scheme)
+        else                               Check.fail("storage", "STORAGE_URL does not start with a service azu knows", "use disk:PATH, s3://bucket?region=eu-west-1 or gcs://bucket")
+        end
+      end
+
+      private def default_directory : Check
+        strict? ? files_lost("STORAGE_URL is not set") : directory("storage")
+      end
+
+      private def files_lost(reason : String) : Check
+        Check.fail("storage", "#{reason}, so uploaded files could be lost and the app refuses to start", "set STORAGE_URL to s3://bucket?region=eu-west-1, gcs://bucket, or disk:/path on a volume")
+      end
+
+      # The app makes the directory with its first file, so the nearest one that exists has to be writable.
+      private def directory(path : String) : Check
+        return Check.fail("storage", "STORAGE_URL names no directory", "use disk:PATH") if path.blank?
+        target = Path[path].expand(root)
+        nearest = target
+        until File.exists?(nearest)
+          nearest = nearest.parent
+        end
+        if !File.directory?(nearest)
+          Check.fail("storage", "files go to #{path}, but #{nearest} is not a directory", "use another directory in STORAGE_URL")
+        elsif !File::Info.writable?(nearest)
+          Check.fail("storage", "files go to #{path}, which cannot be written", "give the user that runs the app the right to write to #{nearest}")
+        else
+          Check.ok("storage", "files are kept in #{path}")
+        end
+      end
+
+      private def bucket(scheme : String) : Check
+        loaded = source_files.any? { |file| File.read(file).matches?(/^\s*require "azu\/storage\/#{scheme}"/m) }
+        return Check.ok("storage", "files are kept in a bucket (#{scheme}; it is not tried)") if loaded
+        Check.fail("storage", "STORAGE_URL names #{scheme}, which the app does not load", %(add `require "azu/storage/#{scheme}"` to #{Storage::INITIALIZER}))
       end
 
       private def strict? : Bool

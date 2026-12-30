@@ -12,8 +12,8 @@ module AzuCLI
 
       getter endpoint_type : String
 
-      def initialize(name : String, action : String, @endpoint_type : String = "web")
-        super(name, action)
+      def initialize(name : String, action : String, @endpoint_type : String = "web", attributes = {} of String => String)
+        super(name, action, attributes)
       end
 
       def api? : Bool
@@ -57,6 +57,11 @@ module AzuCLI
         when "create", "update" then api? ? "#{@namespace}::ShowResponse" : "Azu::Response::Empty"
         else                         "#{@namespace}::#{action_class}#{api? ? "Response" : "Page"}"
         end
+      end
+
+      # What a create or update service gets: the request and, for a record with attachments, the uploaded files.
+      def service_arguments(request : String) : String
+        attachments.empty? ? request : "#{request}, params.files"
       end
 
       # Finds the record of a member route or answers 404. The id comes from the typed request, except

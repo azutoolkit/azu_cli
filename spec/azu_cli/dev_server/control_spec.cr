@@ -60,7 +60,7 @@ describe AzuCLI::DevServer::Control do
   it "lists every registered command but the ones it leaves out on purpose" do
     registered = File.read("src/azu_cli/cli.cr").scan(/register_command\("([^"]+)", (Commands::[\w:]+)\)/)
     aliases = registered.group_by(&.[2]).values.flat_map { |names| names[1..].map(&.[1]) } # g, server, s, t
-    listed = Control.catalog("bash", jobs: true, runs: true, mail: true).map(&.id)
+    listed = Control.catalog("bash", jobs: true, runs: true, mail: true, storage: true).map(&.id)
     (registered.map(&.[1]) - aliases - Control::LEFT_OUT.to_a).sort.should eq listed.sort
   end
 
@@ -84,9 +84,15 @@ describe AzuCLI::DevServer::Control do
     Control.catalog("bash", mail: true).find!(&.id.==("mail:preview")).confirm.should be_false
   end
 
+  it "lists the storage commands only when the app loads azu/storage" do
+    Control.catalog("bash", storage: false).map(&.id).select(&.starts_with?("storage:")).should be_empty
+    Control.catalog("bash", storage: true).find!(&.id.==("storage:status")).check.should be_true
+    Control::LEFT_OUT.should contain "storage:install"
+  end
+
   it "asks before every command that changes something, and runs it without a prompt of its own" do
-    catalog = Control.catalog("bash", jobs: true)
-    changing = %w[db:migrate db:rollback db:seed db:data:migrate db:create db:setup db:schema:load db:reset db:drop jobs:retry jobs:clear jobs:pause jobs:resume session:clear]
+    catalog = Control.catalog("bash", jobs: true, storage: true)
+    changing = %w[db:migrate db:rollback db:seed db:data:migrate db:create db:setup db:schema:load db:reset db:drop jobs:retry jobs:clear jobs:pause jobs:resume session:clear storage:purge]
     catalog.select(&.confirm).map(&.id).sort.should eq changing.sort
     # these ask "are you sure?" on their own: the panel has no terminal to answer, its y is the answer
     %w[db:rollback db:reset db:drop jobs:clear jobs:retry jobs:pause jobs:resume session:clear].each { |id| catalog.find!(&.id.==(id)).args.should contain "--force" }
@@ -95,6 +101,9 @@ describe AzuCLI::DevServer::Control do
     catalog.find!(&.id.==("db:drop")).effect.should eq "the database"
     catalog.find!(&.id.==("jobs:clear")).effect.should eq "the job queues"
     catalog.find!(&.id.==("session:clear")).effect.should eq "the session store"
+    purge = catalog.find!(&.id.==("storage:purge"))
+    purge.args.should eq ["storage:purge", "--yes"]
+    purge.effect.should eq "the uploaded files"
   end
 end
 

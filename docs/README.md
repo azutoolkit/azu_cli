@@ -70,7 +70,7 @@ blog / Observe / Overview  |  ● running  pid 53628 :4000
 Observe          Overview · Errors · Tracing · Logs · Profiler
 Data & Access    Sessions · Database · Cache
 Jobs             JoobQ · Queues & Activity
-Develop          Components · Mailers
+Develop          Components · Mailers · Storage
 
 Ctrl-P navigate   [ / ] page   Tab focus   Enter inspect   h help
 ```

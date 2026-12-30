@@ -24,7 +24,7 @@ module AzuCLI
       # `table` names the table when the generator knows it; otherwise it is read from the migration name.
       def initialize(@name : String, @attributes : Hash(String, String), @timestamps : Bool = true, @id_type : String = "Int64", table : String? = nil)
         @snake_case_name = to_snake_case(@name)
-        @timestamp = generate_timestamp
+        @timestamp = Migration.next_version
         @table_name = table || extract_table_name(@snake_case_name)
         @action_prefix = get_action_prefix
         @table_name_for_template = get_table_name_for_filename
@@ -189,7 +189,7 @@ module AzuCLI
       # Timestamp for the migration version: now, or one second after the newest migration already
       # in the project. Two migrations generated within the same second would otherwise share a
       # version, and `db:migrate` skips a migration whose version is already recorded.
-      private def generate_timestamp : String
+      def self.next_version : String
         format = "%Y%m%d%H%M%S"
         time = Time.utc
         newest = [OUTPUT_DIR, "./src/db/data_migrations"].flat_map { |dir| Dir.glob(File.join(dir, "*.cr")) }

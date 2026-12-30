@@ -7,7 +7,24 @@ module <%= app_module %>
     end
 
     def render_html : String
+<% if attachments.empty? -%>
       view data: {"<%= resource_singular %>" => @<%= resource_singular %>.attributes.transform_keys(&.to_s), "csrf_tag" => @csrf_tag}
+<% else -%>
+      view data: {"<%= resource_singular %>" => @<%= resource_singular %>.attributes.transform_keys(&.to_s), "files" => files, "csrf_tag" => @csrf_tag}
+<% end -%>
     end
+<% unless attachments.empty? -%>
+
+    # The name of each file and a signed address. Who has the address can read the file.
+    private def files : Hash(String, Array(Hash(String, String)))
+      {
+<% attachments.each do |field| -%>
+        <%= quoted(field) %> => <%= field.many? ? "@#{resource_singular}.#{field.name}.blobs" : "[@#{resource_singular}.#{field.name}.blob?].compact" %>,
+<% end -%>
+      }.transform_values do |blobs|
+        blobs.map { |blob| {"name" => blob.filename, "path" => blob.redirect_path("attachment")} }
+      end
+    end
+<% end -%>
   end
 end

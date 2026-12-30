@@ -263,7 +263,7 @@ azu undo --list
 | `client [--output PATH] [--check]` | TypeScript client of the app's endpoints, in one file (frontend/api/client.ts) | `azu generate client` |
 | `validate` | Check the Jinja templates of the project; writes nothing | `azu generate validate` |
 
-Field types: `string`, `text`, `int32`, `integer`, `int64`, `float32`, `float64`, `float`, `bool`, `boolean`, `time`, `datetime`, `date`, `json`, `uuid`, `email`, `url`, `references`, `belongs_to`.
+Field types: `string`, `text`, `int32`, `integer`, `int64`, `float32`, `float64`, `float`, `bool`, `boolean`, `time`, `datetime`, `date`, `json`, `uuid`, `email`, `url`, `references`, `belongs_to`, `attachment`, `attachments`.
 
 ## Database
 
@@ -760,6 +760,43 @@ List the app's mail previews (azu/mail), or build one
 azu mail:preview
 azu mail:preview 'UserMailer#welcome'
 azu mail:preview 'UserMailer#welcome' --part html --output welcome.html
+```
+
+### `azu storage:install [options]`
+
+Add file storage (azu/storage) to the project: tables, initializer, settings
+
+| Option | Description |
+| --- | --- |
+| `-f, --force` | Replace the initializer when it exists |
+
+```bash
+azu storage:install
+azu generate scaffold Post title:string cover:attachment photos:attachments
+```
+
+### `azu storage:status [options]`
+
+Show where uploaded files are kept, how many, and how many no record has
+
+```bash
+azu storage:status
+azu storage:status --json
+```
+
+### `azu storage:purge [options]`
+
+Delete uploaded files that no record has
+
+| Option | Description |
+| --- | --- |
+| `--older-than HOURS` | Only files kept longer than this (default: 48) |
+| `--yes` | Delete without asking |
+| `--dry-run` | Count the files, delete nothing |
+
+```bash
+azu storage:purge --dry-run
+azu storage:purge --older-than 168 --yes
 ```
 
 ### `azu native:build [options]`

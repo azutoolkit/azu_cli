@@ -1,6 +1,12 @@
+<% if attachments.empty? -%>
 <form action="{{ form_action }}" method="post" class="space-y-6">
   {{ csrf_tag | safe }}
   {% if form_method %}<input type="hidden" name="_method" value="{{ form_method }}">{% endif %}
+<% else -%>
+{# A form with files says its method in the address: azu reads a `_method` field of forms without files only. #}
+<form action="{{ form_action }}{% if form_method %}?_method={{ form_method }}{% endif %}" method="post" enctype="multipart/form-data" class="space-y-6">
+  {{ csrf_tag | safe }}
+<% end -%>
 <% fields.each do |field| -%>
 <% if field.input == "checkbox" -%>
   <label class="flex cursor-pointer items-center gap-3 rounded-box border border-base-300 p-4">
@@ -17,6 +23,12 @@
     <input class="input w-full" type="<%= field.input %>"<%= %( step="any") if field.input == "number" && !field.crystal_type.starts_with?("Int") %> name="<%= field.name %>" value="{{ <%= resource_singular %>.<%= field.name %> | e }}"<%= " required" unless field.nilable? %>>
   </label>
 <% end -%>
+<% end -%>
+<% attachments.each do |field| -%>
+  <label class="fieldset block space-y-2"><span class="fieldset-legend p-0"><%= field.label %></span>
+    <input class="file-input w-full" type="file" name="<%= field.name %>">
+    {% if form_method %}<span class="text-sm text-base-content/70"><%= field.many? ? "Adds a file to the ones that are there." : "Takes the place of the current file. Leave it empty to keep that one." %></span>{% endif %}
+  </label>
 <% end -%>
   <div class="flex flex-wrap gap-3 border-t border-base-300 pt-6">
     <button class="btn btn-primary" type="submit">Save</button>

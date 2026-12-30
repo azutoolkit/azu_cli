@@ -85,6 +85,11 @@ module AzuCLI
       # Mail (azu/mail)
       register_command("mail:preview", Commands::MailPreview)
 
+      # Uploaded files (azu/storage)
+      register_command("storage:install", Commands::StorageInstall)
+      register_command("storage:status", Commands::StorageStatus)
+      register_command("storage:purge", Commands::StoragePurge)
+
       # Desktop apps (azu/native)
       register_command("native:build", Commands::NativeBuildCommand)
 

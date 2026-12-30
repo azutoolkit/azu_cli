@@ -150,7 +150,9 @@ run `shards update azu`, then this command.
 
 - An `Int64` above 9007199254740991 loses digits, because a JavaScript number cannot hold it. Send such an id as a string.
 - Times are ISO 8601 strings, not `Date` objects.
-- WebSocket channels, event streams and file uploads are not in the client.
+- WebSocket channels, event streams and file uploads are not in the client. A resource with `attachment` fields still has its
+  methods: they send the other fields, and the answer has the files with their addresses. Send the files with a
+  `multipart/form-data` request of your own.
 
 ## Do's and don'ts
 

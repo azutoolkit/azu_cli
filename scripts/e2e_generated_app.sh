@@ -249,6 +249,69 @@ check_web_scaffold() {
   expect_status /posts 200
 }
 
+# upload_note STATUS METHOD PATH [curl form fields...]: sends a form with files, with the last page's CSRF token on the web.
+upload_note() {
+  want="$1"; method="$2"; path="$3"; shift 3
+  if [ "$TYPE" = web ]; then set -- -b "$jar" -c "$jar" -F "_csrf=$(csrf_token)" "$@"; fi
+  got="$(curl -s -o "$WORK/body" -w '%{http_code}' --max-time 10 -X "$method" "$@" "http://127.0.0.1:$PORT$path")"
+  [ "$got" = "$want" ] || fail "$method $path returned $got, expected $want"
+  echo "ok: $method $path with files -> $got"
+}
+
+# expect_file N CONTENT: the Nth file note 1 shows answers CONTENT; its address stays in $address.
+expect_file() {
+  fetch /notes/1 >/dev/null
+  address="$(grep -o '/files/[^"\\]*' "$WORK/body" | sed -n "$1p" | sed 's/&amp;/\&/g')"
+  [ -n "$address" ] || fail "note 1 shows no file $1"
+  got="$(curl -sL --max-time 10 "http://127.0.0.1:$PORT$address")"
+  [ "$got" = "$2" ] || fail "file $1 of note 1 answered '$got', expected '$2'"
+  echo "ok: file $1 of note 1 is '$2'"
+}
+
+expect_stored() {
+  got="$(find storage -type f | wc -l | tr -d ' ')"
+  [ "$got" = "$1" ] || fail "storage/ holds $got files, expected $1"
+  echo "ok: storage/ holds $1 files"
+}
+
+# The Note scaffold: its files are uploaded, read at a signed address, replaced, and deleted with the record.
+check_files() {
+  jar="$WORK/jar_files"
+  edit_method=PATCH; edit_path=/notes/1; created=201; edited=200
+  printf first >"$WORK/first.txt"; printf second >"$WORK/second.txt"
+  if [ "$TYPE" = web ]; then edit_method=POST; edit_path='/notes/1?_method=patch'; created=303; edited=303; fetch /notes/new "$jar" >/dev/null; fi
+  upload_note "$created" POST /notes -F title=Hello -F "cover=@$WORK/first.txt" -F "photos=@$WORK/first.txt"
+  expect_file 1 first
+  old="$address"
+  expect_stored 2
+  [ "$TYPE" = api ] || fetch /notes/1/edit "$jar" >/dev/null
+  upload_note "$edited" "$edit_method" "$edit_path" -F "cover=@$WORK/second.txt" -F "photos=@$WORK/second.txt"
+  expect_file 1 second
+  expect_stored 3
+  got="$(curl -sL -o /dev/null -w '%{http_code}' --max-time 10 "http://127.0.0.1:$PORT$old")"
+  [ "$got" = 404 ] || fail "the replaced file still answers $got"
+  got="$(curl -sL -o /dev/null -w '%{http_code}' --max-time 10 "http://127.0.0.1:$PORT${address}x")"
+  [ "$got" = 404 ] || fail "a changed address answers $got, expected 404"
+  echo "ok: a replaced file and a changed address -> 404"
+  if grep -q storage_kept lib/azu/src/azu/instrumentation.cr; then
+    expect_status '/dev-dashboard?tab=storage' 200
+    expect_body "data-tab='storage'"
+    "$AZU_BIN" storage:status --json >"$WORK/storage.json" || fail "azu storage:status failed"
+    grep -q '"files":3,"bytes":17,"unattached":0' "$WORK/storage.json" || fail "azu storage:status answered $(cat "$WORK/storage.json")"
+    "$AZU_BIN" storage:purge --yes --json >"$WORK/storage.json" || fail "azu storage:purge failed"
+    grep -q '"files":0' "$WORK/storage.json" || fail "azu storage:purge deleted attached files: $(cat "$WORK/storage.json")"
+    expect_stored 3
+  fi
+  if [ "$TYPE" = web ]; then
+    rm -f "$jar"
+    fetch /notes/1 "$jar" >/dev/null
+    submit "$jar" /notes/1 303 --data-urlencode _method=delete
+  else
+    api_request DELETE /notes/1 204
+  fi
+  expect_stored 0
+}
+
 # The Chat channel: two WebSocket clients, a message of one reaches both (the generated channel
 # broadcasts every message to the topic its clients subscribe to).
 check_channel() {
@@ -778,6 +841,15 @@ fi
 step "shards install"
 shards install
 
+# azu/storage reads lib/azu, so this follows `shards install`. An azu from before attachments refuses (check_generators.sh).
+FILES=0
+if [ "$SCAFFOLD" = 1 ] && [ -f lib/azu/src/azu/storage/cql.cr ]; then
+  FILES=1
+  step "add file storage and a Note scaffold with a file"
+  "$AZU_BIN" storage:install
+  "$AZU_BIN" generate scaffold Note title:string cover:attachment photos:attachments
+fi
+
 if [ "$SCAFFOLD" = 1 ]; then
   step "create and migrate the database (azu db:setup)"
   "$AZU_BIN" db:setup
@@ -895,6 +967,11 @@ if [ "$SCAFFOLD" = 1 ] && [ "$TYPE" = api ]; then
   check_client
 fi
 
+if [ "$FILES" = 1 ]; then
+  step "check uploads of the Note scaffold"
+  check_files
+fi
+
 if [ "$SCAFFOLD" = 1 ] && [ "$TYPE" = web ]; then
   step "check the Chat channel"
   check_channel
@@ -951,6 +1028,11 @@ if [ "$TYPE" = web ]; then
   if [ "$SCAFFOLD" = 1 ]; then
     expect_missing SESSION_SECRET CSRF_SECRET="$secret_value"
     expect_missing CSRF_SECRET SESSION_SECRET="$secret_value"
+    if [ "$FILES" = 1 ]; then
+      production_boot CSRF_SECRET="$secret_value" SESSION_SECRET="$secret_value"
+      [ "$code" -ne 0 ] && grep -q "STORAGE_" "$WORK/production.log" || fail "production booted without STORAGE_URL and STORAGE_SECRET"
+      echo "ok: production without STORAGE_URL and STORAGE_SECRET exits and says so"
+    fi
   else
     expect_missing CSRF_SECRET
     # Without authentication CSRF_SECRET alone is enough: the app boots (until `timeout` stops it: 124/137/143).

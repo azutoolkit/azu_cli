@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Added: `azu storage:install` adds uploaded files (azu/storage) to a project: the migration, an initializer, the settings, a
+  random `STORAGE_SECRET` in `.env`, and a volume in the `Dockerfile`.
+- Added: the field types `attachment` and `attachments` for `scaffold`, `api_resource` and `model`. The form uploads the
+  files, the page or the JSON shows them, and they are deleted with the record.
+- Added: `azu storage:status` says where files are kept, how many there are and how many no record has;
+  `azu storage:purge` deletes those (`--dry-run`, `--older-than HOURS`, `--yes`). Both need azu 1.33.0 or later.
+- Added: `azu dev` has a Storage view (`o`): the services, and the newest uploads, downloads and deletions.
+- Added: `azu doctor` checks `STORAGE_URL` and `STORAGE_SECRET` in a project that keeps files, and never prints their values.
+
 ## v0.7.0
 
 - Added: `azu generate client` writes a TypeScript client of the app's endpoints: one file with the types and a method per
