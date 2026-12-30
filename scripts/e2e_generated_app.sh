@@ -962,14 +962,14 @@ if [ "$SCAFFOLD" = 1 ]; then
   if [ "$TYPE" = web ]; then check_web_scaffold; else check_api_scaffold; fi
 fi
 
-if [ "$FILES" = 1 ]; then
-  step "check uploads of the Note scaffold"
-  check_files
-fi
-
 if [ "$SCAFFOLD" = 1 ] && [ "$TYPE" = api ]; then
   step "azu generate client"
   check_client
+fi
+
+if [ "$FILES" = 1 ]; then
+  step "check uploads of the Note scaffold"
+  check_files
 fi
 
 if [ "$SCAFFOLD" = 1 ] && [ "$TYPE" = web ]; then

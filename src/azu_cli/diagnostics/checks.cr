@@ -5,8 +5,8 @@ require "./check"
 require "./system"
 require "../native_app"
 require "../mail/mail"
-require "../storage/storage"
 require "../declared_infrastructure"
+require "../storage/storage"
 
 module AzuCLI
   module Diagnostics
