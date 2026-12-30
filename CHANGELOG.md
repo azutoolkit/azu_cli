@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v0.9.0
+
 - Added: `azu generate scaffold ... cover:attachment --direct-uploads` makes a form whose files go to the storage service
   itself. It adds the endpoint `POST /direct_uploads`, for signed-in users in an app with authentication; without it the
   endpoint is open, and the generator says so. Needs azu 1.36.0 or later.
