@@ -192,6 +192,7 @@ Generate code from templates (alias: `g`)
 | `--read-only` | MCP tool: it only reads, so it is served as a GET |
 | `--spark` | Generate a database-backed live CRUD scaffold |
 | `--inertia` | Generate a scaffold whose pages are Inertia page components |
+| `--direct-uploads` | Scaffold: the form sends files to the storage service itself, not through the app |
 | `--page` | Include a runnable demo page for a Spark component |
 | `--api-only` | Generate API-only components |
 | `--web-only` | Generate web-only components |
@@ -231,7 +232,7 @@ azu undo --list
 
 | `azu generate ...` | Writes | Example |
 | --- | --- | --- |
-| `scaffold <name> [attr:type] [--spark\|--inertia]` | CRUD: model, migration, endpoints, services, requests, pages, templates | `azu generate scaffold Post title:string content:text published:bool` |
+| `scaffold <name> [attr:type] [--spark\|--inertia\|--direct-uploads]` | CRUD: model, migration, endpoints, services, requests, pages, templates | `azu generate scaffold Post title:string content:text published:bool` |
 | `model <name> [attr:type]` | CQL model with its migration | `azu generate model User name:string email:string age:int32` |
 | `endpoint <name> [actions]` | Endpoints for the actions (index show new create edit update destroy) | `azu generate endpoint Users index show` |
 | `service <name> [method:return_type]` | Service class for business logic | `azu generate service UserService create:User update:User` |
@@ -769,9 +770,11 @@ Add file storage (azu/storage) to the project: tables, initializer, settings
 | Option | Description |
 | --- | --- |
 | `-f, --force` | Replace the initializer when it exists |
+| `--with MODULES` | Also load variants,previews,analysis (comma-separated), and install their programs in the Dockerfile |
 
 ```bash
 azu storage:install
+azu storage:install --with variants,previews
 azu generate scaffold Post title:string cover:attachment photos:attachments
 ```
 

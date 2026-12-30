@@ -59,9 +59,13 @@ module AzuCLI
         end
       end
 
-      # What a create or update service gets: the request and, for a record with attachments, the uploaded files.
+      # What a create or update service gets: the request and, for a record with attachments, the uploaded files and the
+      # signed ids of those the browser sent to the storage service itself.
       def service_arguments(request : String) : String
-        attachments.empty? ? request : "#{request}, params.files"
+        return request if attachments.empty?
+        return "#{request}, params.files" unless direct?
+        ids = attachments.map { |field| "#{field.name.inspect} => params[#{field.name.inspect}]?" }
+        "#{request}, params.files, {#{ids.join(", ")}}"
       end
 
       # Finds the record of a member route or answers 404. The id comes from the typed request, except

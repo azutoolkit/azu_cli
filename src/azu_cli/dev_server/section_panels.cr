@@ -18,7 +18,8 @@ module AzuCLI::DevServer
                 when .storage?
                   [{"Operations", @dashboard.value("storage", "operations")}, {"Failed", @dashboard.value("storage", "failed")},
                    {"Uploaded", StorageTab.bytes(@dashboard.section("storage"), "uploaded_bytes")},
-                   {"Downloaded", StorageTab.bytes(@dashboard.section("storage"), "downloaded_bytes")}]
+                   {"Downloaded", StorageTab.bytes(@dashboard.section("storage"), "downloaded_bytes")}] +
+                    (@dashboard.section("storage").try(&.["variants"]?) ? [{"Variants made", @dashboard.value("storage", "variants")}] : [] of {String, String})
                 when .runs?
                   [{"Runs", @dashboard.value("runs", "total")}, {"Waiting for a person", @dashboard.value("runs", "waiting")},
                    {"Failed", @dashboard.value("runs", "failed")}]

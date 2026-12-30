@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Added: `azu generate scaffold ... cover:attachment --direct-uploads` makes a form whose files go to the storage service
+  itself. It adds the endpoint `POST /direct_uploads`, for signed-in users in an app with authentication; without it the
+  endpoint is open, and the generator says so. Needs azu 1.36.0 or later.
+- Added: `azu storage:install --with variants,previews,analysis` loads azu's image, preview and analysis modules and has the
+  `Dockerfile` install the programs they run, also in a project that keeps files already.
+- Added: `azu doctor` checks that these programs are installed. The Storage view of `azu dev` lists them, and
+  `azu storage:status` counts the variants, with an azu that reports them.
+
 ## v0.8.0
 
 - Added: `azu storage:install` adds uploaded files (azu/storage) to a project: the migration, an initializer, the settings, a

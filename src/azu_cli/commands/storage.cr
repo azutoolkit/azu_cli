@@ -10,6 +10,7 @@ module AzuCLI
     # Adds azu/storage to the project: the migration of its tables, the initializer and the settings.
     class StorageInstall < Base
       @force = false
+      @modules = [] of String
 
       def initialize
         super("storage:install", "Add file storage (azu/storage) to the project: tables, initializer, settings")
@@ -17,6 +18,11 @@ module AzuCLI
 
       protected def options(parser : OptionParser) : Nil
         parser.on("-f", "--force", "Replace the initializer when it exists") { @force = true }
+        parser.on("--with MODULES", "Also load #{AzuCLI::Storage::MODULES.keys.join(",")} (comma-separated), and install their programs in the Dockerfile") do |value|
+          @modules = value.split(',').map(&.strip).reject(&.empty?).uniq!
+          unknown = @modules.find { |name| !AzuCLI::Storage::MODULES.has_key?(name) }
+          raise ArgumentError.new("--with takes #{AzuCLI::Storage::MODULES.keys.join(", ")} (got #{unknown || value})") if unknown || @modules.empty?
+        end
       end
 
       def execute : Result
@@ -26,9 +32,15 @@ module AzuCLI
           return Result.error("#{Utils.schema_file_path} was not found: storage keeps a row for each file, so it needs a web or api project with a database")
         end
 
-        generator = AzuCLI::Generate::Storage.new(Utils.project_module_name)
-        files = generator.files.keys
-        wiring = generator.render(".", force: @force)
+        if missing = @modules.find { |name| !AzuCLI::Storage.module?(name) }
+          return Result.error("The installed azu has no azu/storage/#{missing}: update azu (`shards update azu`)")
+        end
+
+        generator = AzuCLI::Generate::Storage.new(Utils.project_module_name, modules: @modules)
+        # With the initializer there, `--with` adds to it.
+        add = !@modules.empty? && !@force && File.exists?(AzuCLI::Storage::INITIALIZER)
+        files = add ? [] of String : generator.files.keys
+        wiring = add ? generator.add_modules(".") : generator.render(".", force: @force)
         (files + wiring.changed).each { |path| stdout.puts "wrote  #{path}" }
         wiring.advice.each { |advice| stdout.puts "to do  #{advice}" }
         stdout.puts "Next: azu db:migrate, then azu generate scaffold Post title:string cover:attachment"
@@ -42,14 +54,18 @@ module AzuCLI
           Writes a migration for the three azu_storage_* tables and #{AzuCLI::Storage::INITIALIZER}, which serves the
           files below /files, and adds STORAGE_URL and STORAGE_SECRET to .env.example (a random secret goes to the
           git-ignored .env and is not printed). Files are kept in storage/, which git and Docker ignore, and in a
-          volume in the project's Dockerfile. In production STORAGE_URL has to be set: disk:/path, s3:// or gcs://.
+          volume in the project's Dockerfile.
+
+          --with adds resized images (variants), images of PDFs and videos (previews) or sizes and durations (analysis),
+          also to an initializer that exists. They run programs: the Dockerfile gets them, on this machine
+          azu doctor says what to install. In production STORAGE_URL has to be set: disk:/path, s3:// or gcs://.
 
           Exit codes: 0 written, 1 it is there already, or the project has no database or an older azu, 2 invalid usage.
           HELP
       end
 
       def examples : Array(String)
-        ["azu storage:install", "azu generate scaffold Post title:string cover:attachment photos:attachments"]
+        ["azu storage:install", "azu storage:install --with variants,previews", "azu generate scaffold Post title:string cover:attachment photos:attachments"]
       end
     end
 
@@ -101,7 +117,8 @@ module AzuCLI
           not ask the service itself, and prints no name of a file.
 
           With --json stdout is one document: {v, status: {services: [{name, kind, main, durable}], files, bytes,
-          unattached}}. A file is unattached when no record has it, for example an upload whose form was not sent.
+          unattached, variants}}, the last one null from an azu that does not count them. A file is unattached when no record
+          has it, for example an upload whose form was not sent.
 
           Exit codes: 0 done, 1 the app does not load azu/storage or could not be loaded, 2 invalid usage.
           HELP

@@ -27,7 +27,7 @@ module AzuCLI
       end
 
       def run : Array(Check)
-        [crystal, shards, dependencies, database, environment, secrets, port, docker, gitignore, agents] + [infrastructure, mail, public_url, storage].compact + native
+        [crystal, shards, dependencies, database, environment, secrets, port, docker, gitignore, agents] + [infrastructure, mail, public_url, storage, storage_programs].compact + native
       end
 
       def production? : Bool
@@ -346,6 +346,19 @@ module AzuCLI
         when .in?(Storage::PROVIDERS) then bucket(scheme)
         else                               Check.fail("storage", "STORAGE_URL does not start with a service azu knows", "use disk:PATH, s3://bucket?region=eu-west-1 or gcs://bucket")
         end
+      end
+
+      # The programs azu/storage/variants, previews and analysis run, for a project that loads one of them.
+      def storage_programs : Check?
+        sources = source_files.map { |file| File.read(file) }
+        modules = Storage::MODULES.keys.select { |name| sources.any?(&.matches?(/^\s*require "azu\/storage\/#{name}"/m)) }
+        return if modules.empty?
+        missing = modules.flat_map { |name| Storage::MODULES[name] }.uniq!.reject do |program|
+          program.commands.any? { |command, version| @system.capture(command, [version], root) }
+        end
+        return Check.ok("storage programs", "the programs of azu/storage/#{modules.join(", ")} are installed") if missing.empty?
+        Check.warn("storage programs", "no program for #{missing.map(&.purpose).join(", ")}: the app cannot make or read them here",
+          "install #{missing.map(&.package).uniq!.join(" ")} (the names of Debian and Ubuntu), here and where the app runs")
       end
 
       private def default_directory : Check

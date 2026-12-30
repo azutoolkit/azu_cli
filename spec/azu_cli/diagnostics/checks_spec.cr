@@ -181,6 +181,27 @@ describe AzuCLI::Diagnostics::Checks do
     end
   end
 
+  describe "#storage_programs" do
+    it "says nothing unless the app loads a module that runs one" do
+      in_tmp_project(files: {"src/a.cr" => %(require "azu/storage/cql"\n# require "azu/storage/variants"\n)}) do |dir|
+        checks(dir).storage_programs.should be_nil
+      end
+    end
+
+    it "names the package of a missing program, and takes ImageMagick for vips" do
+      in_tmp_project(files: {"src/a.cr" => %(require "azu/storage/previews"\n)}) do |dir|
+        none = checks(dir, system: FakeSystem.new({} of String => {Int32, String})).storage_programs.not_nil!
+        none.status.warn?.should be_true
+        none.hint.to_s.should contain "libvips-tools poppler-utils ffmpeg"
+        some = {"convert -version" => {0, ""}, "ffmpeg -version" => {0, ""}}
+        check = checks(dir, system: FakeSystem.new(some)).storage_programs.not_nil!
+        check.message.should contain "images of PDFs"
+        check.hint.to_s.should_not contain "vips"
+        checks(dir, system: FakeSystem.new(some.merge({"pdftoppm -v" => {0, ""}}))).storage_programs.not_nil!.status.ok?.should be_true
+      end
+    end
+  end
+
   describe "#native" do
     it "asks for nothing without a desktop window" do
       in_tmp_project { |dir| checks(dir).native.should be_empty }

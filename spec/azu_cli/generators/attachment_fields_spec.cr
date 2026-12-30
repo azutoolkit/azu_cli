@@ -6,6 +6,8 @@ include CommandHelpers
 private AZU     = {AzuCLI::Storage::MODULE => ""}
 private STORAGE = AZU.merge({"src/initializers/storage.cr" => %(require "azu/storage/cql"\n), "src/blog.cr" => "", "src/db/schema.cr" => "BlogDB = Azu::CQL.schema :blog_db do\nend\n"})
 
+private DIRECT = STORAGE.merge(AzuCLI::Generate::DirectUploads::NEEDS.to_h { |path| {path, ""} })
+
 private def generate(args : Array(String)) : AzuCLI::Commands::Result
   run_command(AzuCLI::Commands::Generate.new, args)[0]
 end
@@ -50,6 +52,44 @@ describe "attachment fields" do
     end
   end
 
+  it "sends the files of a form directly with --direct-uploads, and still takes them without JavaScript" do
+    in_tmp_project(files: DIRECT) do
+      result = generate(["scaffold", "Post", "title:string", "cover:attachment", "photos:attachments", "--direct-uploads"])
+      result.exit_code.should eq 0
+      form = File.read("public/templates/blog/posts/_form.jinja")
+      form.should contain %(<input class="file-input w-full" type="file" name="cover" data-direct-upload="/direct_uploads">)
+      form.should contain %(<script src="/files/azu_storage.js" defer></script>)
+      %w[create update].each do |action|
+        File.read("src/endpoints/posts/#{action}_endpoint.cr").should contain %(params.files, {"cover" => params["cover"]?, "photos" => params["photos"]?}\))
+        service = File.read("src/services/posts/#{action}_service.cr")
+        service.should contain "attach(record, files, signed_ids)"
+        service.should contain %(when "photos" then record.photos.attach(signed_id))
+        service.should contain "rescue Azu::Storage::NotFound"
+      end
+      endpoint = File.read("src/endpoints/direct_uploads/create_endpoint.cr")
+      endpoint.should contain "Anyone may upload"
+      endpoint.should contain "max_size: MAX_SIZE"
+      formatted = IO::Memory.new
+      Process.run("crystal", ["tool", "format", "--check", "src/services", "src/endpoints"], output: formatted, error: formatted)
+      formatted.to_s.should eq ""
+
+      # The endpoint is the app's from then on
+      File.write("src/endpoints/direct_uploads/create_endpoint.cr", "# mine\n")
+      generate(["scaffold", "Album", "cover:attachment", "--direct-uploads"]).exit_code.should eq 0
+      File.read("src/endpoints/direct_uploads/create_endpoint.cr").should eq "# mine\n"
+    end
+  end
+
+  it "lets only signed-in users upload in an app with authentication" do
+    in_tmp_project(files: DIRECT.merge({"src/middleware/authentication.cr" => ""})) do
+      generate(["scaffold", "Post", "cover:attachment", "--direct-uploads"]).exit_code.should eq 0
+      endpoint = File.read("src/endpoints/direct_uploads/create_endpoint.cr")
+      endpoint.should contain "include Authentication\n"
+      endpoint.should contain "unless current_user"
+      endpoint.should_not contain "Anyone may upload"
+    end
+  end
+
   it "leaves a scaffold without them as it was" do
     in_tmp_project(files: STORAGE) do
       generate(["scaffold", "Post", "title:string", "--web-only"]).exit_code.should eq 0
@@ -61,6 +101,10 @@ describe "attachment fields" do
 
   it "refuses what cannot work, and writes nothing" do
     {
+      {DIRECT, ["scaffold", "Post", "title:string", "--direct-uploads"], "needs an attachment field"},
+      {DIRECT, ["scaffold", "Post", "cover:attachment", "--direct-uploads", "--api-only"], "an API has none"},
+      {DIRECT, ["model", "Post", "cover:attachment", "--direct-uploads"], "supported by scaffold"},
+      {STORAGE, ["scaffold", "Post", "cover:attachment", "--direct-uploads"], "azu 1.36.0"},
       {STORAGE, ["migration", "add_cover_to_posts", "cover:attachment"], "has_one_attached :cover"},
       {STORAGE, ["model", "Post", "cover:attachment?"], "takes no `?`"},
       {STORAGE, ["model", "Post", "cover:attachment:unique"], "no modifier"},

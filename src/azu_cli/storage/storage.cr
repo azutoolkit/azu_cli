@@ -18,6 +18,28 @@ module AzuCLI
     REQUEST = "AZU_STORAGE_REQUEST"
     OUTPUT  = "AZU_STORAGE_OUTPUT"
 
+    # A program that reads uploaded files. One of *commands* (with the argument that prints its version) is enough.
+    record Program, purpose : String, commands : Array({String, String}), package : String
+
+    IMAGES = Program.new("images", [{"vips", "--version"}, {"magick", "-version"}, {"convert", "-version"}], "libvips-tools")
+
+    # What the opt-in modules `azu/storage/<name>` need installed where the app runs.
+    MODULES = {
+      "variants" => [IMAGES],
+      "previews" => [IMAGES, Program.new("images of PDFs", [{"pdftoppm", "-v"}], "poppler-utils"), Program.new("images of videos", [{"ffmpeg", "-version"}], "ffmpeg")],
+      "analysis" => [IMAGES, Program.new("pages of PDFs", [{"pdfinfo", "-v"}], "poppler-utils"), Program.new("size and duration of videos and sounds", [{"ffprobe", "-version"}], "ffmpeg")],
+    }
+
+    # The Debian packages with the programs of *modules*.
+    def self.packages(modules : Enumerable(String)) : Array(String)
+      modules.flat_map { |name| MODULES[name].map(&.package) }.uniq!
+    end
+
+    # Whether the installed azu has the module.
+    def self.module?(name : String, dir : String = ".") : Bool
+      File.exists?(File.join(dir, "lib/azu/src/azu/storage/#{name}.cr"))
+    end
+
     alias Runner = Proc(String, Array(String), Hash(String, String?)?, {String, Int32})
 
     class Error < Exception
@@ -51,6 +73,11 @@ module AzuCLI
           end
         end
 
+        # How many of the files are resized copies; nil from an azu that does not count them.
+        def __azu_storage_variants(kept)
+          kept.responds_to?(:variants) ? kept.variants : nil
+        end
+
         # Counts what it deletes, or with *dry_run* would delete. A file its service refused to delete is counted apart:
         # its row is gone by then.
         def __azu_storage_purge(older_than : Time::Span, dry_run : Bool)
@@ -70,7 +97,7 @@ module AzuCLI
             return {ok: true, purge: purged}.to_json
           end
           kept = Azu::Storage::Blob.kept
-          {ok: true, status: {services: __azu_storage_services, files: kept.files, bytes: kept.bytes, unattached: kept.unattached}}.to_json
+          {ok: true, status: {services: __azu_storage_services, files: kept.files, bytes: kept.bytes, unattached: kept.unattached, variants: __azu_storage_variants(kept)}}.to_json
         rescue ex
           {ok: false, error: "\#{ex.class}: \#{ex.message}"}.to_json
         end
@@ -112,7 +139,8 @@ module AzuCLI
         notes = [service["main"].as_bool ? "new files go here" : "older files", service["durable"].as_bool ? nil : "lost when the app stops"].compact
         "#{service["name"].as_s}  #{service["kind"].as_s.lchop("Service::")}  (#{notes.join(", ")})"
       end
-      lines << "#{count(status["files"].as_i64)}, #{status["bytes"].as_i64.humanize_bytes}; #{status["unattached"].as_i64} not attached to a record"
+      variants = status["variants"]?.try(&.as_i64?).try { |number| ", #{number} of them variants" unless number.zero? }
+      lines << "#{count(status["files"].as_i64)}, #{status["bytes"].as_i64.humanize_bytes}#{variants}; #{status["unattached"].as_i64} not attached to a record"
     end
 
     def self.count(files : Int64) : String
