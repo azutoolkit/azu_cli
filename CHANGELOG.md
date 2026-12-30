@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v0.7.0
+
 - Added: `azu generate client` writes a TypeScript client of the app's endpoints: one file with the types and a method per
   endpoint, no npm package. It sends a token or the CSRF header, and a broken `validate` rule arrives as a typed error.
   `--check` exits 1 when the file is out of date, for CI.
