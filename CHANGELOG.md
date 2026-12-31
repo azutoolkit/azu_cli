@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Added: `azu mailbox:install` lets a project receive mail (azu/mailbox): the migration, an initializer that takes mails
+  below `/inbound`, `src/mailboxes/routes.cr`, the settings and a random `MAILBOX_RELAY_PASSWORD` in `.env`. In a project
+  with JoobQ the worker processes the mails and deletes finished ones after 30 days.
+- Added: `azu generate mailbox Support support@example.com` writes a mailbox, its route and a spec that needs no database.
+  Both need azu 1.39.0 or later.
+- Changed: new projects require azu `>= 1.39.1, < 2.0`.
+
 ## v0.10.0
 
 - Added: `azu generate task users:seed count` writes a task of the app (`src/tasks/users/seed.cr`) with a spec, and

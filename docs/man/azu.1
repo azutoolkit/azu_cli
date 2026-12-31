@@ -947,6 +947,14 @@ Delete without asking
 Count the files, delete nothing
 .RE
 .TP
+\fBazu mailbox:install [options]\fR
+Add inbound mail (azu/mailbox) to the project: tables, initializer, routes, settings
+.RS
+.TP
+\fB\-f, \-\-force\fR
+Replace the initializer when it exists; the routes stay
+.RE
+.TP
 \fBazu native:build [options]\fR
 Build the desktop app's installer for this system
 .RS
@@ -1031,6 +1039,9 @@ Custom validator class
 .TP
 \fBazu generate mailer <name> [emails]\fR
 Azu::Mailer with a method and Jinja templates per email
+.TP
+\fBazu generate mailbox <name> [addresses]\fR
+Azu::Mailbox that processes the mail to an address, with its route (after azu mailbox:install)
 .TP
 \fBazu generate feature <name> [\-\-percentage N]\fR
 Feature flag defined in src/initializers/features.cr

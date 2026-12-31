@@ -66,6 +66,8 @@ module AzuCLI
           "azu generate validator EmailValidator --record User"),
         GeneratorSpec.new("mailer", "[emails]", "Azu::Mailer with a method and Jinja templates per email",
           "azu generate mailer User welcome password_reset"),
+        GeneratorSpec.new("mailbox", "[addresses]", "Azu::Mailbox that processes the mail to an address, with its route (after azu mailbox:install)",
+          "azu generate mailbox Support support@example.com"),
         GeneratorSpec.new("feature", "[--percentage N]", "Feature flag defined in src/initializers/features.cr",
           "azu generate feature new_checkout --percentage 10"),
         GeneratorSpec.new("policy", "[questions] [--owner COLUMN]", "Azu::Policy: who may do what with one record; no until a rule is written",
