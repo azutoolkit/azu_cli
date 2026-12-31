@@ -182,8 +182,9 @@ describe AzuCLI::Diagnostics::Checks do
   end
 
   describe "#mailbox" do
-    routed = {"src/mailboxes/routes.cr" => %(Azu::Mailbox.routing do\n  route :all, to: X\nend\n)}
-    installed = routed.merge({"src/initializers/mailbox.cr" => %(require "azu/mailbox/ingress"\nrequire "azu/mailbox/joobq"\nAzu::App.default.routes { mount Azu::Mailbox.app, at: "/inbound" }\n)})
+    routed = {"src/mailboxes/routes.cr" => %(# Which mailbox takes what\n#\n#   route "a@example.com", to: X\nAzu::Mailbox.routing do\n  route :all, to: X\nend\n)}
+    # A comment first, as in the files `azu mailbox:install` writes.
+    installed = routed.merge({"src/initializers/mailbox.cr" => %(# Mail people send\nrequire "azu/mailbox/ingress"\n# The worker\nrequire "azu/mailbox/joobq"\n# Takes mails\nAzu::App.default.routes { mount Azu::Mailbox.app, at: "/inbound" }\n)})
     password = "0123456789abcdef0123456789"
 
     it "says nothing in a project without azu/mailbox" do

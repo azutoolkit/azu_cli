@@ -687,6 +687,7 @@ check_doctor() {
   # azu new wrote AGENTS.md
   expect_doctor agents ok
   [ "$MAILS" = 0 ] || expect_doctor mailbox warn # no jobs in this project
+  [ "$MAILS" = 0 ] || "$AZU_BIN" doctor 2>&1 | grep -q "mails are kept, but no job processes them" || fail "azu doctor did not say why the mailbox needs attention"
   grep -q 'AGENTS.md is present' "$WORK/doctor.json" || fail "azu doctor does not see the AGENTS.md azu new wrote"
   expect_doctor port "$2"
   if [ "$DB" = sqlite ]; then

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Fixed: the `mailbox` check of `azu doctor` stopped reading a file at its first comment. It said that an app with routes
+  had none, and missed a sender password that is too short in production.
+
 ## v0.12.0
 
 - Added: `azu mailbox:routes`, `mailbox:list`, `mailbox:deliver FILE.eml` and `mailbox:incinerate` show which mailbox takes
