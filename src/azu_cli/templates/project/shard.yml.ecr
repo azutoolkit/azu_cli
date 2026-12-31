@@ -8,10 +8,6 @@ license: <%= yaml_text(@license) %>
 targets:
   <%= @project.downcase.gsub(/[^a-z0-9_]/, "_") %>:
     main: src/<% if @project_type == "web" %>server.cr<% elsif @project_type == "api" %>api.cr<% elsif @project_type == "cli" %><%= @project %>.cr<% else %>server.cr<% end %>
-<% if @include_example && @project_type != "cli" -%>
-  tasks:
-    main: src/tasks.cr
-<% end -%>
 <% unless @project_type == "cli" -%>
 
 dependencies:
@@ -40,9 +36,6 @@ dependencies:
     github: stefanwille/crystal-redis
 
 <% end -%>
-  topia:
-    github: azutoolkit/topia
-
 <% if @database == "postgresql" || @database == "postgres" || @database == "pg" -%>
   pg:
     github: will/crystal-pg

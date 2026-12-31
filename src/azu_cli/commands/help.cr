@@ -112,6 +112,7 @@ module AzuCLI
         stdout.puts "  openapi:generate      Generate code from an OpenAPI 3.1 spec"
         stdout.puts
         stdout.puts "Scripts and AI agents:"
+        stdout.puts "  task                   List the app's tasks (src/tasks), or run one"
         stdout.puts "  context                Describe the project (versions, models, routes, env names); --json for an agent"
         stdout.puts "  commands               List every command with its options; --json is the machine-readable catalog"
         stdout.puts "  agents:init            Write AGENTS.md and CLAUDE.md into a project (azu new writes them; --mcp adds .mcp.json)"

@@ -118,7 +118,7 @@ azu new shop --db mysql --yes
 | `--docker`, `--no-docker` | `Dockerfile` and `.dockerignore` (web and api only) | off |
 | `--ci CI`, `--no-ci` | `"GitHub Actions"` or `"None"` | `GitHub Actions` |
 | `--git`, `--no-git` | `git init` and a first commit | on |
-| `--example`, `--no-example` | Example code (for web and api it only changes the `tasks` target in `shard.yml`; for agentic, the refunds) | on |
+| `--example`, `--no-example` | Example code (for a cli project a `--hello` option, for agentic the refunds; web and api have none) | on |
 | `--joobq`, `--no-joobq` | JoobQ background jobs (web and api; agentic always has them) | on |
 | `--name NAME` | Project name; the positional argument works too | none |
 | `--module MODULE` | Module name | from the name: `my_app` becomes `MyApp` |
@@ -187,7 +187,7 @@ A Vite project needs Node.js 22 or newer: run `npm install`, then `azu dev`, whi
 generated `Dockerfile` and CI workflow run it. Scaffold and authentication pages stay server-rendered Jinja
 pages and share the style sheet.
 
-Every new project requires azu `>= 1.25.0, < 2.0`, the release line with `azu/vite` and `azu/inertia` (and with
+Every new project requires azu `>= 1.38.0, < 2.0`, the release line with `azu/vite` and `azu/inertia` (and with
 `azu/mail` and `azu/features`, which the mailer and feature generators build on).
 
 ## Do's and don'ts
@@ -239,7 +239,6 @@ blog/
     ├── initializers/ cql_config.cr, logger.cr, joobq.cr (JoobQ)
     ├── endpoints/ pages/ requests/ responses/   the welcome and health examples
     ├── models/ services/ validators/ components/ middleware/ channels/ jobs/ tasks/
-    ├── tasks.cr      the tasks target (with --example)
     └── worker.cr     the JoobQ worker (with JoobQ)
 ```
 
@@ -258,7 +257,7 @@ targets:
 dependencies:
   azu:
     github: azutoolkit/azu
-    version: ">= 1.25.0, < 2.0"
+    version: ">= 1.38.0, < 2.0"
   cql:
     github: azutoolkit/cql
     version: ">= 1.2.8, < 2.0"
@@ -266,8 +265,6 @@ dependencies:
     github: azutoolkit/session
     version: ~> 1.1
   # with JoobQ: joobq ~> 0.9 and redis
-  topia:
-    github: azutoolkit/topia
   sqlite3:                    # pg ~> 0.31.0 or mysql ~> 0.18.0 for the other databases
     github: crystal-lang/crystal-sqlite3
     version: ~> 0.24.0

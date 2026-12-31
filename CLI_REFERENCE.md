@@ -258,6 +258,7 @@ azu undo --list
 | `native` | Desktop window for macOS and Linux (azu/native; web projects): azu dev --native, azu native:build | `azu generate native` |
 | `ai <name> [field:type]` | Question to a model with a checked answer (azu/ai) | `azu generate ai TicketTriage severity:int32 summary:string` |
 | `run <name> [step] [step:approval]` | Durable run of several steps that can wait for a person (azu/runs) | `azu generate run Refund prepare confirm:approval issue` |
+| `task <name> [argument]` | Task of the app, run with azu task or from the dashboard (src/tasks) | `azu generate task users:seed count` |
 | `job <name> [param:type]` | JoobQ background job | `azu generate job EmailNotification user_id:int32 template:string` |
 | `joobq [--redis URL] [--queue NAME] [--workers N] [--no-example]` | JoobQ setup: initializer, configuration, worker | `azu generate joobq` |
 | `auth [--strategy session] [--social PROVIDERS]` (authentication) | Sign up, sign in, sign out and a protected page (web projects) | `azu generate auth` |
@@ -746,6 +747,17 @@ Approve (or decline) the approval step a durable run waits on, at a terminal
 ```bash
 azu runs:approve 3f2c... ship
 azu runs:approve 3f2c... ship --decline --note "not today"
+```
+
+### `azu task [name] [arguments] [options]`
+
+List the app's tasks (src/tasks), or run one
+
+```bash
+azu task
+azu task users:seed 10
+azu task users:seed count=10
+azu task --json
 ```
 
 ### `azu mail:preview [preview] [options]`

@@ -905,6 +905,9 @@ Decline: the run fails
 A note recorded with the decision
 .RE
 .TP
+\fBazu task [name] [arguments] [options]\fR
+List the app's tasks (src/tasks), or run one
+.TP
 \fBazu mail:preview [preview] [options]\fR
 List the app's mail previews (azu/mail), or build one
 .RS
@@ -1049,6 +1052,9 @@ Question to a model with a checked answer (azu/ai)
 .TP
 \fBazu generate run <name> [step] [step:approval]\fR
 Durable run of several steps that can wait for a person (azu/runs)
+.TP
+\fBazu generate task <name> [argument]\fR
+Task of the app, run with azu task or from the dashboard (src/tasks)
 .TP
 \fBazu generate job <name> [param:type]\fR
 JoobQ background job

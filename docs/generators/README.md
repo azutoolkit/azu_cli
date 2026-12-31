@@ -70,6 +70,7 @@ azu g scaffold post title:string body:text --dry-run         # the file list and
 | `agents`     | A page where a signed-in person creates and revokes their AI agents     | [agents](agents.md)                  |
 | `native`     | A desktop window for macOS and Linux                                    | [A desktop app](../getting-started/desktop-app.md) |
 | `ai`         | A question to a language model, with a checked answer                   | [model question](ai.md)              |
+| `task`       | Work a person starts by name, like a rake task                          | [custom tasks](../advanced/custom-tasks.md) |
 | `run`        | Steps that survive a restart and can wait for a person                  | [durable run](run.md)                |
 | `client`     | A TypeScript client of the app's endpoints, in one file                 | [TypeScript client](client.md)       |
 | `component`, `validator`, `channel`, `mailer`, `feature`, `joobq`, `auth`, `api_resource`, `data:migration` | See each page | [component](component.md), [custom validator](custom-validator.md), [channel](channel.md), [mailer](mailer.md), [feature flag](feature.md), [JoobQ](joobq.md), [auth](auth.md), [API resource](api-resource.md), [data migration](data-migration.md) |

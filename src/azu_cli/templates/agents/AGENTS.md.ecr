@@ -37,6 +37,7 @@ azu db:status --json                   # which migrations are applied
 azu db:migrate                         # run pending migrations
 azu db:seed                            # run src/db/seed.cr and src/db/seeds/, once each
 azu routes --json                      # the routes, exact (compiles the app)
+azu task                               # the app's own tasks (src/tasks); azu task NAME runs one
 azu test                               # crystal spec (azu test --filter NAME runs matching examples)
 azu test --json                        # the counts and the failing examples as one JSON document
 azu verify --json                      # format, type check, lint and specs as one JSON document

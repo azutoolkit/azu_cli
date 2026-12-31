@@ -117,6 +117,7 @@ The generator type is the first argument. Attributes follow the name as `name:ty
 | `agents` | none | a page where a signed-in person creates and revokes their AI agents (web projects with `auth`). See [Agents](../generators/agents.md) |
 | `native` | none | a desktop window for macOS and Linux (web projects). See [A desktop app](../getting-started/desktop-app.md) |
 | `ai` | `<name> [field:type]` | `src/ai/<name>.cr`: a question to a model. See [Model question](../generators/ai.md) |
+| `task` | `<name> [argument]` | `src/tasks/<name>.cr`: work started by name, with `azu task` or from the dashboard. See [Custom tasks](../advanced/custom-tasks.md) |
 | `run` | `<name> [step] [step:approval]` | `src/runs/<name>_run.cr`: a durable run. See [Durable run](../generators/run.md) |
 | `auth` | none | sign up, sign in, sign out and a protected page (web, session cookie) |
 | `api_resource` | `<name> [attr:type]` | a REST resource for an API project |

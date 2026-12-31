@@ -80,6 +80,8 @@ module AzuCLI
           "azu generate ai TicketTriage severity:int32 summary:string"),
         GeneratorSpec.new("run", "[step] [step:approval]", "Durable run of several steps that can wait for a person (azu/runs)",
           "azu generate run Refund prepare confirm:approval issue"),
+        GeneratorSpec.new("task", "[argument]", "Task of the app, run with azu task or from the dashboard (src/tasks)",
+          "azu generate task users:seed count"),
         GeneratorSpec.new("job", "[param:type]", "JoobQ background job",
           "azu generate job EmailNotification user_id:int32 template:string"),
         GeneratorSpec.new("joobq", "[--redis URL] [--queue NAME] [--workers N] [--no-example]", "JoobQ setup: initializer, configuration, worker",
