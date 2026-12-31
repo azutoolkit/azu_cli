@@ -65,6 +65,7 @@ azu g scaffold post title:string body:text --dry-run         # the file list and
 | `middleware` | An `HTTP::Handler` skeleton                                             | [middleware](middleware.md)          |
 | `scaffold`   | All of the above for one resource                                       | [scaffold](scaffold.md)              |
 | `migration`  | A migration for a schema change                                         | [migration](migration.md)            |
+| `mailbox`    | What the app does with the mail to an address, and its route            | [mailbox](mailbox.md)                |
 | `policy`     | Who may do what with one record                                         | [policy](policy.md)                  |
 | `mcp_tool`   | An endpoint AI agents call as a tool, behind a token                    | [MCP tool](mcp-tool.md)              |
 | `agents`     | A page where a signed-in person creates and revokes their AI agents     | [agents](agents.md)                  |

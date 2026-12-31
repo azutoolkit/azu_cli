@@ -251,6 +251,7 @@ azu undo --list
 | `middleware <name> [--type authentication\|authorization\|logging\|cors\|rate_limiting\|custom]` | HTTP handler; the security types deny until configured | `azu generate middleware ApiGuard --type authentication` |
 | `validator <name> [--record RECORD]` | Custom validator class | `azu generate validator EmailValidator --record User` |
 | `mailer <name> [emails]` | Azu::Mailer with a method and Jinja templates per email | `azu generate mailer User welcome password_reset` |
+| `mailbox <name> [addresses]` | Azu::Mailbox that processes the mail to an address, with its route (after azu mailbox:install) | `azu generate mailbox Support support@example.com` |
 | `feature <name> [--percentage N]` | Feature flag defined in src/initializers/features.cr | `azu generate feature new_checkout --percentage 10` |
 | `policy <name> [questions] [--owner COLUMN]` | Azu::Policy: who may do what with one record; no until a rule is written | `azu generate policy Post update destroy --owner user_id` |
 | `mcp_tool <name> [argument:type] [--read-only]` (mcp-tool) | Endpoint AI agents call as an MCP tool, behind a token | `azu generate mcp_tool SearchPosts query:string --read-only` |
@@ -812,6 +813,19 @@ Delete uploaded files that no record has
 ```bash
 azu storage:purge --dry-run
 azu storage:purge --older-than 168 --yes
+```
+
+### `azu mailbox:install [options]`
+
+Add inbound mail (azu/mailbox) to the project: tables, initializer, routes, settings
+
+| Option | Description |
+| --- | --- |
+| `-f, --force` | Replace the initializer when it exists; the routes stay |
+
+```bash
+azu mailbox:install
+azu generate mailbox Support support@example.com
 ```
 
 ### `azu native:build [options]`

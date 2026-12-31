@@ -30,6 +30,7 @@ module AzuCLI
         {"job", "JoobQ job", "publish_post post_id:int64"},
         {"migration", "schema change", "add_slug_to_posts slug:string"},
         {"mailer", "Azu::Mailer + templates", "user welcome"},
+        {"mailbox", "what to do with inbound mail", "support support@example.com"},
         {"feature", "feature flag", "new_checkout"},
         {"middleware", "HTTP handler", "request_timer"},
         {"auth", "session authentication", ""},

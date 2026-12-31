@@ -103,6 +103,9 @@ module AzuCLI
         stdout.puts "  storage:status         Show where files are kept, how many, and how many no record has"
         stdout.puts "  storage:purge          Delete files that no record has"
         stdout.puts
+        stdout.puts "Mailbox Commands (azu/mailbox):"
+        stdout.puts "  mailbox:install        Add inbound mail to the project: tables, initializer, routes, settings"
+        stdout.puts
         stdout.puts "Session Commands:"
         stdout.puts "  session:setup          Setup session management"
         stdout.puts "  session:clear          Clear all sessions"

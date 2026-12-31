@@ -37,6 +37,7 @@ RECIPES = {
     "feature.md": (WEB, [["generate", "feature", "new_checkout"], ["generate", "feature", "beta_search", "--percentage", "10"]], True),
     "joobq.md": (WEB, [["generate", "joobq", "--force"], ["generate", "job", "SendWelcome", "user_id:int64"]], False),
     "mailer.md": (WEB, [["generate", "mailer", "User", "welcome", "password_reset"]], True),
+    "mailbox.md": (WEB, [["mailbox:install"], ["generate", "mailbox", "Support", "support@example.com", "help@example.com"]], True),
     "mcp-tool.md": (WEB, [["generate", "mcp_tool", "SearchPosts", "query:string", "--read-only"]], False),
     "middleware.md": (WEB, [["generate", "middleware", "Api"]], False),
     "migration.md": (WEB, [["generate", "migration", "create_comments", "body:text", "post_id:int64:ref:posts"],

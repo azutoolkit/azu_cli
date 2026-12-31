@@ -21,7 +21,7 @@ shards install
 # The azu a new project requires must have what the mailer, feature, policy, ai, run and mcp_tool generators build
 # on: a project as generated takes them all. Only an azu pinned by hand (CHECK_AZU_BRANCH) may lack them, and then they must refuse.
 if [ -z "${CHECK_AZU_BRANCH:-}" ]; then
-  for module in mail/mail.cr features/features.cr policy.cr ai/ai.cr runs/runs.cr mcp/mcp.cr handler/agent_gate.cr app_tasks.cr; do
+  for module in mail/mail.cr features/features.cr policy.cr ai/ai.cr runs/runs.cr mcp/mcp.cr handler/agent_gate.cr app_tasks.cr mailbox/cql/router.cr; do
     [ -f "lib/azu/src/azu/$module" ] || { echo "the azu a new project installs has no azu/${module%/*}: raise Project::AZU_VERSION" >&2; exit 1; }
   done
 fi
@@ -139,6 +139,22 @@ else
   if "$AZU_BIN" storage:install >storage.out 2>&1; then echo "storage:install accepted an azu without azu/storage/cql" >&2; exit 1; fi
   grep -q "shards update azu" storage.out || { echo "storage:install did not say how to get azu/storage/cql" >&2; cat storage.out >&2; exit 1; }
   [ ! -e src/initializers/storage.cr ] || { echo "the refused storage:install wrote files" >&2; exit 1; }
+fi
+# Inbound mail: the installer, and the mailbox generator, which needs it.
+if [ -f lib/azu/src/azu/mailbox/cql/router.cr ]; then
+  if "$AZU_BIN" generate mailbox Support >mailbox.out 2>&1; then echo "a mailbox was generated before azu mailbox:install" >&2; exit 1; fi
+  grep -q "azu mailbox:install" mailbox.out || { echo "the refusal did not name azu mailbox:install" >&2; cat mailbox.out >&2; exit 1; }
+  "$AZU_BIN" mailbox:install >mailbox.out
+  if grep -qF "$(sed -n 's/^MAILBOX_RELAY_PASSWORD=//p' .env)" mailbox.out .env.example; then echo "the mailbox password left .env" >&2; exit 1; fi
+  "$AZU_BIN" generate mailbox Support support@example.com help@example.com
+  "$AZU_BIN" generate mailbox OrderReply
+  refused mailbox Second support@example.com
+  crystal tool format --check src/mailboxes spec/mailboxes spec/support src/initializers/mailbox.cr src/worker.cr src/db/migrations
+  crystal spec spec/mailboxes
+else
+  if "$AZU_BIN" mailbox:install >mailbox.out 2>&1; then echo "mailbox:install accepted an azu that cannot route mail" >&2; exit 1; fi
+  grep -q "shards update azu" mailbox.out || { echo "mailbox:install did not say how to get azu/mailbox" >&2; cat mailbox.out >&2; exit 1; }
+  [ ! -e src/initializers/mailbox.cr ] || { echo "the refused mailbox:install wrote files" >&2; exit 1; }
 fi
 "$AZU_BIN" generate api_resource Product name:string
 "$AZU_BIN" openapi:generate "$ROOT/spec/fixtures/generators/openapi.yaml"

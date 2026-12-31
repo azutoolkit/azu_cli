@@ -93,6 +93,9 @@ module AzuCLI
       register_command("storage:status", Commands::StorageStatus)
       register_command("storage:purge", Commands::StoragePurge)
 
+      # Inbound mail (azu/mailbox)
+      register_command("mailbox:install", Commands::MailboxInstall)
+
       # Desktop apps (azu/native)
       register_command("native:build", Commands::NativeBuildCommand)
 

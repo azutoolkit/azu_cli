@@ -59,8 +59,9 @@ module AzuCLI
       # that equal the old ones by key (CQL 1.2's record equality): the Spark scaffold's reloaded list relies on it.
       # 1.25.0 is the first with everything `generate policy`, `ai`, `run` and `mcp_tool` build on, and it enforces
       # access rules on mounted routes and in worker processes. 1.38.0 is the first with app tasks
-      # (`azu/app_tasks`), which every project's `src/tasks` and `generate task` use.
-      AZU_VERSION = ">= 1.38.0, < 2.0"
+      # (`azu/app_tasks`), which every project's `src/tasks` and `generate task` use. 1.39.1 is the first that
+      # reports inbound mail to `azu dev`; it is routed since 1.39.0, which `mailbox:install` and `generate mailbox` need.
+      AZU_VERSION = ">= 1.39.1, < 2.0"
       # 1.2.1 is the first with what the generated migrations and the CLI's database scripts use: `change`,
       # `CQL::Database.create`/`.drop` and `MigratorConfig#schema_header`. 1.2.8 is the first that migrates and rolls
       # back a MySQL database with a migration applied already, and that keeps a TEXT column in schema.cr there.

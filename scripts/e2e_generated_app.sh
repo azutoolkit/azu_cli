@@ -274,6 +274,28 @@ expect_stored() {
   echo "ok: storage/ holds $1 files"
 }
 
+# Mail the app receives: kept once, for whoever has the password. A worker processes it, which this app does not run.
+receive_mail() {
+  got="$(printf 'From: ada@example.org\r\nTo: support@example.com\r\nSubject: Hello\r\n\r\nHi\r\n' |
+    curl -s -o /dev/null -w '%{http_code}' --max-time 10 -u "azu:$2" -H 'Content-Type: message/rfc822' \
+      -H 'X-Original-To: support@example.com' --data-binary @- "http://127.0.0.1:$PORT/inbound/$3")"
+  [ "$got" = "$1" ] || fail "a mail to /inbound/$3 answered $got, expected $1"
+  echo "ok: a mail to /inbound/$3 -> $1"
+}
+
+check_mailbox() {
+  password="$(sed -n 's/^MAILBOX_RELAY_PASSWORD=//p' .env)"
+  receive_mail 204 "$password" relay
+  receive_mail 204 "$password" relay
+  receive_mail 401 "not-$password" relay
+  receive_mail 404 "$password" postmark
+  got="$(sqlite3 "db/${NAME}_development.db" 'select count(*), min(recipient) from azu_inbound_emails')"
+  [ "$got" = "1|support@example.com" ] || fail "the database has '$got', expected one mail to support@example.com"
+  echo "ok: the mail that came twice is kept once"
+  expect_status '/dev-dashboard?tab=mailbox' 200
+  expect_body 'SupportMailbox'
+}
+
 # The Note scaffold: its files are uploaded, read at a signed address, replaced, and deleted with the record.
 check_files() {
   jar="$WORK/jar_files"
@@ -850,6 +872,14 @@ if [ "$SCAFFOLD" = 1 ] && [ -f lib/azu/src/azu/storage/cql.cr ]; then
   "$AZU_BIN" generate scaffold Note title:string cover:attachment photos:attachments
 fi
 
+MAILS=0
+if [ "$SCAFFOLD" = 1 ] && [ -f lib/azu/src/azu/mailbox/cql/router.cr ]; then
+  MAILS=1
+  step "add inbound mail and a Support mailbox"
+  "$AZU_BIN" mailbox:install
+  "$AZU_BIN" generate mailbox Support support@example.com
+fi
+
 if [ "$SCAFFOLD" = 1 ]; then
   step "create and migrate the database (azu db:setup)"
   "$AZU_BIN" db:setup
@@ -971,6 +1001,10 @@ if [ "$FILES" = 1 ]; then
   step "check uploads of the Note scaffold"
   check_files
 fi
+if [ "$MAILS" = 1 ]; then
+  step "receive a mail"
+  check_mailbox
+fi
 
 if [ "$SCAFFOLD" = 1 ] && [ "$TYPE" = web ]; then
   step "check the Chat channel"
@@ -1028,10 +1062,20 @@ if [ "$TYPE" = web ]; then
   if [ "$SCAFFOLD" = 1 ]; then
     expect_missing SESSION_SECRET CSRF_SECRET="$secret_value"
     expect_missing CSRF_SECRET SESSION_SECRET="$secret_value"
+    # Nothing connects to it: azu/mail, which azu/mailbox loads, wants to know where mail goes before the app starts.
+    mail_url=smtp://127.0.0.1:25
     if [ "$FILES" = 1 ]; then
-      production_boot CSRF_SECRET="$secret_value" SESSION_SECRET="$secret_value"
+      production_boot CSRF_SECRET="$secret_value" SESSION_SECRET="$secret_value" MAILBOX_RELAY_PASSWORD="$secret_value" MAIL_URL="$mail_url"
       [ "$code" -ne 0 ] && grep -q "STORAGE_" "$WORK/production.log" || fail "production booted without STORAGE_URL and STORAGE_SECRET"
       echo "ok: production without STORAGE_URL and STORAGE_SECRET exits and says so"
+    fi
+    if [ "$MAILS" = 1 ]; then
+      production_boot CSRF_SECRET="$secret_value" SESSION_SECRET="$secret_value" STORAGE_SECRET="$secret_value" STORAGE_URL="disk:$WORK/bare/files" MAIL_URL="$mail_url"
+      [ "$code" -ne 0 ] && grep -q "MAILBOX_" "$WORK/production.log" || fail "production booted although nobody may send it mail"
+      echo "ok: production without a MAILBOX_* setting exits and says so"
+      production_boot CSRF_SECRET="$secret_value" SESSION_SECRET="$secret_value" STORAGE_SECRET="$secret_value" STORAGE_URL="disk:$WORK/bare/files" MAIL_URL="$mail_url" MAILBOX_RELAY_PASSWORD="$secret_value"
+      case "$code" in 124 | 137 | 143) ;; *) fail "production with every setting did not boot (status $code): $(grep -v ' INFO \| WARN \|^  from' "$WORK/production.log" | head -n 3)" ;; esac
+      echo "ok: production boots with a sender, MAIL_URL and the storage settings"
     fi
   else
     expect_missing CSRF_SECRET

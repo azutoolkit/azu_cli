@@ -187,6 +187,8 @@ module AzuCLI
           generate_scaffold
         when "mailer"
           generate_mailer
+        when "mailbox"
+          generate_mailbox
         when "feature"
           generate_feature
         when "policy"

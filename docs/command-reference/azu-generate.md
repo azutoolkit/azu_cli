@@ -112,6 +112,7 @@ The generator type is the first argument. Attributes follow the name as `name:ty
 | `job` | `<name> [param:type]` | `src/jobs/` |
 | `channel` | `<name>` | `src/channels/<name>_channel.cr`, a WebSocket served at `/<name>` |
 | `mailer` | `<name> [methods]` | a mailer class |
+| `mailbox` | `<name> [addresses]` | `src/mailboxes/<name>_mailbox.cr`, its spec and its routes, after [`azu mailbox:install`](azu-mailbox.md). See [Mailbox](../generators/mailbox.md) |
 | `policy` | `<name> [questions] [--owner COLUMN]` | `src/policies/<name>_policy.cr`: who may do what with one record. See [Policy](../generators/policy.md) |
 | `mcp_tool` | `<name> [arg:type] [--read-only]` | an endpoint AI agents call as a tool. See [MCP tool](../generators/mcp-tool.md) |
 | `agents` | none | a page where a signed-in person creates and revokes their AI agents (web projects with `auth`). See [Agents](../generators/agents.md) |

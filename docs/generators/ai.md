@@ -22,7 +22,7 @@ flowchart LR
 
 {% hint style="warning" %}
 It needs azu 1.25 or newer, which a new project requires. In an older project the command stops, says so and writes
-nothing: set `version: ">= 1.38.0, < 2.0"` for azu in `shard.yml`, run `shards update azu` and run it again.
+nothing: set `version: ">= 1.39.1, < 2.0"` for azu in `shard.yml`, run `shards update azu` and run it again.
 {% endhint %}
 
 ## Quickstart & command syntax
