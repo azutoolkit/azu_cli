@@ -372,7 +372,7 @@ module AzuCLI
       # Whether the mail others send to the app gets in and is processed, for a project that loads azu/mailbox.
       def mailbox : Check?
         return unless Mailbox.installed?(root)
-        code = source_files.map { |file| File.read(file).gsub(/^\s*#.*$/m, "") }
+        code = source_files.map { |file| File.read_lines(file).reject(&.lstrip.starts_with?('#')).join('\n') }
         (mailbox_senders if code.any?(&.includes?("Azu::Mailbox.app"))) || mailbox_processing(code) || Check.ok("mailbox", "mails are taken in, routed and queued")
       end
 

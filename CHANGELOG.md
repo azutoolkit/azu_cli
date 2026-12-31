@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## v0.12.1
+
+- Fixed: the `mailbox` check of `azu doctor` stopped reading a file at its first comment. It said that an app with routes
+  had none, and missed a sender password that is too short in production.
+
 - Added: `azu connect --dashboard` opens the dev dashboard of a production app in your browser, read-only and for a time, after
   somebody else approved it. It goes through SSH (or `--url`) to the private listener of `azu/dev/remote`.
 - Added: `azu approve` shows such a request to a person and signs it with their SSH key; `--revoke` takes an approval back. It needs
