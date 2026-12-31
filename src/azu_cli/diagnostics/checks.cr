@@ -7,6 +7,7 @@ require "../native_app"
 require "../mail/mail"
 require "../declared_infrastructure"
 require "../storage/storage"
+require "../mailbox/mailbox"
 
 module AzuCLI
   module Diagnostics
@@ -27,7 +28,7 @@ module AzuCLI
       end
 
       def run : Array(Check)
-        [crystal, shards, dependencies, database, environment, secrets, port, docker, gitignore, agents] + [infrastructure, mail, public_url, storage, storage_programs].compact + native
+        [crystal, shards, dependencies, database, environment, secrets, port, docker, gitignore, agents] + [infrastructure, mail, public_url, storage, storage_programs, mailbox].compact + native
       end
 
       def production? : Bool
@@ -359,6 +360,35 @@ module AzuCLI
         return Check.ok("storage programs", "the programs of azu/storage/#{modules.join(", ")} are installed") if missing.empty?
         Check.warn("storage programs", "no program for #{missing.map(&.purpose).join(", ")}: the app cannot make or read them here",
           "install #{missing.map(&.package).uniq!.join(" ")} (the names of Debian and Ubuntu), here and where the app runs")
+      end
+
+      # -- mailbox ------------------------------------------------------------------------------
+
+      # As azu's boot check: a sender for the addresses below `Azu::Mailbox.app`, whose passwords are not short.
+      MAILBOX_PASSWORDS = %w[MAILBOX_RELAY_PASSWORD MAILBOX_POSTMARK_PASSWORD MAILBOX_SENDGRID_PASSWORD]
+      MAILBOX_SENDERS   = MAILBOX_PASSWORDS + %w[MAILBOX_MAILGUN_SIGNING_KEY MAILBOX_SES_TOPIC]
+      MAILBOX_MIN_SIZE  = 20
+
+      # Whether the mail others send to the app gets in and is processed, for a project that loads azu/mailbox.
+      def mailbox : Check?
+        return unless Mailbox.installed?(root)
+        code = source_files.map { |file| File.read(file).gsub(/^\s*#.*$/m, "") }
+        (mailbox_senders if code.any?(&.includes?("Azu::Mailbox.app"))) || mailbox_processing(code) || Check.ok("mailbox", "mails are taken in, routed and queued")
+      end
+
+      private def mailbox_senders : Check?
+        short = MAILBOX_PASSWORDS.find { |name| @env.call(name).presence.try { |value| value.size < MAILBOX_MIN_SIZE } } if strict?
+        return Check.fail("mailbox", "#{short} is shorter than #{MAILBOX_MIN_SIZE} characters, and the app refuses to start with it", "set it to a random value: openssl rand -hex 24") if short
+        return if MAILBOX_SENDERS.any? { |name| @env.call(name).presence }
+        Check.problem("mailbox", "nobody may send the app a mail#{", so it refuses to start" if strict?}", "set one of #{MAILBOX_SENDERS.join(", ")}", strict?)
+      end
+
+      private def mailbox_processing(code : Array(String)) : Check?
+        unless code.any?(&.matches?(/^\s*(?:\w+\.)*route\b.*\bto:/m))
+          return Check.warn("mailbox", "the app has no routes for its mail", "azu generate mailbox Support support@example.com")
+        end
+        return if code.any?(&.matches?(/^\s*require "azu\/mailbox\/joobq"/m))
+        Check.warn("mailbox", "mails are kept, but no job processes them", "azu generate joobq, shards install, then azu mailbox:install --force")
       end
 
       private def default_directory : Check

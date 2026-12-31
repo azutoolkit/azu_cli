@@ -112,6 +112,62 @@ module AzuCLI::DevServer
     end
   end
 
+  # The mail the app received (azu/mailbox), from its `mailbox` section: what is wrong with the setup first, then what
+  # happened, newest first, then the mailboxes its routes name. Metadata only: the app never exports an address, a subject
+  # or the pattern of a route.
+  module MailboxTab
+    STATUSES = %w[pending processing delivered failed bounced]
+
+    def self.items(data : JSON::Any?) : Array(UI::Inspector::Item)
+      return [] of UI::Inspector::Item unless data.try(&.as_h?)
+      mails = DiagnosticData.rows(data, "recent", 100).select(&.as_h?).map_with_index { |row, index| mail(row, index) }
+      mailboxes = DiagnosticData.rows(data, "mailboxes", 50).compact_map(&.as_s?).map do |name|
+        UI::Inspector::Item.new("mailbox:#{name}", "mailbox   #{name[0, 128]}", ["#{name[0, 256]}: a route names it", "", "Every route in order: azu mailbox:routes"])
+      end
+      hints(data) + mails + mailboxes
+    end
+
+    def self.metrics(data : JSON::Any?) : Array({String, String})
+      counts = DiagnosticData.field(data, "counts")
+      STATUSES.map { |status| {status.capitalize, DiagnosticData.text(counts, status, "n/a")} } + [{"Routes", DiagnosticData.text(data, "routes", "n/a")}]
+    end
+
+    private def self.mail(row : JSON::Any, index : Int32) : UI::Inspector::Item
+      at = DiagnosticData.text(row, "at", "")
+      status = DiagnosticData.text(row, "status")[0, 32]
+      provider = DiagnosticData.text(row, "provider")[0, 128]
+      mailbox = DiagnosticData.field(row, "mailbox").try(&.as_s?).try(&.[0, 256])
+      place = mailbox || (status == "failed" ? "no route" : "—")
+      details = ["#{provider}: #{status}", "Time: #{at}", "Mailbox: #{place}", "Duration: #{DiagnosticData.text(row, "ms", "not reported")} ms"]
+      DiagnosticData.field(row, "error").try(&.as_s?).try { |error| details << "Error: #{error[0, 512]}" }
+      details << "" << "Every mail there is: azu mailbox:list" << "Addresses and what a mail says are never exported."
+      UI::Inspector::Item.new("mail:#{at}:#{provider}:#{index}", "#{MailersTab.clock(at)} #{status.ljust(10)} #{provider} · #{place} · #{DiagnosticData.text(row, "ms")} ms", details)
+    end
+
+    private def self.hints(data : JSON::Any?) : Array(UI::Inspector::Item)
+      hints = [] of UI::Inspector::Item
+      if DiagnosticData.field(data, "routes").try(&.as_i64?) == 0
+        hints << hint("the app has no routes", ["No mailbox takes a mail: azu generate mailbox Support support@example.com"])
+      end
+      pending = DiagnosticData.field(DiagnosticData.field(data, "counts"), "pending").try(&.as_i64?) || 0_i64
+      late = DiagnosticData.field(data, "late").try(&.as_i64?) || 0_i64
+      if DiagnosticData.field(data, "queued").try(&.as_bool?) == false
+        hints << hint("#{waiting(pending)} and no job processes them", ["azu generate joobq, shards install, then azu mailbox:install --force"]) if pending > 0
+      elsif late > 0
+        hints << hint("#{waiting(late)}: is azu jobs:worker running?", ["For more than 5 minutes. Start it with azu jobs:worker. It looks for waiting mails every 5 minutes."])
+      end
+      hints
+    end
+
+    private def self.waiting(count : Int64) : String
+      count == 1 ? "1 mail waits" : "#{count} mails wait"
+    end
+
+    private def self.hint(text : String, details : Array(String)) : UI::Inspector::Item
+      UI::Inspector::Item.new("hint:#{text}", "hint      #{text}", [text, ""] + details)
+    end
+  end
+
   # The flags of `azu/features`, from the app's `flags` section: read-only, and without scope ids.
   module FeaturesTab
     def self.items(data : JSON::Any?) : Array(UI::Inspector::Item)

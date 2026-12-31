@@ -33,7 +33,7 @@
 * [azu jobs:*](command-reference/azu-jobs.md)
 * [azu mail:preview](command-reference/azu-mail.md)
 * [azu storage:*](command-reference/azu-storage.md)
-* [azu mailbox:install](command-reference/azu-mailbox.md)
+* [azu mailbox:*](command-reference/azu-mailbox.md)
 * [azu runs:*](command-reference/azu-runs.md)
 * [azu task](command-reference/azu-task.md)
 * [azu native:build](command-reference/azu-native-build.md)

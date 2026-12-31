@@ -95,6 +95,10 @@ module AzuCLI
 
       # Inbound mail (azu/mailbox)
       register_command("mailbox:install", Commands::MailboxInstall)
+      register_command("mailbox:routes", Commands::MailboxRoutes)
+      register_command("mailbox:list", Commands::MailboxList)
+      register_command("mailbox:deliver", Commands::MailboxDeliver)
+      register_command("mailbox:incinerate", Commands::MailboxIncinerate)
 
       # Desktop apps (azu/native)
       register_command("native:build", Commands::NativeBuildCommand)

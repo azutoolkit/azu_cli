@@ -955,6 +955,37 @@ Add inbound mail (azu/mailbox) to the project: tables, initializer, routes, sett
 Replace the initializer when it exists; the routes stay
 .RE
 .TP
+\fBazu mailbox:routes [options]\fR
+List which mailbox takes which mail, in order
+.TP
+\fBazu mailbox:list [options]\fR
+Count the mails the app received and list the newest
+.TP
+\fBazu mailbox:deliver <file.eml>\fR
+Give the app a mail from a file and have its mailbox process it now
+.RS
+.TP
+\fB\-\-to ADDRESS\fR
+The address it was sent to (default: the ones in its headers)
+.TP
+\fB\-\-yes\fR
+Do not ask when the app really sends mail or runs in production
+.RE
+.TP
+\fBazu mailbox:incinerate [options]\fR
+Delete received mails that are finished and old
+.RS
+.TP
+\fB\-\-older\-than DAYS\fR
+Only mails that came before this (default: the app's config.mailbox.keep_for, 30 days)
+.TP
+\fB\-\-yes\fR
+Delete without asking
+.TP
+\fB\-\-dry\-run\fR
+Count the mails, delete nothing
+.RE
+.TP
 \fBazu native:build [options]\fR
 Build the desktop app's installer for this system
 .RS

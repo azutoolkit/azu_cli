@@ -44,13 +44,14 @@ module AzuCLI::DevServer
       Runs
       Deployments
       Storage
+      Mailbox
     end
 
     # Stable keys follow the sidebar, even when an optional integration is hidden.
     NAVIGATION = {Tab::Dashboard, Tab::Errors, Tab::Tracing, Tab::Logs, Tab::Profiler,
                   Tab::Auth, Tab::Database, Tab::Cache, Tab::JoobQ, Tab::Jobs, Tab::Runs,
                   Tab::Commands, Tab::Console, Tab::Build, Tab::Config, Tab::Generators,
-                  Tab::Serve, Tab::Server, Tab::Pipeline, Tab::Doctor, Tab::Components, Tab::Mailers, Tab::Features, Tab::Storage, Tab::Deployments}
+                  Tab::Serve, Tab::Server, Tab::Pipeline, Tab::Doctor, Tab::Components, Tab::Mailers, Tab::Features, Tab::Storage, Tab::Mailbox, Tab::Deployments}
     SHORTCUTS = {
       Tab::Dashboard => '1', Tab::Errors => '2', Tab::Tracing => '3',
       Tab::Logs => '4', Tab::Profiler => '5', Tab::Auth => '6',
@@ -60,7 +61,7 @@ module AzuCLI::DevServer
       Tab::SQL => 's', Tab::DB => 'u', Tab::Migrations => 'i',
       Tab::Console => '`', Tab::Build => 'd', Tab::Commands => 'x',
       Tab::Config => 'v', Tab::Server => 'a', Tab::Runtime => 'w', Tab::Pipeline => 'p', Tab::Deployments => 'P',
-      Tab::Storage => 'o',
+      Tab::Storage => 'o', Tab::Mailbox => 'I',
     }
 
     getter tab = Tab::Dashboard
@@ -448,6 +449,7 @@ module AzuCLI::DevServer
         replace(section, @dashboard.items(name))
       end
       replace(Tab::Storage, StorageTab.items(@dashboard.section("storage")))
+      replace(Tab::Mailbox, MailboxTab.items(@dashboard.section("mailbox")))
       replace(Tab::Mailers, MailersTab.items(@dashboard.section("mailers")))
       replace(Tab::Features, FeaturesTab.items(@dashboard.section("flags")))
       replace(Tab::Runs, RunsTab.items(@dashboard.section("runs")))

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Added: `azu mailbox:routes`, `mailbox:list`, `mailbox:deliver FILE.eml` and `mailbox:incinerate` show which mailbox takes
+  what, count the mails, process one from a file now, and delete old ones. All answer `--json` and none prints an address.
+  They need azu 1.39.1 or later.
+- Added: `azu dev` has a Mailbox view (`I`), and `azu doctor` checks that somebody may send the app mail, that passwords
+  are not short, and that mails are routed and queued.
+
 ## v0.11.0
 
 - Added: `azu mailbox:install` lets a project receive mail (azu/mailbox): the migration, an initializer that takes mails

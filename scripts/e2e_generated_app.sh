@@ -294,6 +294,18 @@ check_mailbox() {
   echo "ok: the mail that came twice is kept once"
   expect_status '/dev-dashboard?tab=mailbox' 200
   expect_body 'SupportMailbox'
+  "$AZU_BIN" mailbox:routes --json >"$WORK/mailbox.json" || fail "azu mailbox:routes failed"
+  grep -q '"takes":"an address","mailbox":"[A-Za-z0-9]*::SupportMailbox"' "$WORK/mailbox.json" || fail "azu mailbox:routes answered $(cat "$WORK/mailbox.json")"
+  printf 'From: ada@example.org\r\nTo: support@example.com\r\nSubject: File\r\n\r\nHi\r\n' >"$WORK/mail.eml"
+  "$AZU_BIN" mailbox:deliver "$WORK/mail.eml" --json >"$WORK/mailbox.json" || fail "azu mailbox:deliver failed: $(cat "$WORK/mailbox.json")"
+  grep -q '"status":"delivered"' "$WORK/mailbox.json" || fail "azu mailbox:deliver answered $(cat "$WORK/mailbox.json")"
+  code=0; "$AZU_BIN" mailbox:deliver "$WORK/mail.eml" >/dev/null 2>&1 || code=$?
+  [ "$code" = 1 ] || fail "azu mailbox:deliver processed the same mail twice (exit $code)"
+  "$AZU_BIN" mailbox:list --json >"$WORK/mailbox.json" || fail "azu mailbox:list failed"
+  grep -q '"pending":1,"processing":0,"delivered":1' "$WORK/mailbox.json" || fail "azu mailbox:list answered $(cat "$WORK/mailbox.json")"
+  ! grep -q 'example\.' "$WORK/mailbox.json" || fail "azu mailbox:list printed an address"
+  "$AZU_BIN" mailbox:incinerate --yes --json | grep -q '"mails":0' || fail "azu mailbox:incinerate deleted a new mail"
+  echo "ok: azu mailbox:routes, deliver, list and incinerate"
 }
 
 # The Note scaffold: its files are uploaded, read at a signed address, replaced, and deleted with the record.
@@ -674,6 +686,7 @@ check_doctor() {
   expect_doctor dependencies ok
   # azu new wrote AGENTS.md
   expect_doctor agents ok
+  [ "$MAILS" = 0 ] || expect_doctor mailbox warn # no jobs in this project
   grep -q 'AGENTS.md is present' "$WORK/doctor.json" || fail "azu doctor does not see the AGENTS.md azu new wrote"
   expect_doctor port "$2"
   if [ "$DB" = sqlite ]; then

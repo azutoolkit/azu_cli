@@ -828,6 +828,53 @@ azu mailbox:install
 azu generate mailbox Support support@example.com
 ```
 
+### `azu mailbox:routes [options]`
+
+List which mailbox takes which mail, in order
+
+```bash
+azu mailbox:routes
+azu mailbox:routes --json
+```
+
+### `azu mailbox:list [options]`
+
+Count the mails the app received and list the newest
+
+```bash
+azu mailbox:list
+azu mailbox:list --json
+```
+
+### `azu mailbox:deliver <file.eml>`
+
+Give the app a mail from a file and have its mailbox process it now
+
+| Option | Description |
+| --- | --- |
+| `--to ADDRESS` | The address it was sent to (default: the ones in its headers) |
+| `--yes` | Do not ask when the app really sends mail or runs in production |
+
+```bash
+azu mailbox:deliver mail.eml
+azu mailbox:deliver mail.eml --to support@example.com --json
+```
+
+### `azu mailbox:incinerate [options]`
+
+Delete received mails that are finished and old
+
+| Option | Description |
+| --- | --- |
+| `--older-than DAYS` | Only mails that came before this (default: the app's config.mailbox.keep_for, 30 days) |
+| `--yes` | Delete without asking |
+| `--dry-run` | Count the mails, delete nothing |
+
+```bash
+azu mailbox:incinerate --dry-run
+azu mailbox:incinerate --older-than 7 --yes
+```
+
 ### `azu native:build [options]`
 
 Build the desktop app's installer for this system

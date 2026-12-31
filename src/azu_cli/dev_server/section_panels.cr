@@ -20,6 +20,8 @@ module AzuCLI::DevServer
                    {"Uploaded", StorageTab.bytes(@dashboard.section("storage"), "uploaded_bytes")},
                    {"Downloaded", StorageTab.bytes(@dashboard.section("storage"), "downloaded_bytes")}] +
                     (@dashboard.section("storage").try(&.["variants"]?) ? [{"Variants made", @dashboard.value("storage", "variants")}] : [] of {String, String})
+                when .mailbox?
+                  MailboxTab.metrics(@dashboard.section("mailbox"))
                 when .runs?
                   [{"Runs", @dashboard.value("runs", "total")}, {"Waiting for a person", @dashboard.value("runs", "waiting")},
                    {"Failed", @dashboard.value("runs", "failed")}]

@@ -181,6 +181,58 @@ describe AzuCLI::Diagnostics::Checks do
     end
   end
 
+  describe "#mailbox" do
+    routed = {"src/mailboxes/routes.cr" => %(Azu::Mailbox.routing do\n  route :all, to: X\nend\n)}
+    installed = routed.merge({"src/initializers/mailbox.cr" => %(require "azu/mailbox/ingress"\nrequire "azu/mailbox/joobq"\nAzu::App.default.routes { mount Azu::Mailbox.app, at: "/inbound" }\n)})
+    password = "0123456789abcdef0123456789"
+
+    it "says nothing in a project without azu/mailbox" do
+      in_tmp_project(files: {"src/app.cr" => %(# require "azu/mailbox/cql"\n)}) { |dir| checks(dir).mailbox.should be_nil }
+    end
+
+    it "is content with a sender, routes and jobs, and prints no password" do
+      in_tmp_project(files: installed) do |dir|
+        check = checks(dir, {"CRYSTAL_ENV" => "production", "MAILBOX_RELAY_PASSWORD" => password}).mailbox.not_nil!
+        check.status.ok?.should be_true
+        "#{check.message}#{check.hint}".should_not contain password
+        checks(dir, {"CRYSTAL_ENV" => "production", "MAILBOX_SES_TOPIC" => "arn:aws:sns:x"}).mailbox.not_nil!.status.ok?.should be_true
+      end
+    end
+
+    it "fails in production, and warns elsewhere, when nobody may send mail" do
+      in_tmp_project(files: installed) do |dir|
+        checks(dir, {"CRYSTAL_ENV" => "production"}).mailbox.not_nil!.status.fail?.should be_true
+        checks(dir).mailbox.not_nil!.status.warn?.should be_true
+      end
+      # An app that keeps mails by another way has no address to protect
+      in_tmp_project(files: routed.merge({"src/a.cr" => %(require "azu/mailbox/cql"\nrequire "azu/mailbox/joobq"\n)})) do |dir|
+        checks(dir, {"CRYSTAL_ENV" => "production"}).mailbox.not_nil!.status.ok?.should be_true
+      end
+    end
+
+    it "fails in production for a password azu refuses as too short, without printing it" do
+      in_tmp_project(files: installed) do |dir|
+        check = checks(dir, {"CRYSTAL_ENV" => "production", "MAILBOX_POSTMARK_PASSWORD" => "hunter2"}).mailbox.not_nil!
+        check.status.fail?.should be_true
+        check.message.should contain "MAILBOX_POSTMARK_PASSWORD"
+        "#{check.message}#{check.hint}".should_not contain "hunter2"
+        checks(dir, {"MAILBOX_POSTMARK_PASSWORD" => "hunter2"}).mailbox.not_nil!.status.ok?.should be_true
+      end
+    end
+
+    it "warns without routes, and without jobs" do
+      env = {"MAILBOX_RELAY_PASSWORD" => password}
+      in_tmp_project(files: installed.merge({"src/mailboxes/routes.cr" => "Azu::Mailbox.routing do\n  # route :all, to: X\nend\n"})) do |dir|
+        checks(dir, env).mailbox.not_nil!.hint.to_s.should contain "azu generate mailbox"
+      end
+      in_tmp_project(files: installed.merge({"src/initializers/mailbox.cr" => %(require "azu/mailbox/ingress"\n)})) do |dir|
+        check = checks(dir, env).mailbox.not_nil!
+        check.status.warn?.should be_true
+        check.hint.to_s.should contain "azu generate joobq"
+      end
+    end
+  end
+
   describe "#storage_programs" do
     it "says nothing unless the app loads a module that runs one" do
       in_tmp_project(files: {"src/a.cr" => %(require "azu/storage/cql"\n# require "azu/storage/variants"\n)}) do |dir|
