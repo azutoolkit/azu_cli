@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v0.13.0
+
 - Added: `azu connect` opens the dev dashboard of a production app in your browser, read-only and for a time, after somebody else
   approved it. It goes through SSH (or `--url`) to the private listener of `azu/dev/remote`, asks for what you do not say, and
   remembers the apps, your name and an approval until its time is over.
