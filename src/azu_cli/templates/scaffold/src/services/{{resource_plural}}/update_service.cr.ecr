@@ -9,7 +9,7 @@ module <%= app_module %>
 <% else -%>
       <%= model_name %>.transaction do
         record.save!
-        attach(record, files)
+        attach(record, files<%= ", signed_ids" if direct? %>)
       end
 <% end -%>
 <% if broadcast? -%>
@@ -21,7 +21,7 @@ module <%= app_module %>
 
     # A form sends an empty file for a field left blank. Check a file's type here when it matters: what the browser says
     # it is (`Content-Type`) is only a claim.
-    private def attach(record : <%= model_name %>, files : Hash(String, Azu::Params::Multipart::File)) : Nil
+    private def attach(record : <%= model_name %>, files : Hash(String, Azu::Params::Multipart::File)<%= ", signed_ids : Hash(String, String?)" if direct? %>) : Nil
       files.each do |field, file|
         next if file.size == 0
         case field
@@ -30,6 +30,19 @@ module <%= app_module %>
 <% end -%>
         end
       end
+<% if direct? -%>
+      # Files the browser sent to the storage service itself: the form has their signed ids.
+      signed_ids.each do |field, signed_id|
+        next if signed_id.nil? || signed_id.empty?
+        case field
+<% attachments.each do |field| -%>
+        when <%= quoted(field) %> then record.<%= field.name %>.attach(signed_id)
+<% end -%>
+        end
+      rescue Azu::Storage::NotFound
+        raise Azu::Response::ValidationError.new(field, "did not arrive, or was uploaded too long ago: choose the file again")
+      end
+<% end -%>
     end
 <% end -%>
   end

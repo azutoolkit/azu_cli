@@ -27,7 +27,7 @@ module AzuCLI
 
     module GeneratorCatalog
       SPECS = [
-        GeneratorSpec.new("scaffold", "[attr:type] [--spark|--inertia]", "CRUD: model, migration, endpoints, services, requests, pages, templates",
+        GeneratorSpec.new("scaffold", "[attr:type] [--spark|--inertia|--direct-uploads]", "CRUD: model, migration, endpoints, services, requests, pages, templates",
           "azu generate scaffold Post title:string content:text published:bool"),
         GeneratorSpec.new("model", "[attr:type]", "CQL model with its migration",
           "azu generate model User name:string email:string age:int32"),

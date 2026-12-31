@@ -41,6 +41,8 @@ describe AzuCLI::Commands::StorageStatus do
       result.exit_code.should eq 0
       output.should eq "disk  Disk  (new files go here)\nold  Memory  (older files, lost when the app stops)\n3 files, 2.0KiB; 1 not attached to a record\n"
       asked.should eq [JSON.parse(%({"action": "status"}))]
+      _, output, _ = status({ok: true, status: STATUS.merge({variants: 2})})
+      output.should contain "3 files, 2.0KiB, 2 of them variants; 1 not attached to a record"
       _, output, _ = status({ok: true, status: STATUS}, ["--json"])
       JSON.parse(output).should eq JSON.parse({v: 1, status: STATUS}.to_json)
     end
@@ -129,6 +131,28 @@ describe AzuCLI::Commands::StorageInstall do
       File.read(".gitignore").should eq "/lib/\n/storage/\n"
       File.read(".dockerignore").should eq "lib\nstorage\n"
       File.read("Dockerfile").should match(/^VOLUME \/data\nENV STORAGE_URL=disk:\/data\/storage\nUSER app$/m)
+    end
+  end
+
+  it "loads the modules of --with and has the Dockerfile install their programs, also later" do
+    azu = AZU.merge(%w[variants previews].to_h { |name| {"lib/azu/src/azu/storage/#{name}.cr", ""} })
+    docker = "FROM build\nRUN apt-get update \\\n && apt-get install -y --no-install-recommends lld \\\n && true\nFROM run\nRUN apt-get update \\\n && apt-get install -y --no-install-recommends ca-certificates curl \\\n && true\nUSER app\n"
+    in_tmp_project(files: azu.merge(schema).merge({"Dockerfile" => docker})) do
+      run_command(AzuCLI::Commands::StorageInstall.new, ["--with", "variants"])[0].exit_code.should eq 0
+      File.read("src/initializers/storage.cr").should contain %(require "azu/storage/cql"\nrequire "azu/storage/variants"\n)
+      File.read("Dockerfile").should contain "ca-certificates curl libvips-tools \\\n"
+      File.write("src/initializers/storage.cr", File.read("src/initializers/storage.cr") + "# mine\n")
+      2.times { run_command(AzuCLI::Commands::StorageInstall.new, ["--with", "variants,previews"])[0].exit_code.should eq 0 }
+      source = File.read("src/initializers/storage.cr")
+      source.should contain "# mine"
+      source.scan("azu/storage/variants").size.should eq 1
+      source.scan("azu/storage/previews").size.should eq 1
+      File.read("Dockerfile").should contain "ca-certificates curl libvips-tools poppler-utils ffmpeg \\\n"
+      File.read("Dockerfile").should contain "recommends lld \\\n"
+      Dir.glob("src/db/migrations/*").size.should eq 1
+
+      run_command(AzuCLI::Commands::StorageInstall.new, ["--with", "analysis"])[0].error.to_s.should contain "no azu/storage/analysis"
+      run_command(AzuCLI::Commands::StorageInstall.new, ["--with", "magic"])[0].exit_code.should eq 2
     end
   end
 

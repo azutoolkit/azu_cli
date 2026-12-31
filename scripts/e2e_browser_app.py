@@ -116,6 +116,13 @@ def main():
             def no_overflow():
                 assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "Horizontal overflow"
 
+            def upload_document(target, title, content):
+                target.goto(base + "/documents/new")
+                target.get_by_label("Title", exact=True).fill(title)
+                target.locator("input[name=cover]").set_input_files(
+                    {"name": "cover.txt", "mimeType": "text/plain", "buffer": content})
+                target.get_by_role("button", name="Save", exact=True).click()
+
             def create_product(name):
                 page.get_by_role("link", name="New product", exact=True).click()
                 page.get_by_label("Name", exact=True).fill(name)
@@ -222,11 +229,38 @@ def main():
                 page.get_by_role("button", name="Sign out").click()
                 page.goto(base + "/account")
                 expect(page).to_have_url(base + "/login")
+                messages = []
+                page.once("dialog", lambda dialog: (messages.append(dialog.message), dialog.accept()))
+                with page.expect_response("**/direct_uploads") as refused:
+                    upload_document(page, "Signed out", b"never kept")
+                assert refused.value.status == 401
+                page.wait_for_function("() => !document.querySelector('form[aria-busy=true]')")
+                assert messages and not rows("select id from documents") and not rows("select id from azu_storage_blobs")
+                page.goto(base + "/login")
                 page.get_by_label("Email", exact=True).fill("browser-e2e@example.test")
                 page.get_by_label("Password", exact=True).fill("Browser test password 42!")
                 page.get_by_role("button", name="Sign in", exact=True).click()
                 expect(page).to_have_url(base + "/account")
                 passed("Clicked registration, invalid/valid login, protected account and logout; bcrypt and cookie flags")
+
+                with page.expect_response(lambda response: response.request.method == "PUT") as sent:
+                    upload_document(page, "Direct", b"sent on its own")
+                assert sent.value.ok
+                expect(page.get_by_text("cover.txt")).to_be_visible()
+                with page.expect_request(lambda request: request.method == "POST" and "/documents/" in request.url) as form:
+                    page.goto(page.url + "/edit")
+                    page.locator("input[name=cover]").set_input_files(
+                        {"name": "second.txt", "mimeType": "text/plain", "buffer": b"in its place"})
+                    page.get_by_role("button", name="Save", exact=True).click()
+                assert b"in its place" not in (form.value.post_data_buffer or b""), "the file went through the form"
+                expect(page.get_by_text("second.txt")).to_be_visible()
+                assert rows("select filename from azu_storage_blobs") == [("second.txt",)]
+                token = page.request.get(base + "/documents/new").text().split('name="_csrf" value="')[1].split('"')[0]
+                forged = context.request.post(base + "/documents", multipart={"_csrf": token, "title": "Forged", "cover": "1"})
+                assert forged.status == 422, forged.status
+                assert rows("select title from documents") == [("Direct",)]
+                page.goto(base + "/account")  # where the restart below expects it
+                passed("A form sends its file directly, only for a signed-in user, and refuses an id it did not give")
 
                 assert context.request.post(base + "/products", form={"name": "CSRF", "price_cents": "1"}).status == 403
                 passed("A state-changing request without a CSRF token is refused")
@@ -261,6 +295,8 @@ def main():
                     plain_page.get_by_role("button", name="Save", exact=True).click()
                     expect(plain_page).to_have_url(base + "/products/new")
                     assert plain_page.get_by_label("Name", exact=True).evaluate("e => e.validity.valueMissing")
+                    upload_document(plain_page, "Plain", b"with the form")
+                    expect(plain_page.get_by_text("cover.txt")).to_be_visible()
                     plain_page.screenshot(path=str(evidence / "05-mobile-no-javascript.png"), full_page=True)
                 passed("Mobile navigation and required forms work with application JavaScript disabled")
 

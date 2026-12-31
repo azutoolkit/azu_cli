@@ -128,7 +128,13 @@ if [ -f lib/azu/src/azu/storage/cql.cr ]; then
   "$AZU_BIN" storage:install >storage.out
   if grep -qF "$(sed -n 's/^STORAGE_SECRET=//p' .env)" storage.out .env.example; then echo "the storage secret left .env" >&2; exit 1; fi
   "$AZU_BIN" generate scaffold Album title:string cover:attachment photos:attachments
-  crystal tool format --check src/services src/responses src/initializers/storage.cr src/db/migrations
+  if [ "$TYPE" = web ] && [ -f lib/azu/src/azu/storage/cql/direct_upload.cr ]; then
+    "$AZU_BIN" generate scaffold Document title:string cover:attachment --direct-uploads
+  fi
+  for module in variants previews analysis; do
+    if [ -f "lib/azu/src/azu/storage/$module.cr" ]; then "$AZU_BIN" storage:install --with "$module"; fi
+  done
+  crystal tool format --check src/services src/responses src/endpoints src/initializers/storage.cr src/db/migrations
 else
   if "$AZU_BIN" storage:install >storage.out 2>&1; then echo "storage:install accepted an azu without azu/storage/cql" >&2; exit 1; fi
   grep -q "shards update azu" storage.out || { echo "storage:install did not say how to get azu/storage/cql" >&2; cat storage.out >&2; exit 1; }

@@ -3,6 +3,10 @@
   {{ csrf_tag | safe }}
   {% if form_method %}<input type="hidden" name="_method" value="{{ form_method }}">{% endif %}
 <% else -%>
+<% if direct? -%>
+{# Sends the files to the storage service itself. Without JavaScript they come with the form. #}
+<script src="/files/azu_storage.js" defer></script>
+<% end -%>
 {# A form with files says its method in the address: azu reads a `_method` field of forms without files only. #}
 <form action="{{ form_action }}{% if form_method %}?_method={{ form_method }}{% endif %}" method="post" enctype="multipart/form-data" class="space-y-6">
   {{ csrf_tag | safe }}
@@ -26,7 +30,7 @@
 <% end -%>
 <% attachments.each do |field| -%>
   <label class="fieldset block space-y-2"><span class="fieldset-legend p-0"><%= field.label %></span>
-    <input class="file-input w-full" type="file" name="<%= field.name %>">
+    <input class="file-input w-full" type="file" name="<%= field.name %>"<%= %( data-direct-upload="/direct_uploads") if direct? %>>
     {% if form_method %}<span class="text-sm text-base-content/70"><%= field.many? ? "Adds a file to the ones that are there." : "Takes the place of the current file. Leave it empty to keep that one." %></span>{% endif %}
   </label>
 <% end -%>

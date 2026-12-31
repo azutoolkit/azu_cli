@@ -21,6 +21,9 @@ npm ci --ignore-scripts --no-audit --no-fund > ../evidence/npm-ci.log 2>&1
 npm run build:css > ../evidence/css-build.log 2>&1
 "$AZU_BIN" generate scaffold Product name:string price_cents:int32 active:bool >> ../evidence/generate.log 2>&1
 "$AZU_BIN" generate auth >> ../evidence/generate.log 2>&1
+# After auth: the endpoint of the direct uploads then asks for a signed-in user.
+"$AZU_BIN" storage:install >> ../evidence/generate.log 2>&1
+"$AZU_BIN" generate scaffold Document title:string cover:attachment --direct-uploads >> ../evidence/generate.log 2>&1
 "$AZU_BIN" generate channel Chat >> ../evidence/generate.log 2>&1
 # Index endpoint registration is idempotent and appears in a preview without
 # changing either the navigation or endpoints during a dry run.

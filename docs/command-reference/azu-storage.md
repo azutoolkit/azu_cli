@@ -30,6 +30,7 @@ flowchart LR
 
 ```sh
 azu storage:install
+azu storage:install --with variants
 azu generate scaffold Post title:string cover:attachment photos:attachments
 azu db:migrate
 azu storage:status
@@ -45,6 +46,15 @@ initializer when it exists.
 |---|---|---|
 | `STORAGE_URL` | `disk:PATH`, `s3://bucket?region=eu-west-1` or `gcs://bucket`; S3 and Google need their `require` in the initializer | the directory `storage/`; production does not boot without it |
 | `STORAGE_SECRET` | Signs the addresses of files | required in production |
+
+`--with variants,previews,analysis` also loads azu's modules for resized images, images of PDFs and videos, and sizes and
+durations, now or later in a project that has the initializer. They run programs: the runtime stage of the `Dockerfile`
+gets their packages, and [azu doctor](azu-doctor.md) names those missing on this machine. An azu without the module is refused.
+
+| Module | Packages |
+|---|---|
+| `variants` | `libvips-tools` (or ImageMagick) |
+| `previews`, `analysis` | `libvips-tools`, `poppler-utils`, `ffmpeg` |
 
 | Option of `storage:purge` | Meaning | Default |
 |---|---|---|

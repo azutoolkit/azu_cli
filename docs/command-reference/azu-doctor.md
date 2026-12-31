@@ -55,6 +55,7 @@ The checks, in the order they run:
 | `mail`         | Only in a project that loads `azu/mail`: `MAIL_URL` names a transport azu knows and the app requires. In production and staging mail that is only recorded fails. |
 | `public_url`   | Only when the app builds links with `absolute_url`: `PUBLIC_URL` must be set in production and staging. |
 | `storage`      | Only in a project that loads `azu/storage`: `STORAGE_URL` names a service azu knows and the app requires, and a directory can be written to. Production and staging need a place that lasts and `STORAGE_SECRET`. A bucket is not tried, and its name is not printed. |
+| `storage programs` | Only in a project that loads `azu/storage/variants`, `previews` or `analysis`: the programs they run (vips or ImageMagick, `pdftoppm`, `pdfinfo`, `ffmpeg`, `ffprobe`) are installed. Warns with the packages to install. |
 
 With `CRYSTAL_ENV=production`, the `env` and `secrets` problems become failures instead of warnings.
 

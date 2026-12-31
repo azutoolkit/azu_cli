@@ -67,7 +67,8 @@ module AzuCLI::DevServer
   module StorageTab
     def self.items(data : JSON::Any?) : Array(UI::Inspector::Item)
       operations = DiagnosticData.rows(data, "recent", 100).select(&.as_h?).map_with_index { |row, index| operation(row, index) }
-      operations + DiagnosticData.rows(data, "services", 50).select(&.as_h?).map { |row| service(row) }
+      operations + DiagnosticData.rows(data, "services", 50).select(&.as_h?).map { |row| service(row) } +
+        DiagnosticData.rows(data, "tools", 20).select(&.as_h?).map { |row| program(row) }
     end
 
     def self.operation(row : JSON::Any, index : Int32) : UI::Inspector::Item
@@ -82,6 +83,16 @@ module AzuCLI::DevServer
       details << "Error: #{error}" if error
       details << "" << "Keys, names and addresses of files are never exported."
       UI::Inspector::Item.new("storage:#{at}:#{name}:#{index}", label, details)
+    end
+
+    # A program variants, previews or analyses need, from an azu that says so.
+    def self.program(row : JSON::Any) : UI::Inspector::Item
+      purpose = DiagnosticData.text(row, "purpose")[0, 64]
+      package = DiagnosticData.text(row, "package")[0, 64]
+      found = DiagnosticData.field(row, "program").try(&.as_s?).try(&.[0, 64])
+      details = ["Needed for: #{purpose}", found ? "Found: #{found}" : "Not installed where the app runs", "Package: #{package}"]
+      details << "" << "Install #{package}, then restart the app." unless found
+      UI::Inspector::Item.new("program:#{purpose}", "program   #{purpose} · #{found || "missing, install #{package}"}", details)
     end
 
     def self.service(row : JSON::Any) : UI::Inspector::Item

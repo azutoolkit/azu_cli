@@ -25,6 +25,7 @@ module AzuCLI
       property parse_error : String? = nil
       property spark : Bool = false
       property inertia : Bool = false
+      property direct_uploads : Bool = false
       property demo_page : Bool = false
 
       def initialize
@@ -234,6 +235,7 @@ module AzuCLI
 
         parser.on("--spark", "Generate a database-backed live CRUD scaffold") { @spark = true }
         parser.on("--inertia", "Generate a scaffold whose pages are Inertia page components") { @inertia = true }
+        parser.on("--direct-uploads", "Scaffold: the form sends files to the storage service itself, not through the app") { @direct_uploads = true }
         parser.on("--page", "Include a runnable demo page for a Spark component") { @demo_page = true }
         parser.on("--api-only", "Generate API-only components") { @api_only = true }
         parser.on("--web-only", "Generate web-only components") { @web_only = true }
@@ -314,7 +316,7 @@ module AzuCLI
             end
           end
         end
-        if message = attachment_error(type)
+        if message = attachment_error(type) || direct_uploads_error(type)
           return message
         end
         # The migrations are written with `change` (cql 1.2): an older installed cql could not compile them.
@@ -355,6 +357,14 @@ module AzuCLI
         return "#{field.kind} fields need a standard scaffold, without --spark or --inertia" if @spark || @inertia || type.starts_with?("spark")
         return "This project's azu has no `azu/storage/cql`: #{AZU_UPDATE_HINT} and generate it again" unless AzuCLI::Storage.available?
         "'#{field.name}' is kept by azu/storage, which this app does not load: azu storage:install" unless AzuCLI::Storage.installed?
+      end
+
+      private def direct_uploads_error(type : String) : String?
+        return unless @direct_uploads
+        return "--direct-uploads is supported by scaffold" unless type == "scaffold"
+        return "--direct-uploads changes a form, and an API has none: write the endpoint of azu's docs/how-to/file-handling/upload-directly.md" if @api_only || api_project?
+        return "--direct-uploads needs an attachment field, for example cover:attachment" if @attributes.none? { |name, kind| Generators::Field.new(name, kind).attachment? }
+        "--direct-uploads needs azu 1.36.0 or later: update azu (`shards update azu`)" unless Generators::DirectUploads.available?
       end
 
       # Every generator type `execute` routes (the generator plugin validates against this list)
