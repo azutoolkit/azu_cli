@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v0.11.0
+
 - Added: `azu mailbox:install` lets a project receive mail (azu/mailbox): the migration, an initializer that takes mails
   below `/inbound`, `src/mailboxes/routes.cr`, the settings and a random `MAILBOX_RELAY_PASSWORD` in `.env`. In a project
   with JoobQ the worker processes the mails and deletes finished ones after 30 days.
