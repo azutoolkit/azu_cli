@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v0.12.0
+
 - Added: `azu mailbox:routes`, `mailbox:list`, `mailbox:deliver FILE.eml` and `mailbox:incinerate` show which mailbox takes
   what, count the mails, process one from a file now, and delete old ones. All answer `--json` and none prints an address.
   They need azu 1.39.1 or later.
