@@ -60,6 +60,12 @@ module AzuCLI::Remote
         "#{PREFIX}#{Documents.encode(to_json)}."
       end
 
+      # For a chat: says what it is to somebody who never saw one.
+      def to_message : String
+        about = ticket.try { |ticket| " (#{ticket})" }
+        "#{person} asks to look at #{url} for #{minutes} minutes: #{reason}#{about}\nTo decide, copy this message and run: azu approve\n\n#{Documents.lines(to_text)}"
+      end
+
       protected def check! : Nil
         raise Malformed.new("The request is of version #{v}; update azu") unless v == 1
         raise Malformed.new("The request asks for more than looking: #{scope.inspect}. Update azu") unless scope == OBSERVE
@@ -128,6 +134,11 @@ module AzuCLI::Remote
         "#{Approval::PREFIX}#{to_token}."
       end
 
+      # For a chat, as an answer to `Request#to_message`.
+      def to_message : String
+        "#{approval.approver} lets #{approval.person} look at #{approval.url} for #{approval.minutes} minutes from now.\nCopy this message and press Enter in azu connect.\n\n#{Documents.lines(to_text)}"
+      end
+
       # The first two parts of the token.
       def to_token : String
         Documents.join(document, signature)
@@ -163,6 +174,11 @@ module AzuCLI::Remote
       raise Malformed.new("The name, the reason or the ticket is too long or has characters that cannot be shown")
     end
 
+    # In lines that every terminal takes when they are pasted: macOS cuts one off at 1024 characters.
+    def self.lines(text : String) : String
+      text.scan(/.{1,76}/).join('\n', &.[0])
+    end
+
     # Whether *text* is shown on a terminal as it is. Several spaces could push the end of a line out of sight.
     def self.shown?(text : String, limit : Int32 = MAX_REASON) : Bool
       text.size <= limit && text.valid_encoding? && !text.includes?("  ") && text.each_char.none? { |char| hidden?(char) }
@@ -196,12 +212,12 @@ module AzuCLI::Remote
     end
 
     # The *count* parts after *prefix*, each ended by a dot, wherever they are in *text*: a chat may put quotes around them, or
-    # break them into lines. The last dot says that nothing is missing.
+    # break them into lines. The last dot says that nothing is missing. Of several texts the last one counts.
     def self.after(prefix : String, text : String, count : Int32) : Array(String)
-      start = text.index(prefix) || raise Malformed.new("Paste the text that starts with #{prefix}")
+      start = text.rindex(prefix) || raise Malformed.new("Paste the text that starts with #{prefix}")
       parts = text[(start + prefix.size)..].split('.', count + 1)
       raise Malformed.new("The end of the text is missing: copy all of it, with the last dot") if parts.size <= count
-      parts.first(count).map(&.gsub(/\s+/, ""))
+      parts.first(count).map(&.gsub(/[\s>]+/, ""))
     end
   end
 end

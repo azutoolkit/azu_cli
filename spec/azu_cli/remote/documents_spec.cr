@@ -18,6 +18,16 @@ describe AzuCLI::Remote::Documents do
     Documents::Request.read(quoted).should eq request
   end
 
+  it "sends a message in lines that a terminal takes whole, and reads it when a chat quotes it" do
+    message = request("why " * 74, "a" * 60).to_message
+    message.lines.last.size.should be <= 76
+    message.partition("azu-request:")[2].lines.max_of(&.size).should be <= 76
+    message.partition("azu-request:")[2].size.should be > 600
+    Documents::Request.read(message.lines.map { |line| "> #{line}" }.join('\n')).reason.should eq ("why " * 74).strip
+    signed = Documents::Signed.new(Documents::Approval.new(request, "sam", 30).to_json, Bytes.new(200, 7))
+    Documents::Signed.read(signed.to_message).should eq signed
+  end
+
   it "refuses a text of which the end is missing, or that is something else" do
     text = request.to_text
     {text.rchop, text[0, 60], "hello", text.sub("request", "approval"), "azu-request:%%%.", "azu-request:."}.each do |broken|

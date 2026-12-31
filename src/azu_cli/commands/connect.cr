@@ -1,54 +1,53 @@
 require "./base"
 require "../dev_server/mission_control"
 require "../remote/monitor"
+require "./dashboard_person"
 
 module AzuCLI::Commands
   class Connect < Base
+    include DashboardPerson
+
     def initialize
-      super("connect", "Look at production from this machine, read-only: a HUD of metrics, or the dev dashboard")
+      super("connect", "Look at production from this machine, read-only: the dev dashboard, or a HUD of metrics")
     end
 
-    @ssh = ""
     @snapshot = ""
     @dashboard = false
-    @url : String? = nil
-    @port = 7070
-    @person : String? = nil
-    @key : String? = nil
     @reason = ""
     @ticket : String? = nil
-    @minutes = 60
+    @minutes : Int32? = nil
     @approval : String? = nil
+    @open = true
 
-    # Whether a person is at the keyboard, and what they type; replaced in specs.
-    property terminal : Proc(Bool) = -> { STDIN.tty? }
-    property input : IO = STDIN
+    def role : String
+      "asker"
+    end
 
     def supports_json? : Bool
       false
     end
 
     protected def usage_arguments : String
-      "--ssh USER@HOST (--snapshot PATH | --dashboard --reason TEXT) [options]"
+      "[APP] [options]"
     end
 
     protected def options(parser : OptionParser) : Nil
-      parser.on("--ssh TARGET", "The SSH destination, such as monitor@production") { |value| @ssh = value }
-      parser.on("--snapshot PATH", "The snapshot file on the host, such as /run/azu/monitor.json") { |value| @snapshot = value }
-      parser.on("--dashboard", "The dev dashboard of an app with azu/dev/remote, after somebody approved it") { @dashboard = true }
-      parser.on("--reason TEXT", "With --dashboard: why you want to look") { |value| @reason = value }
-      parser.on("--minutes N", "With --dashboard: for how long (default: 60)") { |value| @minutes = whole(value, "--minutes") }
-      parser.on("--ticket TEXT", "With --dashboard: the ticket or incident this is about") { |value| @ticket = value }
-      parser.on("--as NAME", "With --dashboard: your name in the app's list (default: your user name)") { |value| @person = value }
-      parser.on("--key PATH", "With --dashboard: your Ed25519 SSH key (default: ~/.ssh/id_ed25519_sk or id_ed25519)") { |value| @key = value }
-      parser.on("--approval FILE", "With --dashboard: read the approval from a file instead of asking") { |value| @approval = value }
-      parser.on("--remote-port PORT", "With --dashboard: the port of the listener on the host (default: 7070)") { |value| @port = whole(value, "--remote-port") }
-      parser.on("--url URL", "With --dashboard, in place of --ssh: the listener behind a VPN or a port-forward") { |value| @url = value }
+      parser.on("--reason TEXT", "Why you want to look (asked for otherwise)") { |value| @reason = value }
+      parser.on("--minutes N", "For how long (default: 60)") { |value| @minutes = whole(value, "--minutes") }
+      parser.on("--ticket TEXT", "The ticket or incident this is about") { |value| @ticket = value }
+      person_options(parser)
+      parser.on("--no-open", "Print the link instead of opening the browser") { @open = false }
+      parser.on("--approval FILE", "Read the approval from a file instead of asking") { |value| @approval = value }
+      parser.on("--ssh TARGET", "The SSH destination, such as monitor@production; the same as APP") { |value| @ssh = value }
+      parser.on("--url URL", "In place of --ssh: the listener behind a VPN or a port-forward; the same as APP") { |value| @url = value }
+      parser.on("--remote-port PORT", "The port of the listener on the host (default: 7070)") { |value| @port = whole(value, "--remote-port") }
+      parser.on("--dashboard", "The dev dashboard, which is what you get without --snapshot") { @dashboard = true }
+      parser.on("--snapshot PATH", "With --ssh: a HUD of the metrics in this file on the host, such as /run/azu/monitor.json") { |value| @snapshot = value }
     end
 
     def execute : Result
-      return usage_error("azu connect takes no arguments (got #{positional.join(" ")})") unless positional.empty?
-      return dashboard if @dashboard
+      return dashboard if @dashboard || @setup || @snapshot.empty?
+      return usage_error("--snapshot takes the host as --ssh (got #{positional.join(" ")})") unless positional.empty?
       target = Remote::Target.new(@ssh, @snapshot)
       target.validate!
       terminal = UI::Terminal.detect
@@ -73,19 +72,20 @@ module AzuCLI::Commands
 
     protected def help_notes : String
       <<-HELP
+        Shows the dev dashboard of a deployed app in your browser, after somebody else approved it. It asks for what you do
+        not say, and remembers the app and your name. Send the message it prints to somebody who may approve; they run
+        azu approve. Copy their answer and press Enter. The approval works again until its time is over; without your SSH
+        key it is worth nothing. Ctrl-C ends the session. APP is an SSH host, an https address, or the name of an app you
+        went to before.
+
         With --snapshot: a HUD of metrics. Verified SSH host keys and key-based authentication are required; no remote
         commands. Configure a restricted monitoring key and snapshot publisher; see docs/command-reference/azu-connect.md.
-
-        With --dashboard: prints a request, which somebody else signs with azu approve. Paste their answer, and open the
-        link it prints. The approval works again until its time is over; without your SSH key it is worth nothing.
-        Ctrl-C ends the session.
         HELP
     end
 
     def examples : Array(String)
-      ["azu connect --ssh monitor@production --snapshot /run/azu/monitor.json",
-       "azu connect --dashboard --ssh azu-production --reason \"Checkout answers 500\" --minutes 30",
-       "azu connect --dashboard --url http://127.0.0.1:7070 --reason \"Slow queries\" --ticket OPS-7"]
+      ["azu connect --setup", "azu connect", "azu connect azu-production --reason \"Checkout answers 500\" --minutes 30",
+       "azu connect --url http://127.0.0.1:7070 --ticket OPS-7", "azu connect --ssh monitor@production --snapshot /run/azu/monitor.json"]
     end
   end
 end

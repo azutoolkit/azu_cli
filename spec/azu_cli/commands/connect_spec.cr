@@ -2,27 +2,48 @@ require "../remote/dashboard_helpers"
 
 private alias Documents = AzuCLI::Remote::Documents
 
-private def connect(typed : String, *arguments) : {AzuCLI::Commands::Result, String}
+# Types *first*, lets something happen, and types *second*.
+private class TypedAhead < IO
+  def initialize(first : String, second : String, &@between : ->)
+    @parts = [IO::Memory.new(first), IO::Memory.new(second)]
+  end
+
+  def read(slice : Bytes) : Int32
+    count = @parts.first.read(slice)
+    return count if count > 0 || @parts.size == 1
+    @parts.shift
+    @between.call
+    read(slice)
+  end
+
+  def write(slice : Bytes) : Nil
+    raise "not written to"
+  end
+end
+
+private def connect(typed : String | IO, *arguments, memory = RemoteDashboard.memory, desktop = RemoteDashboard::Desktop.new(there: false)) : {AzuCLI::Commands::Result, String}
   command = AzuCLI::Commands::Connect.new
   command.terminal = -> { true }
-  command.input = IO::Memory.new(typed)
+  command.input = typed.is_a?(String) ? IO::Memory.new(typed) : typed
+  command.memory, command.desktop = memory, desktop
   output = command.stdout = IO::Memory.new
-  command.parse_args(arguments.to_a)
+  command.parse_args([*arguments] of String)
   {command.preflight || command.execute, output.to_s}
 end
 
-private def approval(home : String, url = RemoteDashboard::Listener::TARGET, key = "ana", at = Time.utc) : Documents::Signed
+private def approval(home : String, url = RemoteDashboard::Listener::TARGET, key = "ana", at = Time.utc, minutes = 60) : Documents::Signed
   asker = AzuCLI::Remote::SSHSigner.find("#{home}/#{key}")
-  request = Documents::Request.new(url, "Ledger", "ana", asker.fingerprint, "Why", nil, 60, at.to_unix)
-  document = Documents::Approval.new(request, "sam", 60, at).to_json
+  request = Documents::Request.new(url, "Ledger", "ana", asker.fingerprint, "Why", nil, minutes, at.to_unix)
+  document = Documents::Approval.new(request, "sam", minutes, at).to_json
   Documents::Signed.new(document, AzuCLI::Remote::SSHSigner.find("#{home}/sam").sign(document, Documents::Approval::NAMESPACE))
 end
 
 describe "azu connect --dashboard" do
   RemoteDashboard.with_ssh("wants a reason, one way to the app, and one way to look") do |home|
     key = RemoteDashboard.key(home, "ana")
-    connect("", "--dashboard", "--ssh", "production", "--key", key)[0].error.should contain "--reason"
-    connect("", "--dashboard", "--reason", "x", "--key", key)[0].exit_code.should eq 2
+    RemoteDashboard.with_listener { |listener| connect("", "--as", "ana", "--url", listener.url, "--key", key)[0].error.should contain "--reason" }
+    connect("", "--key", key)[0].error.should contain "Say which app"
+    connect("", "staging", "--ssh", "production", "--key", key)[0].exit_code.should eq 2
     connect("", "--dashboard", "--reason", "x", "--key", key, "--ssh", "a", "--url", "http://127.0.0.1:1")[0].exit_code.should eq 2
     connect("", "--dashboard", "--reason", "x", "--key", key, "--ssh", "a", "--snapshot", "/x")[0].exit_code.should eq 2
     connect("", "--dashboard", "--reason", "x", "--key", key, "--url", "http://10.0.0.5:7070")[0].exit_code.should eq 2
@@ -60,5 +81,60 @@ describe "azu connect --dashboard" do
       listener.approval = "oauth"
       connect("", "--dashboard", "--reason", "Why", "--as", "ana", "--key", "#{home}/ana", "--url", listener.url)[0].error.should contain "OAuth"
     end
+  end
+
+  RemoteDashboard.with_ssh("asks for what it was not told, once, and takes the answer from the clipboard") do |home|
+    %w[ana sam].each { |name| RemoteDashboard.key(home, name) }
+    memory, key = RemoteDashboard.memory(home), "#{home}/ana"
+    RemoteDashboard.with_listener do |listener|
+      desktop = RemoteDashboard::Desktop.new
+      # presses Enter too early, then with somebody's answer copied
+      typed = TypedAhead.new("#{listener.url}\nana\nCheckout answers 500\n30\n\n", "\n") { desktop.text = approval(home, minutes: 1).to_message }
+      result, output = connect(typed, "--key", key, memory: memory, desktop: desktop)
+      result.error.should eq ""
+      output.should contain "ana asks to look at https://ledger.example.com for 30 minutes: Checkout answers 500"
+      output.should contain "It is on your clipboard"
+      desktop.opened.size.should eq 1
+      output.should contain desktop.opened.first
+
+      # another day: Enter for the app, and the approval that still holds
+      result, output = connect("\n", memory: memory, desktop: RemoteDashboard::Desktop.new)
+      result.success?.should be_true
+      output.should contain "sam approved this until"
+      output.should_not contain "azu-request:"
+
+      # it was for something else
+      output = connect("", "Ledger", "--reason", "Curious", memory: memory)[1]
+      Documents::Request.read(output).reason.should eq "Curious"
+    end
+  end
+
+  RemoteDashboard.with_ssh("asks again when the app does not take the approval it remembers") do |home|
+    %w[ana sam].each { |name| RemoteDashboard.key(home, name) }
+    memory = RemoteDashboard.memory(home)
+    memory.receive(approval(home))
+    RemoteDashboard.with_listener do |listener|
+      listener.refuses = "invalid_token"
+      output = connect("", listener.url, "--as", "ana", "--key", "#{home}/ana", memory: memory)[1]
+      output.should contain "does not take that approval any more"
+      memory.received(RemoteDashboard::Listener::TARGET, AzuCLI::Remote::SSHSigner.find("#{home}/ana").fingerprint, Time.utc).should be_nil
+    end
+  end
+
+  RemoteDashboard.with_ssh("refuses a longer time than the app allows, before anybody is asked") do |home|
+    key = RemoteDashboard.key(home, "ana")
+    RemoteDashboard.with_listener do |listener|
+      result, output = connect("", listener.url, "--as", "ana", "--key", key, "--reason", "Why", "--minutes", "241")
+      {result.exit_code, result.error.includes?("240 minutes at most"), output.includes?("azu-request:")}.should eq({2, true, false})
+    end
+  end
+
+  RemoteDashboard.with_ssh("prints the line for the app's configuration") do |home|
+    key = RemoteDashboard.key(home, "ana")
+    memory = RemoteDashboard.memory(home)
+    result, output = connect("ana\n", "--setup", "--key", key, memory: memory)
+    result.success?.should be_true
+    output.should contain %(people.asker "ana", "#{File.read("#{key}.pub").split(' ').first(2).join(' ')}"\n)
+    {memory.name, memory.key}.should eq({"ana", key})
   end
 end
