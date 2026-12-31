@@ -686,7 +686,13 @@ check_doctor() {
   expect_doctor dependencies ok
   # azu new wrote AGENTS.md
   expect_doctor agents ok
-  [ "$MAILS" = 0 ] || expect_doctor mailbox warn # no jobs in this project
+  if [ "$MAILS" = 1 ]; then
+    expect_doctor mailbox ok
+    CRYSTAL_ENV=production MAILBOX_RELAY_PASSWORD=short "$AZU_BIN" doctor >"$WORK/doctor.txt" 2>&1 || true
+    grep -q '^fail  *mailbox  *MAILBOX_RELAY_PASSWORD is shorter' "$WORK/doctor.txt" ||
+      { cat "$WORK/doctor.txt" >&2; fail "azu doctor accepts a short mailbox password in production"; }
+    echo "ok: azu doctor refuses a short mailbox password in production"
+  fi
   grep -q 'AGENTS.md is present' "$WORK/doctor.json" || fail "azu doctor does not see the AGENTS.md azu new wrote"
   expect_doctor port "$2"
   if [ "$DB" = sqlite ]; then
