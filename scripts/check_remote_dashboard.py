@@ -39,7 +39,8 @@ class Terminal:
         self.pid, self.fd = pty.fork()
         if self.pid == 0:
             os.chdir(root)
-            os.execve(azu, [azu, *arguments], dict(os.environ, PATH=f"{root}:{os.environ['PATH']}", NO_COLOR="1", AZU_NO_UPDATE_CHECK="1"))
+            os.execve(azu, [azu, *arguments], dict(os.environ, PATH=f"{root}:{os.environ['PATH']}", NO_COLOR="1", AZU_NO_UPDATE_CHECK="1",
+                                                      XDG_STATE_HOME=f"{root}/state-{arguments[0]}", DISPLAY="", WAYLAND_DISPLAY="", WSL_DISTRO_NAME=""))
 
     def until(self, pattern, seconds=20):
         deadline = time.monotonic() + seconds
@@ -154,7 +155,7 @@ KbdInteractiveAuthentication no
         command = run("approve", "--as", who, "--key", str(root / key), *more)
         command.until("Paste the request")
         command.type(request)
-        command.until(r"\[y/N\]")
+        command.until(r"\[y/N")
         command.type(answer)
         return command
 
@@ -165,7 +166,7 @@ KbdInteractiveAuthentication no
         fetch(f"http://127.0.0.1:{web}/boom/1")
 
         look = connect("--minutes", "30")
-        request = look.until(r"azu-request:[\w-]+\.")[0]
+        request = look.until(r"azu-request:[\w\s-]+\.")[0]
         ok("azu connect goes through ssh and prints a request")
 
         refused = approve(request, answer="n")
@@ -176,7 +177,7 @@ KbdInteractiveAuthentication no
         assert own.code() == 1 and "your own request" in own.output, own.output
         ok("azu approve gives nothing for a no, or for one's own request")
 
-        eve = approve(request, key="eve").until(r"azu-approval:[\w-]+\.[\w-]+\.")[0]
+        eve = approve(request, key="eve").until(r"azu-approval:[\w\s-]+\.[\w\s-]+\.")[0]
         blocked = connect()
         blocked.until("Paste the answer")
         blocked.type(eve)
@@ -184,7 +185,7 @@ KbdInteractiveAuthentication no
         ok("the app refuses an approval by a key it does not list")
 
         given = approve(request, "--minutes", "20")
-        shown = given.until(r"azu-approval:[\w-]+\.[\w-]+\.")
+        shown = given.until(r"azu-approval:[\w\s-]+\.[\w\s-]+\.")
         for part in ("ana", "Checkout answers 500", "OPS-7", url, "SHA256:"):
             assert part in given.output, f"azu approve does not show {part}"
         approval = shown[0]
@@ -232,14 +233,48 @@ KbdInteractiveAuthentication no
         assert not left, f"an ssh was left behind: {left}"
 
         fresh = connect("--minutes", "20")
-        request = fresh.until(r"azu-request:[\w-]+\.")[0]
-        fresh.type(approve(request).until(r"azu-approval:[\w-]+\.[\w-]+\.")[0])
+        request = fresh.until(r"azu-request:[\w\s-]+\.")[0]
+        fresh.type(approve(request).until(r"azu-approval:[\w\s-]+\.[\w\s-]+\.")[0])
         fresh.until("Open http")
         fresh.interrupt()
         fresh.code()
         last = json.loads(audit.read_text().splitlines()[-1])
         assert (last["action"], last["code"]) == ("dashboard.session_end", "left"), last
         ok("Ctrl-C ends the session in the app too, and leaves no ssh behind")
+
+        # Names, keys and the app are remembered by now, and so is the approval.
+        short = run("connect")
+        short.until("Which app")
+        short.type("")
+        short.until("sam approved this until")
+        short.until("Open http")
+        short.interrupt()
+        short.code()
+        ok("azu connect and Enter open the dashboard again")
+
+        other = run("connect", "production")
+        other.until("sam approved this until")
+        other.until("Open http")
+        other.interrupt()
+        other.code()
+        other = run("connect", "production", "--reason", "Slow queries", "--minutes", "15")
+        message = other.until(r"(?s)ana asks to look.*?azu-request:[\w\s-]+\.")[0]
+        assert "for 15 minutes: Slow queries" in message, message
+        trap = run("approve")
+        trap.until("Paste the request")
+        os.write(trap.fd, f"{message}\ny\ny\n".encode())
+        trap.until(r"\[y/N")
+        time.sleep(1.5)
+        assert not select.select([trap.fd], [], [], 0)[0] and "azu-approval:" not in trap.output, f"a pasted line answered: {trap.output}"
+        trap.type("10")
+        answer = trap.until(r"(?s)sam lets ana.*?azu-approval:[\w\s-]+\.[\w\s-]+\.")[0]
+        assert "for 10 minutes" in answer, answer
+        ok("a line pasted after the request does not answer for the approver, who gives less time")
+        other.type(answer)
+        other.until("Open http")
+        other.interrupt()
+        other.code()
+        ok("the whole message can be pasted back")
     except BaseException:
         print(app_log.read_text()[-2500:], file=sys.stderr)
         raise

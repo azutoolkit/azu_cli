@@ -6,7 +6,7 @@ description: Approve, with your SSH key, that somebody looks at the dev dashboar
 
 ## Overview
 
-Somebody ran [`azu connect --dashboard`](azu-connect.md) and sent you a text that starts with
+Somebody ran [`azu connect`](azu-connect.md) and sent you a message with a text that starts with
 `azu-request:`. You decide whether they may look. The app has a list of its approvers and their SSH keys, and checks your signature itself.
 
 ```mermaid
@@ -22,11 +22,21 @@ sequenceDiagram
 
 ## Quickstart
 
+Once, on your machine:
+
+```sh
+azu approve --setup
+```
+
+It finds your Ed25519 SSH key, or offers to make one, asks for your name and prints one line. Send that line to whoever maintains the app.
+From then on, copy the whole message somebody sent you and run:
+
 ```sh
 azu approve
 ```
 
-It asks for the text, shows what it says, and signs after a `y`.
+It takes the request from your clipboard, or asks you to paste it, and shows what it says. Answer `y`, or a smaller number of minutes. Your
+answer is on your clipboard: paste it into the same chat.
 
 ## Realistic output
 
@@ -45,19 +55,19 @@ It asks for the text, shows what it says, and signs after a `y`.
 
   Anybody can write a request. Check with them that they sent it, over a way you trust.
 
-Let ana look at https://ledger-production.example.com for 30 minutes, as sam? [y/N]:
+Let ana look at https://ledger-production.example.com for 30 minutes, as sam? [y/N, or fewer minutes]:
 ```
 
 Whoever you approved then sees this, and can change nothing in it:
 
 <figure><img src="../assets/terminal-ui/remote-dashboard.png" alt="The read-only dev dashboard of a production app"><figcaption><p>What an approval opens.</p></figcaption></figure>
 
-Send the `azu-approval:` text back. It is no secret: it opens nothing without the asker's SSH key.
+Send the message with the `azu-approval:` text back. It is no secret: it opens nothing without the asker's SSH key.
 
 ## Do's and don'ts
 
 * Read the address of the deployment: it is what you sign for. Lines that start with `>` are the asker's own words, checked by nobody. The app keeps your name, your key and the reason with the session.
-* Approve the shortest time that is enough (`--minutes`).
+* Approve the shortest time that is enough (a number in place of `y`).
 * Use a hardware key (`ssh-keygen -t ed25519-sk`): then nothing on your machine can approve without your touch.
 
 {% hint style="warning" %}
@@ -68,11 +78,12 @@ A request is not signed. Ask the person whether they sent it before you sign: in
 
 | Option | What it does |
 | --- | --- |
-| `--as NAME` | Your name in the app's list of approvers. Default: your user name |
-| `--key PATH` | Your Ed25519 SSH key. Default: `~/.ssh/id_ed25519_sk`, then `~/.ssh/id_ed25519` |
+| `--setup` | Prints your line for the app's configuration, and remembers your name and key |
+| `--as NAME` | Your name in the app's list of approvers. Asked for once, then remembered |
+| `--key PATH` | Your Ed25519 SSH key, then remembered. Default: `~/.ssh/id_ed25519_sk`, then `~/.ssh/id_ed25519` |
 | `--minutes N` | Approves a shorter time than was asked for, never a longer one |
 | `--request FILE` | Reads the request, or with `--revoke` the approval, from a file |
-| `--revoke` | Takes an approval back. Needs `--ssh HOST` or `--url URL`, as `azu connect` does |
+| `--revoke [APP]` | Takes an approval back. `APP`, `--ssh`, `--url` and `--remote-port` are those of `azu connect` |
 
 {% hint style="info" %}
 It needs a terminal and has no `--yes`, so that neither a script nor an agent approves in your name. Without a hardware key, though, a
@@ -82,10 +93,10 @@ program that can use your `ssh-agent` could sign without this command: the app c
 ## Take an approval back
 
 ```sh
-azu approve --revoke --ssh azu-production
+azu approve --revoke azu-production
 ```
 
-Paste the approval. The app ends its session at once. This reaches the one instance `--ssh` or `--url` leads to, and is forgotten when that
+Choose it from the approvals you gave on this machine, or paste another. The app ends its session at once. This reaches the one instance `APP` leads to, and is forgotten when that
 instance restarts, unless the app keeps it (`revoked` in
 [azu's reference](https://azutoolkit.org/docs/azu/reference/dev/remote-dashboard/)).
 

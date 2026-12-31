@@ -8,7 +8,7 @@ description: Look at production from your machine, read-only - the dev dashboard
 
 Look at a deployed app from your machine, in one of two ways. Both are read-only and neither loads the project.
 
-| | `--dashboard` | `--snapshot` |
+| | `azu connect` | `--snapshot` |
 | --- | --- | --- |
 | Shows | The dev dashboard in your browser: requests, traces, errors, queries, jobs, the map | A HUD of metrics in the terminal |
 | The app needs | `azu/dev/remote` and its settings | A collector that writes a file |
@@ -19,40 +19,59 @@ Look at a deployed app from your machine, in one of two ways. Both are read-only
 The app has to be prepared once: [Inspect production from your machine](https://azutoolkit.org/docs/azu/how-to/deployment/inspect-production/)
 in azu's documentation.
 
+Once, on your machine:
+
 ```sh
-azu connect --dashboard --ssh azu-production --reason "Checkout answers 500" --minutes 30
+azu connect --setup
+```
+
+It finds your Ed25519 SSH key, or offers to make one, asks for your name and prints one line. Send that line to whoever maintains the app;
+it is no secret. From then on:
+
+```sh
+azu connect
+```
+
+It asks which app, why, and for how long. The next time the apps you went to are a list to choose from. Everything can also be said at once:
+
+```sh
+azu connect azu-production --reason "Checkout answers 500" --minutes 30
 ```
 
 ```mermaid
 flowchart LR
-  You[azu connect --dashboard] -- request --> Approver[azu approve]
+  You[azu connect] -- request --> Approver[azu approve]
   Approver -- signed approval --> You
   Browser[Your browser] --> Relay[azu connect, 127.0.0.1]
   Relay --> SSH[SSH tunnel]
   SSH --> App[Private listener of the app]
 ```
 
-1. It connects through SSH and prints a **request**. Send it to somebody who may approve, for example in chat.
-2. They run [`azu approve`](azu-approve.md), read it, sign it, and send the **approval** back.
-3. Paste the approval. `ssh-keygen` signs with your own key, which may ask for a passphrase or a touch.
-4. Open the printed link. It works once, in one browser. **Ctrl-C** ends the session.
+1. It connects through SSH and prints a **message** with your request, which is also on your clipboard. Send it to somebody who may
+   approve, for example in chat.
+2. They copy it, run [`azu approve`](azu-approve.md), read it, sign it, and send their answer back.
+3. Copy the answer and press **Enter**. Pasting works too. `ssh-keygen` signs with your own key, which may ask for a passphrase or a touch.
+4. Your browser opens. The link is printed as well; it works once, in one browser. **Ctrl-C** ends the session.
 
-Neither text is a secret: the approval is worth nothing without your SSH key. It works again until its time is over, so after a crash
-or a deploy run the command again and paste the same approval.
+Neither text is a secret: the approval is worth nothing without your SSH key. It is remembered and works again until its time is over: after
+a crash or a deploy run `azu connect` again. With another `--reason`, `--ticket` or `--minutes` it asks for a new one.
 
 <figure><img src="../assets/terminal-ui/remote-dashboard.png" alt="The dev dashboard of a production app, opened through azu connect"><figcaption><p>The dashboard of the app in <code>scripts/remote_dashboard/</code>, through <code>azu connect --dashboard</code>.</p></figcaption></figure>
 
 | Option | What it does |
 | --- | --- |
-| `--ssh HOST` | The SSH host the app runs on. The listener is reached on the host's `127.0.0.1` |
+| `APP` | An SSH host, the `https://` address of the listener, or the name of an app you went to before |
+| `--reason TEXT` | Why you want to look. The approver reads it, and the app's audit log keeps it. Asked for otherwise |
+| `--minutes N` | For how long. Default: 60, or the longest time the app allows when that is shorter |
+| `--ticket TEXT` | The ticket or incident |
+| `--setup` | Prints your line for the app's configuration, and remembers your name and key |
+| `--as NAME` | Your name in the app's list. Asked for once, then remembered |
+| `--key PATH` | Your Ed25519 SSH key, then remembered. Default: `~/.ssh/id_ed25519_sk`, then `~/.ssh/id_ed25519` |
+| `--no-open` | Prints the link and leaves the browser alone |
+| `--approval FILE` | Reads the approval from a file |
+| `--ssh HOST` | The SSH host the app runs on, the same as `APP`. The listener is reached on the host's `127.0.0.1` |
 | `--url URL` | In place of `--ssh`: the listener behind a VPN (`https://`) or a port-forward (`http://127.0.0.1:7070`) |
 | `--remote-port PORT` | The port of the listener on the host. Default: 7070 |
-| `--reason TEXT` | Why you want to look. The approver reads it, and the app's audit log keeps it |
-| `--ticket TEXT` | The ticket or incident |
-| `--minutes N` | For how long. Default: 60 |
-| `--as NAME` | Your name in the app's list. Default: your user name |
-| `--key PATH` | Your Ed25519 SSH key. Default: `~/.ssh/id_ed25519_sk`, then `~/.ssh/id_ed25519` |
-| `--approval FILE` | Reads the approval from a file |
 
 The SSH key that opens the tunnel can be another one than the key that signs. It needs nothing but the one port:
 
@@ -62,7 +81,9 @@ restrict,port-forwarding,permitopen="127.0.0.1:7070" ssh-ed25519 <public-key> an
 
 What stays on your machine: the relay listens on `127.0.0.1` only, answers one browser, and hands on only the pages of the dashboard. Its
 address is a new name below `localhost` each time, so that no other program on your machine gets the browser's cookie. The
-key of the session is in memory and gone when the command ends; no approval, token or page is written to a file. Forwardings that your
+key of the session is in memory and gone when the command ends; no key, token or page of the dashboard is written to a file. Your name, the
+path of your key, the apps and the approvals that are not over are in `~/.local/state/azu/dashboard.json` (or below `$XDG_STATE_HOME`), for
+your user only; delete it to be asked again. Forwardings that your
 `~/.ssh/config` has for the host are opened too: give the dashboard a `Host` entry of its own when that is not wanted.
 
 | It says | What to do |
@@ -70,6 +91,7 @@ key of the session is in memory and gone when the command ends; no approval, tok
 | `ssh did not connect` | Try `ssh HOST` first: host key, key, network |
 | `There is no remote dashboard here` | The app was not started with `REMOTE_DASHBOARD_ENABLED=true`, or uses another port |
 | `The app does not accept this approval` | Compare your name and key, and the approver's, with the list in the app; ask for a shorter time |
+| Nothing is copied | On Linux it needs `wl-copy`, `xclip` or `xsel`. Over SSH there is no clipboard: copy and paste the text by hand |
 | The browser does not find `azu-….localhost` | An older Safari does not know these names: open the link in Chrome, Edge or Firefox |
 | `The session has ended` in the browser | Its time is over, it was taken back, or the app was restarted. Run the command again |
 
@@ -216,7 +238,7 @@ encode personal information. Metrics themselves can be commercially sensitive;
 the restricted account and host-key trust still matter.
 
 The snapshot is monitoring data, not a durable audit log. Do not expose a debug/console HTTP endpoint in production to feed
-this reader; to see the dev dashboard of a deployed app, use `--dashboard`.
+this reader; to see the dev dashboard of a deployed app, use `azu connect` without `--snapshot`.
 
 ## Connection behavior and limits
 
@@ -254,7 +276,7 @@ python3 scripts/check_remote_monitor.py /tmp/azu-monitor-check
 python3 scripts/check_remote_monitor.py /tmp/azu-monitor-check ./bin/azu
 ```
 
-`--dashboard` and `azu approve` have a check of their own, with a real app, a private `sshd`, two people's keys and a browser:
+The dashboard and `azu approve` have a check of their own, with a real app, a private `sshd`, two people's keys and a browser:
 
 ```sh
 python3 scripts/check_remote_dashboard.py ./bin/azu ../azu   # a clone of azutoolkit/azu with its shards

@@ -451,13 +451,17 @@ Generators extend `Teeplate::FileTree`:
   `AZU_GENERATE_SHADOW=1` marks the inner run) and writes exactly what the preview showed; `azu undo` uses the records in
   `$XDG_STATE_HOME/azu`
 
-## Looking at production (`azu connect --dashboard`, `azu approve`)
+## Looking at production (`azu connect`, `azu approve`)
 
 - `remote/documents.cr` writes the texts azu's `src/azu/dev/remote/signed_approvals.cr` reads, and azu refuses a field it does not know:
   change both. Everything in them is checked before it is shown or signed
 - `ssh_signer.cr` signs through `ssh-keygen -Y sign` (no private key is ever read), `session_key.cr` is the key of one session in memory,
   `deployment.cr` talks to the listener with a proof per request, `relay.cr` shows it to one browser on `127.0.0.1`, as a random name below `localhost` (a list of paths, a link that
   works once, `Host`/`Origin`/`Sec-Fetch-Site` checks), `tunnel.cr` is the ssh of its own (the snapshot HUD's `Target` stays as it is)
+- `commands/dashboard_person.cr` is what both ask and remember; `memory.cr` (state directory, 0600, no secret in it), `desktop.cr` (clipboard, browser: the
+  link goes through a private file, never through arguments) and `terminal`/`input` are seams: a spec never touches the real ones
+- `Paste.read` throws away what was typed or pasted after the text, so that a line in somebody's message cannot answer the approver's question;
+  the end-to-end check pastes such a `y`
 - `azu approve` is a person's decision: no `--yes`, no `--json`, a terminal only. Neither command reads the project or its `.env`
 - `python3 scripts/check_remote_dashboard.py ./bin/azu ../azu` drives it all: an app in production mode, a private sshd, both commands on a
   terminal, a browser. Run it after a change here or in azu's listener (not in CI until azu's release has `azu/dev/remote`)

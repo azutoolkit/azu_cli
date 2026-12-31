@@ -2,15 +2,19 @@
 
 ## Unreleased
 
+- Added: `azu connect` opens the dev dashboard of a production app in your browser, read-only and for a time, after somebody else
+  approved it. It goes through SSH (or `--url`) to the private listener of `azu/dev/remote`, asks for what you do not say, and
+  remembers the apps, your name and an approval until its time is over.
+- Added: `azu approve` takes such a request from the clipboard, shows it to a person and signs it with their SSH key; `--revoke` takes
+  an approval back. It needs a terminal and has no `--yes`.
+- Added: `azu connect --setup` and `azu approve --setup` print the line that lets a person into the app's configuration.
+- Fixed: a line pasted after a request cannot answer the question of `azu approve` any more. A message that ended with `y` was
+  approved without a decision.
+
 ## v0.12.1
 
 - Fixed: the `mailbox` check of `azu doctor` stopped reading a file at its first comment. It said that an app with routes
   had none, and missed a sender password that is too short in production.
-
-- Added: `azu connect --dashboard` opens the dev dashboard of a production app in your browser, read-only and for a time, after
-  somebody else approved it. It goes through SSH (or `--url`) to the private listener of `azu/dev/remote`.
-- Added: `azu approve` shows such a request to a person and signs it with their SSH key; `--revoke` takes an approval back. It needs
-  a terminal and has no `--yes`.
 
 ## v0.12.0
 

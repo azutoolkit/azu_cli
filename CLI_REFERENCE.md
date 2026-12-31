@@ -95,28 +95,32 @@ azu dev --debounce 800
 azu dev --native
 ```
 
-### `azu connect --ssh USER@HOST (--snapshot PATH | --dashboard --reason TEXT) [options]`
+### `azu connect [APP] [options]`
 
-Look at production from this machine, read-only: a HUD of metrics, or the dev dashboard
+Look at production from this machine, read-only: the dev dashboard, or a HUD of metrics
 
 | Option | Description |
 | --- | --- |
-| `--ssh TARGET` | The SSH destination, such as monitor@production |
-| `--snapshot PATH` | The snapshot file on the host, such as /run/azu/monitor.json |
-| `--dashboard` | The dev dashboard of an app with azu/dev/remote, after somebody approved it |
-| `--reason TEXT` | With --dashboard: why you want to look |
-| `--minutes N` | With --dashboard: for how long (default: 60) |
-| `--ticket TEXT` | With --dashboard: the ticket or incident this is about |
-| `--as NAME` | With --dashboard: your name in the app's list (default: your user name) |
-| `--key PATH` | With --dashboard: your Ed25519 SSH key (default: ~/.ssh/id_ed25519_sk or id_ed25519) |
-| `--approval FILE` | With --dashboard: read the approval from a file instead of asking |
-| `--remote-port PORT` | With --dashboard: the port of the listener on the host (default: 7070) |
-| `--url URL` | With --dashboard, in place of --ssh: the listener behind a VPN or a port-forward |
+| `--reason TEXT` | Why you want to look (asked for otherwise) |
+| `--minutes N` | For how long (default: 60) |
+| `--ticket TEXT` | The ticket or incident this is about |
+| `--setup` | The first time: shows the line with your name and key for the app's configuration |
+| `--as NAME` | Your name in the app's list (remembered) |
+| `--key PATH` | Your Ed25519 SSH key (remembered; default: ~/.ssh/id_ed25519_sk or id_ed25519) |
+| `--no-open` | Print the link instead of opening the browser |
+| `--approval FILE` | Read the approval from a file instead of asking |
+| `--ssh TARGET` | The SSH destination, such as monitor@production; the same as APP |
+| `--url URL` | In place of --ssh: the listener behind a VPN or a port-forward; the same as APP |
+| `--remote-port PORT` | The port of the listener on the host (default: 7070) |
+| `--dashboard` | The dev dashboard, which is what you get without --snapshot |
+| `--snapshot PATH` | With --ssh: a HUD of the metrics in this file on the host, such as /run/azu/monitor.json |
 
 ```bash
+azu connect --setup
+azu connect
+azu connect azu-production --reason "Checkout answers 500" --minutes 30
+azu connect --url http://127.0.0.1:7070 --ticket OPS-7
 azu connect --ssh monitor@production --snapshot /run/azu/monitor.json
-azu connect --dashboard --ssh azu-production --reason "Checkout answers 500" --minutes 30
-azu connect --dashboard --url http://127.0.0.1:7070 --reason "Slow queries" --ticket OPS-7
 ```
 
 ### `azu routes [options]`
@@ -709,25 +713,27 @@ azu contracts:accept
 azu contracts:accept --yes --json
 ```
 
-### `azu approve [options]`
+### `azu approve [--revoke [APP]] [options]`
 
 Approve that somebody looks at a production dashboard, with your SSH key, at a terminal
 
 | Option | Description |
 | --- | --- |
-| `--as NAME` | Your name in the app's list of approvers (default: your user name) |
-| `--key PATH` | Your Ed25519 SSH key (default: ~/.ssh/id_ed25519_sk or id_ed25519) |
-| `--request FILE` | Read the request (with --revoke: the approval) from a file instead of asking for it |
 | `--minutes N` | Approve a shorter time than was asked for |
-| `--revoke` | Take an approval back, on the instance that --ssh or --url reaches |
+| `--setup` | The first time: shows the line with your name and key for the app's configuration |
+| `--as NAME` | Your name in the app's list (remembered) |
+| `--key PATH` | Your Ed25519 SSH key (remembered; default: ~/.ssh/id_ed25519_sk or id_ed25519) |
+| `--request FILE` | Read the request (with --revoke: the approval) from a file instead of asking for it |
+| `--revoke` | Take an approval back, on the instance that APP, --ssh or --url reaches |
 | `--ssh TARGET` | With --revoke: the SSH host of the app |
 | `--url URL` | With --revoke, in place of --ssh: the listener behind a VPN or a port-forward |
 | `--remote-port PORT` | With --revoke: the port of the listener on the host (default: 7070) |
 
 ```bash
+azu approve --setup
 azu approve
-azu approve --as sam --minutes 30
-azu approve --revoke --ssh azu-production
+azu approve --minutes 30
+azu approve --revoke azu-production
 ```
 
 ### `azu runs:list [options]`
