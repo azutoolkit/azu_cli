@@ -41,7 +41,7 @@ describe Native do
       migrations.should contain "MyNotesDB.migrator"
       File.exists?("src/db/migrations/.gitkeep").should be_true
       wiring.advice.should be_empty
-      (WIRED - wiring.changed).should be_empty
+      (WIRED - wiring.changed).should eq ["shard.yml"] # a new project asks for a newer azu already
     end
   end
 
@@ -69,11 +69,19 @@ describe Native do
 
   it "lets the window use Vite's dev server, pins the bundler and asks for the azu that has windows" do
     in_new_project do
+      File.write("shard.yml", File.read("shard.yml").sub(AzuCLI::Generate::Project::AZU_VERSION, ">= 1.25.0, < 2.0")) # as an older project has it
       native.render(".")
       File.read("vite.config.js").should contain %(server: { cors: { origin: [defaultAllowedOrigins, "app://localhost"] }, watch: { ignored } })
       JSON.parse(File.read("package.json")).dig("devDependencies", "@tauri-apps/cli").should eq Native::TAURI_CLI
       YAML.parse(File.read("shard.yml")).dig("dependencies", "azu", "version").should eq Native::AZU_VERSION
       File.read(".gitignore").should contain "/src-tauri/target/"
+    end
+  end
+
+  it "never lowers the azu a project asks for" do
+    in_new_project do
+      native.render(".")
+      YAML.parse(File.read("shard.yml")).dig("dependencies", "azu", "version").should eq AzuCLI::Generate::Project::AZU_VERSION
     end
   end
 

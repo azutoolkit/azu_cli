@@ -21,7 +21,7 @@ flowchart LR
 
 {% hint style="warning" %}
 It needs azu 1.25 or newer, which a new project requires. In an older project the command stops, says so and writes
-nothing: set `version: ">= 1.25.0, < 2.0"` for azu in `shard.yml`, run `shards update azu` and run it again. It also needs [JoobQ](joobq.md) 0.9 and
+nothing: set `version: ">= 1.38.0, < 2.0"` for azu in `shard.yml`, run `shards update azu` and run it again. It also needs [JoobQ](joobq.md) 0.9 and
 Redis; without JoobQ the command names `azu generate joobq` and writes nothing.
 {% endhint %}
 

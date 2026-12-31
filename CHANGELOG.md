@@ -5,6 +5,7 @@
 - Added: `azu generate task users:seed count` writes a task of the app (`src/tasks/users/seed.cr`) with a spec, and
   `src/tasks.cr`, the program that runs tasks where there is no compiler. `azu task` lists the app's tasks and `azu task users:seed 10`
   runs one; `/dev-dashboard` runs them too. Both need azu 1.38.0 or later.
+- Changed: new projects require azu `>= 1.38.0, < 2.0`.
 - Changed: a new project loads `src/tasks` and no longer depends on Topia. Projects that use Topia keep working as they are.
 
 ## v0.9.0
