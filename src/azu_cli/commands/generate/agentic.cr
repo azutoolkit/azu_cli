@@ -54,6 +54,18 @@ module AzuCLI
         usage_error(ex.message.to_s)
       end
 
+      private def generate_task : Result
+        if message = azu_lacks(Generators::Task::MODULE, "app_tasks")
+          return error(message)
+        end
+        generator = Generators::Task.new(@generator_name, positional[2..]? || [] of String, Utils.project_module_name)
+        write_app_files(generator)
+        note("Run it with #{generator.call}, or from the Task Runner in /dev-dashboard")
+        success("Generated task #{generator.name} successfully")
+      rescue ex : ArgumentError
+        usage_error(ex.message.to_s)
+      end
+
       private def generate_mcp_tool : Result
         if message = azu_lacks("mcp/mcp.cr", "azu/mcp") || azu_lacks("handler/agent_gate.cr", "Azu::Handler::AgentGate")
           return error(message)

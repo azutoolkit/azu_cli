@@ -21,7 +21,7 @@ shards install
 # The azu a new project requires must have what the mailer, feature, policy, ai, run and mcp_tool generators build
 # on: a project as generated takes them all. Only an azu pinned by hand (CHECK_AZU_BRANCH) may lack them, and then they must refuse.
 if [ -z "${CHECK_AZU_BRANCH:-}" ]; then
-  for module in mail/mail.cr features/features.cr policy.cr ai/ai.cr runs/runs.cr mcp/mcp.cr handler/agent_gate.cr; do
+  for module in mail/mail.cr features/features.cr policy.cr ai/ai.cr runs/runs.cr mcp/mcp.cr handler/agent_gate.cr app_tasks.cr; do
     [ -f "lib/azu/src/azu/$module" ] || { echo "the azu a new project installs has no azu/${module%/*}: raise Project::AZU_VERSION" >&2; exit 1; }
   done
 fi
@@ -99,6 +99,19 @@ else
   grep -q "shards update azu" mailer.out || { echo "the mailer generator did not say how to get azu/mail" >&2; cat mailer.out >&2; exit 1; }
   [ ! -e src/mailers/notification_mailer.cr ] || { echo "the refused mailer generator wrote files" >&2; exit 1; }
 fi
+# A task: the app loads it, its program and `azu task` run it, and a wrong call is exit code 2.
+if [ -f lib/azu/src/azu/app_tasks.cr ]; then
+  "$AZU_BIN" generate task users:seed count
+  "$AZU_BIN" task | grep -q "users:seed \[count\]" || { echo "azu task does not list the generated task" >&2; exit 1; }
+  "$AZU_BIN" task users:seed 3 | grep -q 'count="3"' || { echo "azu task did not run the generated task" >&2; exit 1; }
+  code=0; "$AZU_BIN" task users:sed >/dev/null 2>&1 || code=$?
+  [ "$code" = 2 ] || { echo "azu task answered $code for a task that is not there" >&2; exit 1; }
+  crystal build --no-codegen src/tasks.cr
+else
+  if "$AZU_BIN" generate task users:seed >task.out 2>&1; then echo "the task generator accepted an azu without app tasks" >&2; exit 1; fi
+  grep -q "shards update azu" task.out || { echo "the task generator did not say how to get tasks" >&2; exit 1; }
+fi
+
 # The same for the feature generator and azu/features.
 if [ -f lib/azu/src/azu/features/features.cr ]; then
   "$AZU_BIN" generate feature new_checkout --percentage 10

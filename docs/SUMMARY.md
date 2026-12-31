@@ -34,6 +34,7 @@
 * [azu mail:preview](command-reference/azu-mail.md)
 * [azu storage:*](command-reference/azu-storage.md)
 * [azu runs:*](command-reference/azu-runs.md)
+* [azu task](command-reference/azu-task.md)
 * [azu native:build](command-reference/azu-native-build.md)
 * [azu session:*](command-reference/azu-session.md)
 * [azu openapi:*](command-reference/azu-openapi.md)

@@ -194,6 +194,8 @@ module AzuCLI
           generate_ai
         when "run"
           generate_run
+        when "task"
+          generate_task
         when "mcp_tool", "mcp-tool"
           generate_mcp_tool
         when "agents"
@@ -321,6 +323,7 @@ module AzuCLI
         end
         return if NAMELESS_GENERATORS.includes?(type) || RESOURCE_NAMED_GENERATORS.includes?(type)
 
+        return if type == "task" # its name has colons: the generator checks it
         if type == "middleware"
           return Generators::Middleware.problem(@generator_name, middleware_type)
         end

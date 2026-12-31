@@ -82,6 +82,9 @@ module AzuCLI
       register_command("runs:cancel", Commands::RunsCancel)
       register_command("runs:approve", Commands::RunsApprove)
 
+      # The app's own tasks (src/tasks)
+      register_command("task", Commands::Task)
+
       # Mail (azu/mail)
       register_command("mail:preview", Commands::MailPreview)
 

@@ -118,7 +118,7 @@ azu new shop --db mysql --yes
 | `--docker`, `--no-docker` | `Dockerfile` and `.dockerignore` (web and api only) | off |
 | `--ci CI`, `--no-ci` | `"GitHub Actions"` or `"None"` | `GitHub Actions` |
 | `--git`, `--no-git` | `git init` and a first commit | on |
-| `--example`, `--no-example` | Example code (for web and api it only changes the `tasks` target in `shard.yml`; for agentic, the refunds) | on |
+| `--example`, `--no-example` | Example code (for a cli project a `--hello` option, for agentic the refunds; web and api have none) | on |
 | `--joobq`, `--no-joobq` | JoobQ background jobs (web and api; agentic always has them) | on |
 | `--name NAME` | Project name; the positional argument works too | none |
 | `--module MODULE` | Module name | from the name: `my_app` becomes `MyApp` |
@@ -239,7 +239,6 @@ blog/
     ├── initializers/ cql_config.cr, logger.cr, joobq.cr (JoobQ)
     ├── endpoints/ pages/ requests/ responses/   the welcome and health examples
     ├── models/ services/ validators/ components/ middleware/ channels/ jobs/ tasks/
-    ├── tasks.cr      the tasks target (with --example)
     └── worker.cr     the JoobQ worker (with JoobQ)
 ```
 
@@ -266,8 +265,6 @@ dependencies:
     github: azutoolkit/session
     version: ~> 1.1
   # with JoobQ: joobq ~> 0.9 and redis
-  topia:
-    github: azutoolkit/topia
   sqlite3:                    # pg ~> 0.31.0 or mysql ~> 0.18.0 for the other databases
     github: crystal-lang/crystal-sqlite3
     version: ~> 0.24.0

@@ -36,6 +36,15 @@ module AzuCLI
         end
       end
 
+      # Requires every file of `src/<directory>` in the app file after everything else of the app.
+      def require_last(directory : String) : Nil
+        line = %(require "./#{directory}/**")
+        edit(main_file, "Add `#{line}` at the end of the app file") do |source|
+          next source if source.lines.any? { |existing| existing.strip == line }
+          source.sub(%(\nrequire "./endpoints/**"\n), %(\nrequire "./endpoints/**"\n#{line}\n)) if source.includes?(%(\nrequire "./endpoints/**"\n))
+        end
+      end
+
       # Puts *first* at the head of the app's handlers and *last* at their end. *marker* says they are there already.
       def handlers(first : String, last : String, marker : String) : Nil
         help = "Add before every other handler of the app (before CSRF):\n#{first}\nand after them:\n#{last}"
