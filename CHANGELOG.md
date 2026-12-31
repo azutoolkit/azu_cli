@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v0.10.0
+
 - Added: `azu generate task users:seed count` writes a task of the app (`src/tasks/users/seed.cr`) with a spec, and
   `src/tasks.cr`, the program that runs tasks where there is no compiler. `azu task` lists the app's tasks and `azu task users:seed 10`
   runs one; `/dev-dashboard` runs them too. Both need azu 1.38.0 or later.
