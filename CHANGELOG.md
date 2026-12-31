@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v0.12.1
+
 - Fixed: the `mailbox` check of `azu doctor` stopped reading a file at its first comment. It said that an app with routes
   had none, and missed a sender password that is too short in production.
 
