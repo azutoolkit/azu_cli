@@ -137,7 +137,7 @@ jobs:
       - name: Install system dependencies
         run: |
           apt-get update
-          apt-get install -y libevent-dev libssl-dev libxml2-dev libyaml-dev libgmp-dev
+          apt-get install -y libevent-dev libssl-dev libxml2-dev libyaml-dev libgmp-dev openssh-client
       - name: Install shards
         run: scripts/retry.sh shards install
       # The integration specs run `bin/azu`.

@@ -1,15 +1,84 @@
 ---
-description: Monitor production from a local read-only HUD using verified SSH and sanitized metric snapshots.
+description: Look at production from your machine, read-only - the dev dashboard after an approval, or a HUD of metric snapshots.
 ---
 
 # azu connect
 
 ## Overview
 
+Look at a deployed app from your machine, in one of two ways. Both are read-only and neither loads the project.
+
+| | `--dashboard` | `--snapshot` |
+| --- | --- | --- |
+| Shows | The dev dashboard in your browser: requests, traces, errors, queries, jobs, the map | A HUD of metrics in the terminal |
+| The app needs | `azu/dev/remote` and its settings | A collector that writes a file |
+| Who may look | Whoever somebody else approved, for a time | Whoever has the monitoring key |
+
+## Quickstart: the dev dashboard
+
+The app has to be prepared once: [Inspect production from your machine](https://azutoolkit.org/docs/azu/how-to/deployment/inspect-production/)
+in azu's documentation.
+
+```sh
+azu connect --dashboard --ssh azu-production --reason "Checkout answers 500" --minutes 30
+```
+
+```mermaid
+flowchart LR
+  You[azu connect --dashboard] -- request --> Approver[azu approve]
+  Approver -- signed approval --> You
+  Browser[Your browser] --> Relay[azu connect, 127.0.0.1]
+  Relay --> SSH[SSH tunnel]
+  SSH --> App[Private listener of the app]
+```
+
+1. It connects through SSH and prints a **request**. Send it to somebody who may approve, for example in chat.
+2. They run [`azu approve`](azu-approve.md), read it, sign it, and send the **approval** back.
+3. Paste the approval. `ssh-keygen` signs with your own key, which may ask for a passphrase or a touch.
+4. Open the printed link. It works once, in one browser. **Ctrl-C** ends the session.
+
+Neither text is a secret: the approval is worth nothing without your SSH key. It works again until its time is over, so after a crash
+or a deploy run the command again and paste the same approval.
+
+<figure><img src="../assets/terminal-ui/remote-dashboard.png" alt="The dev dashboard of a production app, opened through azu connect"><figcaption><p>The dashboard of the app in <code>scripts/remote_dashboard/</code>, through <code>azu connect --dashboard</code>.</p></figcaption></figure>
+
+| Option | What it does |
+| --- | --- |
+| `--ssh HOST` | The SSH host the app runs on. The listener is reached on the host's `127.0.0.1` |
+| `--url URL` | In place of `--ssh`: the listener behind a VPN (`https://`) or a port-forward (`http://127.0.0.1:7070`) |
+| `--remote-port PORT` | The port of the listener on the host. Default: 7070 |
+| `--reason TEXT` | Why you want to look. The approver reads it, and the app's audit log keeps it |
+| `--ticket TEXT` | The ticket or incident |
+| `--minutes N` | For how long. Default: 60 |
+| `--as NAME` | Your name in the app's list. Default: your user name |
+| `--key PATH` | Your Ed25519 SSH key. Default: `~/.ssh/id_ed25519_sk`, then `~/.ssh/id_ed25519` |
+| `--approval FILE` | Reads the approval from a file |
+
+The SSH key that opens the tunnel can be another one than the key that signs. It needs nothing but the one port:
+
+```text
+restrict,port-forwarding,permitopen="127.0.0.1:7070" ssh-ed25519 <public-key> ana
+```
+
+What stays on your machine: the relay listens on `127.0.0.1` only, answers one browser, and hands on only the pages of the dashboard. Its
+address is a new name below `localhost` each time, so that no other program on your machine gets the browser's cookie. The
+key of the session is in memory and gone when the command ends; no approval, token or page is written to a file. Forwardings that your
+`~/.ssh/config` has for the host are opened too: give the dashboard a `Host` entry of its own when that is not wanted.
+
+| It says | What to do |
+| --- | --- |
+| `ssh did not connect` | Try `ssh HOST` first: host key, key, network |
+| `There is no remote dashboard here` | The app was not started with `REMOTE_DASHBOARD_ENABLED=true`, or uses another port |
+| `The app does not accept this approval` | Compare your name and key, and the approver's, with the list in the app; ask for a shorter time |
+| The browser does not find `azu-….localhost` | An older Safari does not know these names: open the link in Chrome, Edge or Firefox |
+| `The session has ended` in the browser | Its time is over, it was taken back, or the app was restarted. Run the command again |
+
+## The metrics HUD: `--snapshot`
+
 Inspect a deployment from your machine through verified SSH and a bounded snapshot file. This view is read-only: local generators, the console, session mutations, mail delivery, and job replay stay unavailable.
 
 {% hint style="info" %}
-Provision the restricted SSH identity and publisher described below before
+This and everything below is about `--snapshot`. Provision the restricted SSH identity and publisher described below before
 connecting. The CLI does not install or discover a production agent.
 {% endhint %}
 
@@ -22,7 +91,7 @@ flowchart LR
   Filter --> HUD[Local read-only HUD]
 ```
 
-## Quickstart
+### Quickstart
 
 Run the HUD on your own machine and read production metrics over authenticated SSH:
 
@@ -146,8 +215,8 @@ Queue names must contain only letters, digits, `_`, `.`, `:`, or `-` and must no
 encode personal information. Metrics themselves can be commercially sensitive;
 the restricted account and host-key trust still matter.
 
-The snapshot is monitoring data, not a durable audit log. Do not enable `azu/dev`
-or expose a debug/console HTTP endpoint in production to feed this reader.
+The snapshot is monitoring data, not a durable audit log. Do not expose a debug/console HTTP endpoint in production to feed
+this reader; to see the dev dashboard of a deployed app, use `--dashboard`.
 
 ## Connection behavior and limits
 
@@ -183,6 +252,12 @@ crystal build scripts/check_remote_monitor.cr -o /tmp/azu-monitor-check
 python3 scripts/check_remote_monitor.py /tmp/azu-monitor-check
 # Also exercise the actual connect command in a PTY, if bin/azu is built:
 python3 scripts/check_remote_monitor.py /tmp/azu-monitor-check ./bin/azu
+```
+
+`--dashboard` and `azu approve` have a check of their own, with a real app, a private `sshd`, two people's keys and a browser:
+
+```sh
+python3 scripts/check_remote_dashboard.py ./bin/azu ../azu   # a clone of azutoolkit/azu with its shards
 ```
 
 This validates the transport locally. Your production identity, authorization,

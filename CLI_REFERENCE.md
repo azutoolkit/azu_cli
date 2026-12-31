@@ -9,7 +9,7 @@ themselves (`make reference`), and a spec fails when it differs from them: chang
 
 Every command takes `--help` (usage, options, notes and examples; it never runs the command) and
 `--ui MODE` (`rich`, `plain` or `json`). With `--json` a command prints exactly one JSON document on stdout;
-these stream or need a terminal and do not take it: `help`, `serve`, `dev`, `connect`, `console`, `mcp`, `joobq`, `jobs:worker`, `jobs:ui`, `runs:approve`, `completion`.
+these stream or need a terminal and do not take it: `help`, `serve`, `dev`, `connect`, `approve`, `console`, `mcp`, `joobq`, `jobs:worker`, `jobs:ui`, `runs:approve`, `completion`.
 
 Exit codes: `0` success; `1` failure; `2` invalid usage: an unknown option, a bad value, or a confirmation nobody can answer.
 
@@ -95,17 +95,28 @@ azu dev --debounce 800
 azu dev --native
 ```
 
-### `azu connect --ssh USER@HOST --snapshot PATH`
+### `azu connect --ssh USER@HOST (--snapshot PATH | --dashboard --reason TEXT) [options]`
 
-Monitor production over verified SSH with a read-only local HUD
+Look at production from this machine, read-only: a HUD of metrics, or the dev dashboard
 
 | Option | Description |
 | --- | --- |
 | `--ssh TARGET` | The SSH destination, such as monitor@production |
 | `--snapshot PATH` | The snapshot file on the host, such as /run/azu/monitor.json |
+| `--dashboard` | The dev dashboard of an app with azu/dev/remote, after somebody approved it |
+| `--reason TEXT` | With --dashboard: why you want to look |
+| `--minutes N` | With --dashboard: for how long (default: 60) |
+| `--ticket TEXT` | With --dashboard: the ticket or incident this is about |
+| `--as NAME` | With --dashboard: your name in the app's list (default: your user name) |
+| `--key PATH` | With --dashboard: your Ed25519 SSH key (default: ~/.ssh/id_ed25519_sk or id_ed25519) |
+| `--approval FILE` | With --dashboard: read the approval from a file instead of asking |
+| `--remote-port PORT` | With --dashboard: the port of the listener on the host (default: 7070) |
+| `--url URL` | With --dashboard, in place of --ssh: the listener behind a VPN or a port-forward |
 
 ```bash
 azu connect --ssh monitor@production --snapshot /run/azu/monitor.json
+azu connect --dashboard --ssh azu-production --reason "Checkout answers 500" --minutes 30
+azu connect --dashboard --url http://127.0.0.1:7070 --reason "Slow queries" --ticket OPS-7
 ```
 
 ### `azu routes [options]`
@@ -696,6 +707,27 @@ Pin the app's contracts, validate rules and OpenAPI document in azu.contracts.lo
 azu contracts:accept --dry-run
 azu contracts:accept
 azu contracts:accept --yes --json
+```
+
+### `azu approve [options]`
+
+Approve that somebody looks at a production dashboard, with your SSH key, at a terminal
+
+| Option | Description |
+| --- | --- |
+| `--as NAME` | Your name in the app's list of approvers (default: your user name) |
+| `--key PATH` | Your Ed25519 SSH key (default: ~/.ssh/id_ed25519_sk or id_ed25519) |
+| `--request FILE` | Read the request (with --revoke: the approval) from a file instead of asking for it |
+| `--minutes N` | Approve a shorter time than was asked for |
+| `--revoke` | Take an approval back, on the instance that --ssh or --url reaches |
+| `--ssh TARGET` | With --revoke: the SSH host of the app |
+| `--url URL` | With --revoke, in place of --ssh: the listener behind a VPN or a port-forward |
+| `--remote-port PORT` | With --revoke: the port of the listener on the host (default: 7070) |
+
+```bash
+azu approve
+azu approve --as sam --minutes 30
+azu approve --revoke --ssh azu-production
 ```
 
 ### `azu runs:list [options]`

@@ -1,0 +1,251 @@
+#!/usr/bin/env python3
+"""Drives `azu connect --dashboard` and `azu approve` from end to end: a real app in production mode, a private sshd, two people
+with keys of their own, both commands on a terminal, and (when Node has Playwright) the dashboard in a browser.
+
+Usage: python3 scripts/check_remote_dashboard.py BIN_AZU AZU_CHECKOUT
+AZU_CHECKOUT is a clone of azutoolkit/azu with its shards installed. Needs OpenSSH's client, server and ssh-keygen. Changes
+nothing in ~/.ssh. AZU_DASHBOARD_APP names an app compiled before; AZU_SCREENSHOT gets a picture of the dashboard.
+"""
+import getpass, json, os, pty, re, select, shlex, signal, socket, subprocess, sys, tempfile, time, urllib.error, urllib.parse, urllib.request
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+azu, checkout = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2])
+
+
+def free_port():
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        return probe.getsockname()[1]
+
+
+def wait_for(port, process, log):
+    for _ in range(200):
+        if process.poll() is not None:
+            raise RuntimeError(Path(log).read_text())
+        try:
+            socket.create_connection(("127.0.0.1", port), timeout=0.1).close()
+            return
+        except OSError:
+            time.sleep(0.05)
+    raise RuntimeError(f"nothing listens on {port}")
+
+
+class Terminal:
+    """A command on a terminal of its own."""
+
+    def __init__(self, root, *arguments):
+        self.output = ""
+        self.pid, self.fd = pty.fork()
+        if self.pid == 0:
+            os.chdir(root)
+            os.execve(azu, [azu, *arguments], dict(os.environ, PATH=f"{root}:{os.environ['PATH']}", NO_COLOR="1", AZU_NO_UPDATE_CHECK="1"))
+
+    def until(self, pattern, seconds=20):
+        deadline = time.monotonic() + seconds
+        while time.monotonic() < deadline:
+            if found := re.search(pattern, self.output):
+                return found
+            if select.select([self.fd], [], [], 0.1)[0]:
+                try:
+                    self.output += os.read(self.fd, 65536).decode(errors="replace").replace("\r", "")
+                except OSError:
+                    break
+        raise AssertionError(f"{pattern!r} did not come: {self.output[-2000:]}")
+
+    def type(self, text):
+        os.write(self.fd, (text + "\n").encode())
+
+    def interrupt(self):
+        os.write(self.fd, b"\x03")
+
+    def code(self, seconds=15):
+        deadline = time.monotonic() + seconds
+        while time.monotonic() < deadline:
+            done, status = os.waitpid(self.pid, os.WNOHANG)
+            if done:
+                self.pid = 0
+                return os.waitstatus_to_exitcode(status)
+            if select.select([self.fd], [], [], 0.05)[0]:
+                try:
+                    self.output += os.read(self.fd, 65536).decode(errors="replace")
+                except OSError:
+                    time.sleep(0.05)
+        raise AssertionError(f"the command did not end: {self.output[-2000:]}")
+
+    def stop(self):
+        if self.pid:
+            os.kill(self.pid, signal.SIGKILL)
+            os.waitpid(self.pid, 0)
+
+
+def fetch(url, **headers):
+    # a browser knows that every name below localhost is this machine; the C library may not
+    name = urllib.parse.urlsplit(url)
+    if name.hostname.endswith(".localhost"):
+        url, headers = url.replace(name.netloc, f"127.0.0.1:{name.port}", 1), {"Host": name.netloc, **headers}
+    request = urllib.request.Request(url, headers={name.replace("_", "-"): value for name, value in headers.items()})
+    try:
+        with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(request, timeout=30) as answer:
+            return answer.status, answer.headers, answer.read().decode()
+    except urllib.error.HTTPError as answer:
+        return answer.code, answer.headers, answer.read().decode()
+
+
+def ok(what):
+    print(f"ok: {what}", flush=True)
+
+
+with tempfile.TemporaryDirectory(prefix="azu-dash-") as directory:
+    root = Path(directory)
+    for name in ("host", "login", "ana", "sam", "eve"):
+        subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", name, "-f", str(root / name)], check=True)
+
+    binary = os.environ.get("AZU_DASHBOARD_APP") or str(root / "app")
+    if not os.path.exists(binary):
+        library = subprocess.run(["crystal", "env", "CRYSTAL_PATH"], capture_output=True, text=True, check=True).stdout.strip().split(":")[-1]
+        subprocess.run(["crystal", "build", "--no-debug", "-o", binary, str(HERE / "remote_dashboard/app.cr")], check=True, cwd=checkout,
+                       env=dict(os.environ, CRYSTAL_PATH=f"{checkout}/src:{checkout}/lib:{library}"))
+
+    web, dashboard, ssh = free_port(), free_port(), free_port()
+    url, audit = "https://ledger-production.example.com", root / "audit.log"
+    app_log, ssh_log = root / "app.log", root / "sshd.log"
+    app = subprocess.Popen([binary], cwd=directory, stdout=app_log.open("w"), stderr=subprocess.STDOUT,
+                           env=dict(os.environ, CRYSTAL_ENV="production", HOST="127.0.0.1", PORT=str(web), CSRF_SECRET="x" * 40, AUDIT=str(audit),
+                                    ANA=str(root / "ana.pub"), SAM=str(root / "sam.pub"), REMOTE_DASHBOARD_ENABLED="true",
+                                    REMOTE_DASHBOARD_URL=url, REMOTE_DASHBOARD_PORT=str(dashboard)))
+    (root / "authorized_keys").write_text(f'restrict,port-forwarding,permitopen="127.0.0.1:{dashboard}" ' + (root / "login.pub").read_text())
+    (root / "authorized_keys").chmod(0o600)
+    (root / "sshd_config").write_text(f"""Port {ssh}
+ListenAddress 127.0.0.1
+HostKey {root}/host
+PidFile {root}/sshd.pid
+AuthorizedKeysFile {root}/authorized_keys
+StrictModes no
+UsePAM no
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+""")
+    (root / "known_hosts").write_text(f"[127.0.0.1]:{ssh} " + (root / "host.pub").read_text())
+    (root / "ssh_config").write_text(f"""Host production
+  HostName 127.0.0.1
+  Port {ssh}
+  User {getpass.getuser()}
+  IdentityFile {root}/login
+  IdentitiesOnly yes
+  UserKnownHostsFile {root}/known_hosts
+  GlobalKnownHostsFile /dev/null
+""")
+    (root / "ssh").write_text(f'#!/bin/sh\nexec /usr/bin/ssh -F {shlex.quote(str(root / "ssh_config"))} "$@"\n')
+    (root / "ssh").chmod(0o700)
+    os.makedirs("/run/sshd", exist_ok=True)
+    server = subprocess.Popen(["/usr/sbin/sshd", "-D", "-e", "-f", str(root / "sshd_config")], stdout=ssh_log.open("w"), stderr=subprocess.STDOUT)
+    terminals = []
+
+    def run(*arguments):
+        terminals.append(Terminal(directory, *arguments))
+        return terminals[-1]
+
+    def connect(*more):
+        return run("connect", "--dashboard", "--ssh", "production", "--remote-port", str(dashboard), "--as", "ana", "--key", str(root / "ana"),
+                   "--reason", "Checkout answers 500", "--ticket", "OPS-7", *more)
+
+    def approve(request, *more, key="sam", who="sam", answer="y"):
+        command = run("approve", "--as", who, "--key", str(root / key), *more)
+        command.until("Paste the request")
+        command.type(request)
+        command.until(r"\[y/N\]")
+        command.type(answer)
+        return command
+
+    try:
+        wait_for(web, app, app_log)
+        wait_for(dashboard, app, app_log)
+        wait_for(ssh, server, ssh_log)
+        fetch(f"http://127.0.0.1:{web}/boom/1")
+
+        look = connect("--minutes", "30")
+        request = look.until(r"azu-request:[\w-]+\.")[0]
+        ok("azu connect goes through ssh and prints a request")
+
+        refused = approve(request, answer="n")
+        assert refused.code() == 1 and "azu-approval:" not in refused.output, refused.output
+        own = run("approve", "--as", "sam", "--key", str(root / "ana"))
+        own.until("Paste the request")
+        own.type(request)
+        assert own.code() == 1 and "your own request" in own.output, own.output
+        ok("azu approve gives nothing for a no, or for one's own request")
+
+        eve = approve(request, key="eve").until(r"azu-approval:[\w-]+\.[\w-]+\.")[0]
+        blocked = connect()
+        blocked.until("Paste the answer")
+        blocked.type(eve)
+        assert blocked.code() == 1 and "does not accept this approval" in blocked.output, blocked.output
+        ok("the app refuses an approval by a key it does not list")
+
+        given = approve(request, "--minutes", "20")
+        shown = given.until(r"azu-approval:[\w-]+\.[\w-]+\.")
+        for part in ("ana", "Checkout answers 500", "OPS-7", url, "SHA256:"):
+            assert part in given.output, f"azu approve does not show {part}"
+        approval = shown[0]
+        # as a chat may give it back
+        look.until("Paste the answer")
+        look.type(f'> "{approval[:200]}')
+        look.type(f'{approval[200:]}" there you go')
+        link = look.until(r"Open (http://azu-[0-9a-f]+\.localhost:\d+/open/[\w-]+)")[1]
+        base = link.split("/open/")[0]
+        ok("the approval opens a relay")
+
+        assert fetch(f"{base}/dev-dashboard")[0] == 403, "the relay answers without its secret"
+        assert fetch(link, Host="attacker.example")[0] == 421, "the relay answers under another name"
+        events = [json.loads(line) for line in audit.read_text().splitlines()]
+        started = events[-1]
+        assert (started["action"], started["person"], started["code"]) == ("dashboard.session_start", "ana", None), started
+        assert started["details"]["approver"] == "sam" and started["details"]["reason"] == "Checkout answers 500", started
+        ok("the session is in the audit log with who approved and why")
+
+        browser = subprocess.run(["node", str(HERE / "remote_dashboard/browser.cjs"), link, f"http://127.0.0.1:{web}"], timeout=100)
+        assert browser.returncode == 0, "the browser found something"
+        assert fetch(link)[0] == 403, "the link worked twice"
+
+        # A second connection with the same approval, as after a crash; the first one is replaced.
+        again = connect("--approval", str(root / "approval"))
+        assert again.code() != 0, "a missing file is no approval"
+        (root / "approval").write_text(approval)
+        again = connect("--approval", str(root / "approval"))
+        again.until("Open http")
+        ok("the same approval works again")
+
+        back = run("approve", "--revoke", "--as", "sam", "--key", str(root / "sam"), "--ssh", "production", "--remote-port", str(dashboard), "--request", str(root / "approval"))
+        back.until(r"\[y/N\]")
+        back.type("y")
+        assert back.code() == 0, back.output
+        late = connect("--approval", str(root / "approval"))
+        assert late.code() == 1, late.output
+        ok("an approval that was taken back opens nothing")
+
+        look.interrupt()
+        look.code()
+        again.interrupt()
+        again.code()
+        left = subprocess.run(["pgrep", "-f", str(root / "ssh_config")], capture_output=True, text=True).stdout
+        assert not left, f"an ssh was left behind: {left}"
+
+        fresh = connect("--minutes", "20")
+        request = fresh.until(r"azu-request:[\w-]+\.")[0]
+        fresh.type(approve(request).until(r"azu-approval:[\w-]+\.[\w-]+\.")[0])
+        fresh.until("Open http")
+        fresh.interrupt()
+        fresh.code()
+        last = json.loads(audit.read_text().splitlines()[-1])
+        assert (last["action"], last["code"]) == ("dashboard.session_end", "left"), last
+        ok("Ctrl-C ends the session in the app too, and leaves no ssh behind")
+    except BaseException:
+        print(app_log.read_text()[-2500:], file=sys.stderr)
+        raise
+    finally:
+        for terminal in terminals:
+            terminal.stop()
+        for process in (app, server):
+            process.terminate()
+            process.wait(timeout=10)
