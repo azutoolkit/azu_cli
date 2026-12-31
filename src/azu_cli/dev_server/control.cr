@@ -56,7 +56,7 @@ module AzuCLI
       # The registered commands the panel leaves out (aliases aside): they need names, files or choices typed with
       # them, or they keep running or own the terminal.
       LEFT_OUT = {"new", "init", "help", "update", "mcp", "generate", "undo", "contracts:accept", "session:setup", "openapi:generate",
-                  "serve", "dev", "connect", "console", "joobq", "jobs:worker", "jobs:ui", "commands", "context", "agents:init",
+                  "serve", "dev", "connect", "approve", "console", "joobq", "jobs:worker", "jobs:ui", "commands", "context", "agents:init",
                   "runs:show", "runs:cancel", "runs:approve", "native:build", "storage:install", "mailbox:install", "mailbox:deliver", "task"}
 
       # Every other command: they run to an end without a terminal. Commands that would ask "are you sure?" get

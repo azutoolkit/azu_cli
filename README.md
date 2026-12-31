@@ -121,6 +121,9 @@ Press **g** to compose a generator
 or **:** to enter an Azu command, review its arguments, then confirm execution
 without leaving the dashboard. See [commands inside the HUD](docs/command-reference/azu-dev.md).
 
+`azu connect --dashboard --ssh azu-production --reason "..."` opens the dev dashboard of a production app in your browser,
+read-only and for a time, after somebody else signed for it with [`azu approve`](docs/command-reference/azu-approve.md).
+
 `azu connect --ssh azu-production --snapshot /run/azu/monitor.json` opens a
 read-only local HUD backed by verified SSH. Provision a restricted monitoring key
 and sanitized snapshot publisher first; the [production connection guide](docs/command-reference/azu-connect.md)

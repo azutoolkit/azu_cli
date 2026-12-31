@@ -8,7 +8,7 @@ azu \- command line interface of the Azu Toolkit
 [\fIoptions\fR] [\fIarguments\fR]
 .SH DESCRIPTION
 Creates Azu projects, generates code, runs the development server, manages the database (CQL) and background jobs (JoobQ).
-Every command takes \fB\-\-help\fR and \fB\-\-ui\fR \fIMODE\fR (rich, plain or json). With \fB\-\-json\fR a command prints exactly one JSON document on standard output; these do not take it: help, serve, dev, connect, console, mcp, joobq, jobs:worker, jobs:ui, runs:approve, completion.
+Every command takes \fB\-\-help\fR and \fB\-\-ui\fR \fIMODE\fR (rich, plain or json). With \fB\-\-json\fR a command prints exactly one JSON document on standard output; these do not take it: help, serve, dev, connect, approve, console, mcp, joobq, jobs:worker, jobs:ui, runs:approve, completion.
 .SH COMMANDS
 .SS Project
 .TP
@@ -135,8 +135,8 @@ Run the app in its desktop window instead of on a port (azu generate native)
 Export telemetry atomically in a private directory for MCP
 .RE
 .TP
-\fBazu connect \-\-ssh USER@HOST \-\-snapshot PATH\fR
-Monitor production over verified SSH with a read\-only local HUD
+\fBazu connect \-\-ssh USER@HOST (\-\-snapshot PATH | \-\-dashboard \-\-reason TEXT) [options]\fR
+Look at production from this machine, read\-only: a HUD of metrics, or the dev dashboard
 .RS
 .TP
 \fB\-\-ssh TARGET\fR
@@ -144,6 +144,33 @@ The SSH destination, such as monitor@production
 .TP
 \fB\-\-snapshot PATH\fR
 The snapshot file on the host, such as /run/azu/monitor.json
+.TP
+\fB\-\-dashboard\fR
+The dev dashboard of an app with azu/dev/remote, after somebody approved it
+.TP
+\fB\-\-reason TEXT\fR
+With \-\-dashboard: why you want to look
+.TP
+\fB\-\-minutes N\fR
+With \-\-dashboard: for how long (default: 60)
+.TP
+\fB\-\-ticket TEXT\fR
+With \-\-dashboard: the ticket or incident this is about
+.TP
+\fB\-\-as NAME\fR
+With \-\-dashboard: your name in the app's list (default: your user name)
+.TP
+\fB\-\-key PATH\fR
+With \-\-dashboard: your Ed25519 SSH key (default: ~/.ssh/id_ed25519_sk or id_ed25519)
+.TP
+\fB\-\-approval FILE\fR
+With \-\-dashboard: read the approval from a file instead of asking
+.TP
+\fB\-\-remote\-port PORT\fR
+With \-\-dashboard: the port of the listener on the host (default: 7070)
+.TP
+\fB\-\-url URL\fR
+With \-\-dashboard, in place of \-\-ssh: the listener behind a VPN or a port\-forward
 .RE
 .TP
 \fBazu routes [options]\fR
@@ -864,6 +891,35 @@ Show the changes, write nothing
 .TP
 \fB\-\-yes\fR
 Write without asking
+.RE
+.TP
+\fBazu approve [options]\fR
+Approve that somebody looks at a production dashboard, with your SSH key, at a terminal
+.RS
+.TP
+\fB\-\-as NAME\fR
+Your name in the app's list of approvers (default: your user name)
+.TP
+\fB\-\-key PATH\fR
+Your Ed25519 SSH key (default: ~/.ssh/id_ed25519_sk or id_ed25519)
+.TP
+\fB\-\-request FILE\fR
+Read the request (with \-\-revoke: the approval) from a file instead of asking for it
+.TP
+\fB\-\-minutes N\fR
+Approve a shorter time than was asked for
+.TP
+\fB\-\-revoke\fR
+Take an approval back, on the instance that \-\-ssh or \-\-url reaches
+.TP
+\fB\-\-ssh TARGET\fR
+With \-\-revoke: the SSH host of the app
+.TP
+\fB\-\-url URL\fR
+With \-\-revoke, in place of \-\-ssh: the listener behind a VPN or a port\-forward
+.TP
+\fB\-\-remote\-port PORT\fR
+With \-\-revoke: the port of the listener on the host (default: 7070)
 .RE
 .TP
 \fBazu runs:list [options]\fR

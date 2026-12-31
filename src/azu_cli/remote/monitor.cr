@@ -6,9 +6,11 @@ require "../dev_server/telemetry"
 
 module AzuCLI::Remote
   record Target, host : String, snapshot : String do
+    HOST = /\A(?:[A-Za-z0-9_][A-Za-z0-9_.-]*@)?[A-Za-z0-9][A-Za-z0-9_.-]*\z/
+
     def validate! : Nil
       raise ArgumentError.new("Host or snapshot path is too long") if host.size > 255 || snapshot.size > 4096
-      unless host.matches?(/\A(?:[A-Za-z0-9_][A-Za-z0-9_.-]*@)?[A-Za-z0-9][A-Za-z0-9_.-]*\z/)
+      unless host.matches?(HOST)
         raise ArgumentError.new("--ssh must be a host alias or user@hostname; configure ports/jump hosts in ~/.ssh/config")
       end
       if !snapshot.matches?(/\A\/[A-Za-z0-9_\/.:-]+\z/) || snapshot.split('/').includes?("..")
