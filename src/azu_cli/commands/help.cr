@@ -105,6 +105,10 @@ module AzuCLI
         stdout.puts
         stdout.puts "Mailbox Commands (azu/mailbox):"
         stdout.puts "  mailbox:install        Add inbound mail to the project: tables, initializer, routes, settings"
+        stdout.puts "  mailbox:routes         List which mailbox takes which mail, in order"
+        stdout.puts "  mailbox:list           Count the mails the app received and list the newest"
+        stdout.puts "  mailbox:deliver        Give the app a mail from a file and have its mailbox process it now"
+        stdout.puts "  mailbox:incinerate     Delete received mails that are finished and old"
         stdout.puts
         stdout.puts "Session Commands:"
         stdout.puts "  session:setup          Setup session management"

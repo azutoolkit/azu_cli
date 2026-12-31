@@ -60,7 +60,7 @@ describe AzuCLI::DevServer::Control do
   it "lists every registered command but the ones it leaves out on purpose" do
     registered = File.read("src/azu_cli/cli.cr").scan(/register_command\("([^"]+)", (Commands::[\w:]+)\)/)
     aliases = registered.group_by(&.[2]).values.flat_map { |names| names[1..].map(&.[1]) } # g, server, s, t
-    listed = Control.catalog("bash", jobs: true, runs: true, mail: true, storage: true).map(&.id)
+    listed = Control.catalog("bash", jobs: true, runs: true, mail: true, storage: true, mailbox: true).map(&.id)
     (registered.map(&.[1]) - aliases - Control::LEFT_OUT.to_a).sort.should eq listed.sort
   end
 
@@ -90,9 +90,16 @@ describe AzuCLI::DevServer::Control do
     Control::LEFT_OUT.should contain "storage:install"
   end
 
+  it "lists the mailbox commands only when the app loads azu/mailbox" do
+    Control.catalog("bash", mailbox: false).map(&.id).select(&.starts_with?("mailbox:")).should be_empty
+    listed = Control.catalog("bash", mailbox: true).select(&.id.starts_with?("mailbox:"))
+    listed.map { |command| {command.id, command.check, command.confirm} }.should eq [{"mailbox:routes", true, false}, {"mailbox:list", true, false}, {"mailbox:incinerate", false, true}]
+    {"mailbox:install", "mailbox:deliver"}.each { |id| Control::LEFT_OUT.should contain id }
+  end
+
   it "asks before every command that changes something, and runs it without a prompt of its own" do
-    catalog = Control.catalog("bash", jobs: true, storage: true)
-    changing = %w[db:migrate db:rollback db:seed db:data:migrate db:create db:setup db:schema:load db:reset db:drop jobs:retry jobs:clear jobs:pause jobs:resume session:clear storage:purge]
+    catalog = Control.catalog("bash", jobs: true, storage: true, mailbox: true)
+    changing = %w[db:migrate db:rollback db:seed db:data:migrate db:create db:setup db:schema:load db:reset db:drop jobs:retry jobs:clear jobs:pause jobs:resume session:clear storage:purge mailbox:incinerate]
     catalog.select(&.confirm).map(&.id).sort.should eq changing.sort
     # these ask "are you sure?" on their own: the panel has no terminal to answer, its y is the answer
     %w[db:rollback db:reset db:drop jobs:clear jobs:retry jobs:pause jobs:resume session:clear].each { |id| catalog.find!(&.id.==(id)).args.should contain "--force" }
@@ -104,6 +111,9 @@ describe AzuCLI::DevServer::Control do
     purge = catalog.find!(&.id.==("storage:purge"))
     purge.args.should eq ["storage:purge", "--yes"]
     purge.effect.should eq "the uploaded files"
+    burn = catalog.find!(&.id.==("mailbox:incinerate"))
+    burn.args.should eq ["mailbox:incinerate", "--yes"]
+    burn.effect.should eq "the mail the app received"
   end
 end
 

@@ -92,6 +92,8 @@ end
 ```
 {% endcode %}
 
+To try it with a mail of your own: `azu mailbox:deliver mail.eml --to support@example.com`.
+
 The spec needs neither a database nor a worker: `inbound_mail` makes a mail, `mailbox_for` says where the routes send it.
 
 ## Do's and don'ts
@@ -107,5 +109,5 @@ Don't take `mail.from` as proof of who wrote: anyone can write any sender.
 
 ## See also
 
-- [azu mailbox:install](../command-reference/azu-mailbox.md)
+- [azu mailbox:*](../command-reference/azu-mailbox.md)
 - [Mailer](mailer.md), for mail the app sends

@@ -53,7 +53,7 @@ azu serve
 | `azu jobs:worker`, `jobs:status`, `jobs:clear`, `jobs:retry`, `jobs:ui` | Run and manage JoobQ background jobs | [jobs](azu-jobs.md) |
 | `azu mail:preview` | List the app's mail previews (azu/mail), or build one | [mail:preview](azu-mail.md) |
 | `azu storage:install`, `storage:status`, `storage:purge` | Add uploaded files (azu/storage), count them, delete those no record has | [storage](azu-storage.md) |
-| `azu mailbox:install` | Take mail in the app (azu/mailbox): tables, addresses for mail providers, routes | [mailbox](azu-mailbox.md) |
+| `azu mailbox:install`, `mailbox:routes`, `mailbox:list`, `mailbox:deliver`, `mailbox:incinerate` | Take mail in the app (azu/mailbox), see what came, try a mail from a file, delete old ones | [mailbox](azu-mailbox.md) |
 | `azu task` | List the app's tasks, or run one | [task](azu-task.md) |
 | `azu runs:list`, `runs:show`, `runs:cancel`, `runs:approve` | List, inspect, cancel and approve durable runs (azu/runs) | [runs](azu-runs.md) |
 | `azu joobq` | Terminal queue, workflow and dead-letter dashboard | [joobq](azu-joobq.md) |

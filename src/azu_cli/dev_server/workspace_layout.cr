@@ -19,10 +19,10 @@ module AzuCLI::DevServer
 
     private def section_group(section : Tab) : String
       case section
-      when .db?, .migrations?, .auth?, .sql?, .database?, .cache?                                                                                                         then "Data & Access"
-      when .jobs?, .joob_q?, .runs?                                                                                                                                       then "Jobs"
-      when .console?, .commands?, .build?, .config?, .generators?, .serve?, .server?, .pipeline?, .doctor?, .components?, .mailers?, .features?, .storage?, .deployments? then "Develop"
-      else                                                                                                                                                                     "Observe"
+      when .db?, .migrations?, .auth?, .sql?, .database?, .cache?                                                                                                                    then "Data & Access"
+      when .jobs?, .joob_q?, .runs?                                                                                                                                                  then "Jobs"
+      when .console?, .commands?, .build?, .config?, .generators?, .serve?, .server?, .pipeline?, .doctor?, .components?, .mailers?, .features?, .storage?, .mailbox?, .deployments? then "Develop"
+      else                                                                                                                                                                                "Observe"
       end
     end
 
@@ -295,7 +295,7 @@ module AzuCLI::DevServer
            when .auth?        then @auth.available? ? @auth.received : @received
            else                    @received
            end
-      if {Tab::Tracing, Tab::Profiler, Tab::Cache, Tab::Components, Tab::Mailers, Tab::Features, Tab::Runs, Tab::Runtime, Tab::Storage}.includes?(tab)
+      if {Tab::Tracing, Tab::Profiler, Tab::Cache, Tab::Components, Tab::Mailers, Tab::Features, Tab::Runs, Tab::Runtime, Tab::Storage, Tab::Mailbox}.includes?(tab)
         name = tab.runtime? ? "process" : (tab.features? ? "flags" : section_name(tab).downcase)
         title += " · #{@dashboard.status(name)}"
         empty = "#{@dashboard.status(name)} · #{@dashboard.section(name) ? "No samples recorded" : "Application adapter not supplied"}"
@@ -303,6 +303,7 @@ module AzuCLI::DevServer
       empty = @jobs.try(&.error) || "No queue samples; configure config/joobq.development.yml or config/jobs.yml" if tab.jobs?
       empty = "#{@dashboard.status("runs")} · #{@dashboard.section("runs") ? "No runs yet" : "azu/runs not loaded (the Runs view needs azu 1.13.1 or later)"}" if tab.runs?
       empty = "#{@dashboard.status("storage")} · #{@dashboard.section("storage") ? "No file was kept, read or deleted yet" : "azu/storage not loaded (azu storage:install adds it; the view needs azu 1.33.0 or later)"}" if tab.storage?
+      empty = "#{@dashboard.status("mailbox")} · #{@dashboard.section("mailbox") ? "No mail came yet" : "azu/mailbox not loaded (azu mailbox:install adds it; the view needs azu 1.39.1 or later)"}" if tab.mailbox?
       @inspectors[tab].draw(frame, content, "#{tab.jobs? ? jobs_status : freshness(at)} · #{title}", empty, highlighter(tab))
     end
 

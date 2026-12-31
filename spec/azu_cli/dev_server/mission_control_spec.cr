@@ -30,9 +30,11 @@ describe MC do
     screen.update(MCUI::Key.new(MCUI::KeyCode::AltRight))
     screen.tab.should eq MC::Tab::Storage
     screen.update(MCUI::Key.new(MCUI::KeyCode::AltRight))
+    screen.tab.should eq MC::Tab::Mailbox
+    screen.update(MCUI::Key.new(MCUI::KeyCode::AltRight))
     screen.tab.should eq MC::Tab::Dashboard
     screen.update(MCUI::Key.new(MCUI::KeyCode::AltLeft))
-    screen.tab.should eq MC::Tab::Storage
+    screen.tab.should eq MC::Tab::Mailbox
     screen.update(MCUI::Key.new(MCUI::KeyCode::Char, 'm'))
     screen.update(MCUI::Key.new(MCUI::KeyCode::Char, '/'))
     "123?cm".each_char { |char| screen.update(MCUI::Key.new(MCUI::KeyCode::Char, char)) }
@@ -63,9 +65,9 @@ describe MC do
     screen = mission
     expected = {MC::Tab::Commands, MC::Tab::Console, MC::Tab::Build, MC::Tab::Config,
                 MC::Tab::Generators, MC::Tab::Serve, MC::Tab::Server, MC::Tab::Pipeline, MC::Tab::Doctor,
-                MC::Tab::Components, MC::Tab::Mailers, MC::Tab::Features, MC::Tab::Storage}
+                MC::Tab::Components, MC::Tab::Mailers, MC::Tab::Features, MC::Tab::Storage, MC::Tab::Mailbox}
     # Deployments is listed once the app sends deploys: see deployments_tab_spec.cr.
-    MC::NAVIGATION.to_a.last(14).should eq expected.to_a + [MC::Tab::Deployments]
+    MC::NAVIGATION.to_a.last(15).should eq expected.to_a + [MC::Tab::Deployments]
     [{200, 60}, {140, 45}, {100, 30}, {80, 24}].each do |width, height|
       screen.update(MCUI::Key.new(MCUI::KeyCode::Char, 'x'))
       expected.each_with_index do |section, index|
@@ -561,6 +563,51 @@ describe MCUI::Highlight do
     text.should contain "Variants made"
     text.should contain "program   images · vips"
     text.should contain "program   images of PDFs · missing, install poppler-utils"
+  end
+
+  it "shows the mail the app received, and says when azu/mailbox is not loaded or nothing processes it" do
+    screen = mission
+    screen.update(MCUI::Key.new(MCUI::KeyCode::Char, 'I'))
+    screen.tab.should eq MC::Tab::Mailbox
+    mission_frame(screen, 220, 50).to_text.should contain "azu/mailbox not loaded"
+
+    mailbox = {
+      routes: 2, mailboxes: ["Blog::SupportMailbox"], queued: true, late: 0, events: 3, failed: 1,
+      counts: {pending: 0, processing: 0, delivered: 4, failed: 1, bounced: 2},
+      recent: [
+        {at: "2026-01-01T10:00:05Z", provider: "relay", status: "failed", mailbox: nil, ms: 0.4, error: nil},
+        {at: "2026-01-01T10:00:04Z", provider: "relay", status: "failed", mailbox: "Blog::SupportMailbox", ms: 1.5, error: "KeyError"},
+        {at: "2026-01-01T10:00:01Z", provider: "postmark", status: "delivered", mailbox: "Blog::SupportMailbox", ms: 30.1, error: nil},
+      ],
+    }
+    second = 5
+    show = ->(section : String) do
+      second += 1
+      screen.update(MCE::Telemetry.new(JSON.parse(%({"v": 1, "at": "2026-01-01T10:00:#{second.to_s.rjust(2, '0')}Z", "dashboard": {"features": {"mailbox": "enabled"}, "mailbox": #{section}}}))))
+      mission_frame(screen, 220, 50).to_text
+    end
+    text = show.call(mailbox.to_json)
+    text.should contain "Mailbox · enabled"
+    text.should contain "Bounced"
+    text.should match(/10:00:05 failed +relay · no route · 0\.4 ms/)
+    text.should match(/10:00:01 delivered +postmark · Blog::SupportMailbox · 30\.1 ms/)
+    text.should contain "mailbox   Blog::SupportMailbox"
+    text.should_not contain "hint"
+    [{100, 30}, {80, 24}].each { |width, height| mission_frame(screen, width, height).to_text.should contain "Mailbox" }
+
+    text = show.call(mailbox.merge({queued: false, late: 3, counts: {pending: 3}, recent: [] of String}).to_json)
+    text.should contain "hint      3 mails wait and no job processes them"
+    text.should contain "azu generate joobq"
+    text = show.call(mailbox.merge({late: 3, counts: {pending: 3}, recent: [] of String}).to_json)
+    text.should contain "hint      3 mails wait: is azu jobs:worker running?"
+    text = show.call(mailbox.merge({routes: 0, mailboxes: [] of String, recent: [] of String}).to_json)
+    text.should contain "hint      the app has no routes"
+  end
+
+  it "reads a malformed mailbox section as missing fields" do
+    data = JSON.parse(%({"recent": [3, {"status": 5}], "mailboxes": [null, 4], "routes": "x", "queued": "yes", "counts": [1], "late": "x"}))
+    AzuCLI::DevServer::MailboxTab.items(data).size.should eq 1
+    AzuCLI::DevServer::MailboxTab.items(nil).should be_empty
   end
 
   it "reads a malformed storage section as missing fields" do
