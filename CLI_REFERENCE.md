@@ -101,7 +101,7 @@ Look at production from this machine, read-only: the dev dashboard, or a HUD of 
 
 | Option | Description |
 | --- | --- |
-| `--reason TEXT` | Why you want to look (asked for otherwise) |
+| `--reason TEXT` | Why you want to look, which the app writes down (asked for otherwise) |
 | `--minutes N` | For how long (default: 60) |
 | `--ticket TEXT` | The ticket or incident this is about |
 | `--setup` | The first time: shows the line with your name and key for the app's configuration |
@@ -116,9 +116,9 @@ Look at production from this machine, read-only: the dev dashboard, or a HUD of 
 | `--snapshot PATH` | With --ssh: a HUD of the metrics in this file on the host, such as /run/azu/monitor.json |
 
 ```bash
-azu connect --setup
+azu connect deploy@app-1.example.com
 azu connect
-azu connect azu-production --reason "Checkout answers 500" --minutes 30
+azu connect ledger --reason "Checkout answers 500" --minutes 30
 azu connect --url http://127.0.0.1:7070 --ticket OPS-7
 azu connect --ssh monitor@production --snapshot /run/azu/monitor.json
 ```

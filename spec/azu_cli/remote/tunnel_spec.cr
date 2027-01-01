@@ -5,7 +5,7 @@ describe AzuCLI::Remote::Tunnel do
     tunnel = AzuCLI::Remote::Tunnel.new("ops@production", 7070)
     arguments = tunnel.arguments
     arguments[0, 4].should eq ["-N", "-T", "-L", "#{tunnel.socket}:127.0.0.1:7070"]
-    {"StrictHostKeyChecking=yes", "ExitOnForwardFailure=yes", "ForwardAgent=no", "ControlPath=none", "RemoteCommand=none"}.each { |option| arguments.should contain option }
+    {"StrictHostKeyChecking=ask", "ExitOnForwardFailure=yes", "ForwardAgent=no", "ControlPath=none", "RemoteCommand=none"}.each { |option| arguments.should contain option }
     arguments.last(2).should eq ["--", "ops@production"]
     {"-oProxyCommand=x", "a b", "a;b", "", "a@b@c"}.each { |host| expect_raises(ArgumentError) { AzuCLI::Remote::Tunnel.new(host, 7070) } }
   end

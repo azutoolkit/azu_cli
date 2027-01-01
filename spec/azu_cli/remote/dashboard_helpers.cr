@@ -103,7 +103,7 @@ module RemoteDashboard
       @bodies << (context.request.body.try(&.gets_to_end) || "")
       case context.request.path
       when "/.well-known/azu-dashboard"
-        context.response.print({v: 1, url: TARGET, app: "Ledger", instance: "web-1", path: "/dev-dashboard", time: (Time.utc + ahead).to_unix, approval: approval, hints: {issuer: "https://auth.example.com", max_minutes: "240"}}.to_json)
+        context.response.print({v: approval == "none" ? 2 : 1, url: TARGET, app: "Ledger", instance: "web-1", path: "/dev-dashboard", time: (Time.utc + ahead).to_unix, approval: approval, hints: {issuer: "https://auth.example.com", max_minutes: "240"}}.to_json)
       when "/session"
         if code = refuses
           context.response.status_code = 401

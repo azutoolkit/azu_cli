@@ -43,9 +43,21 @@ module AzuCLI::Commands
       known = @person.presence || memory.name
       name = known || ask("Your name in the app's list", ENV["USER"]?.presence || ENV["LOGNAME"]?.presence)
       raise ArgumentError.new("Say who you are with --as") if name.blank?
-      raise ArgumentError.new("That name cannot be used") unless Remote::Documents.shown?(name, Remote::Documents::MAX_NAME)
+      raise ArgumentError.new("That name cannot be used") unless usable?(name)
       memory.remember(name: name) unless name == memory.name
       @person = name
+    end
+
+    # Where nobody has to approve, the app knows a person by their key: a name they gave before or that of their user does.
+    private def likely_name : String
+      known = {@person, memory.name, ENV["USER"]?, ENV["LOGNAME"]?}.find { |name| !name.nil? && !name.blank? && usable?(name) }
+      name = known || ask("Your name, for the app's list", "me")
+      usable?(name) ? name : "me"
+    end
+
+    # A list in the environment has `;` between its people.
+    private def usable?(name : String) : Bool
+      Remote::Documents.shown?(name, Remote::Documents::MAX_NAME) && !name.includes?(';') && !name.includes?('"')
     end
 
     private def ask(question : String, default : String? = nil) : String
@@ -115,6 +127,7 @@ module AzuCLI::Commands
       own = own_key || return error("Without a key there is nothing to list")
       line = %(people.#{role} #{person.inspect}, "#{own.public_line}")
       hand_over(line, "Send this to whoever maintains the app. It goes into config.remote_dashboard.signed, and is no secret.")
+      stdout.puts %(An app that has its people in the environment takes it as\n\nREMOTE_DASHBOARD_#{role == "approver" ? "APPROVERS" : "PEOPLE"}="#{person} #{own.public_line}"\n\n)
       success
     end
 

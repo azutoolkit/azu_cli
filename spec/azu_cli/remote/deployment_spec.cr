@@ -29,6 +29,18 @@ describe AzuCLI::Remote::Deployment do
     end
   end
 
+  it "says that nothing answers, also through a tunnel whose other end is closed" do
+    path = File.tempname("azu-spec", ".sock")
+    tunnel = UNIXServer.new(path)
+    spawn { tunnel.accept?.try(&.close) }
+    error = expect_raises(Deployment::Refused) { Deployment.at(path).introduction }
+    error.code.should eq "nothing"
+    spawn { tunnel.accept?.try(&.close) }
+    expect_raises(IO::Error) { Deployment.at(path).take_back("x") }
+  ensure
+    tunnel.try(&.close)
+  end
+
   it "shows nothing of the app that would write on the terminal" do
     RemoteDashboard.with_listener do |listener|
       listener.answer = ->(context : HTTP::Server::Context) { nil }

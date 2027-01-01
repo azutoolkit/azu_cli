@@ -32,7 +32,7 @@ module AzuCLI::Commands
     end
 
     protected def options(parser : OptionParser) : Nil
-      parser.on("--reason TEXT", "Why you want to look (asked for otherwise)") { |value| @reason = value }
+      parser.on("--reason TEXT", "Why you want to look, which the app writes down (asked for otherwise)") { |value| @reason = value }
       parser.on("--minutes N", "For how long (default: 60)") { |value| @minutes = whole(value, "--minutes") }
       parser.on("--ticket TEXT", "The ticket or incident this is about") { |value| @ticket = value }
       person_options(parser)
@@ -72,11 +72,12 @@ module AzuCLI::Commands
 
     protected def help_notes : String
       <<-HELP
-        Shows the dev dashboard of a deployed app in your browser, after somebody else approved it. It asks for what you do
-        not say, and remembers the app and your name. Send the message it prints to somebody who may approve; they run
-        azu approve. Copy their answer and press Enter. The approval works again until its time is over; without your SSH
-        key it is worth nothing. Ctrl-C ends the session. APP is an SSH host, an https address, or the name of an app you
-        went to before.
+        Shows the dev dashboard of a deployed app in your browser. It asks why you look, signs with your SSH key, and
+        remembers the app. Ctrl-C ends the session. APP is an SSH host, an https address, or the name of an app you went to
+        before. When the app has no dashboard yet, or does not know your key, it prints the one setting the app needs.
+
+        An app can want somebody else to approve. Then send the message it prints to one of its approvers, who runs azu
+        approve, copy their answer and press Enter. The approval works again until its time is over.
 
         With --snapshot: a HUD of metrics. Verified SSH host keys and key-based authentication are required; no remote
         commands. Configure a restricted monitoring key and snapshot publisher; see docs/command-reference/azu-connect.md.
@@ -84,7 +85,7 @@ module AzuCLI::Commands
     end
 
     def examples : Array(String)
-      ["azu connect --setup", "azu connect", "azu connect azu-production --reason \"Checkout answers 500\" --minutes 30",
+      ["azu connect deploy@app-1.example.com", "azu connect", "azu connect ledger --reason \"Checkout answers 500\" --minutes 30",
        "azu connect --url http://127.0.0.1:7070 --ticket OPS-7", "azu connect --ssh monitor@production --snapshot /run/azu/monitor.json"]
     end
   end

@@ -11,6 +11,9 @@ module AzuCLI::Remote
     WELL_KNOWN = "/.well-known/azu-dashboard"
     MAX_BODY   = 64 * 1024 * 1024
     QUIET      = 1.minute
+    CLOSED     = "This HTTP::Client cannot be reconnected"
+    # 2 is a deployment that lets the people on its list in without an approval.
+    VERSIONS = 1..2
 
     # What the listener says of itself to everyone.
     struct Introduction
@@ -23,7 +26,7 @@ module AzuCLI::Remote
       getter instance : String
       getter path : String
       getter time : Int64
-      # `signed` or `oauth`.
+      # `signed`, `oauth`, or `none` where nobody has to approve.
       getter approval : String
       getter hints : Hash(String, String)
 
@@ -137,12 +140,14 @@ module AzuCLI::Remote
       answer = send("GET", WELL_KNOWN, HTTP::Headers.new)
       found = Introduction.from_json(String.new(answer.body)) if answer.status == 200
       raise Refused.new("no_dashboard", "There is no remote dashboard here (#{answer.status})") unless found
-      raise Refused.new("version", "The app speaks version #{found.v} of the remote dashboard; update azu") unless found.v == 1
+      raise Refused.new("version", "The app speaks version #{found.v} of the remote dashboard; update azu") unless found.v.in?(VERSIONS)
       raise Refused.new("no_dashboard", "The app says things of itself that cannot be shown") unless found.sound?
       @skew = Time.unix(found.time) - Time.utc if (Time.unix(found.time) - Time.utc).abs > 2.seconds
       found
     rescue JSON::ParseException
       raise Refused.new("no_dashboard", "What answers here is no remote dashboard of azu")
+    rescue IO::Error
+      raise Refused.new("nothing", "Nothing answers there")
     end
 
     private def expect(answer : Answer, status : Int32) : Answer
@@ -161,6 +166,9 @@ module AzuCLI::Remote
         raise IO::Error.new("The answer is too large") if kept.size > MAX_BODY
         Answer.new(response.status_code, response.headers, kept.to_slice)
       end
+    rescue ex
+      # a client that was given its socket says with no class of its own that the other side closed it
+      raise ex.message == CLOSED ? IO::EOFError.new("The app closed the connection") : ex
     ensure
       client.try(&.close)
     end

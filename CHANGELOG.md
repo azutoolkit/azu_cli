@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Changed: `azu connect APP` is one command from a new machine to the dashboard. `ssh` asks about a host you never went to, with
+  its fingerprint (a changed one is refused); when the app has no dashboard yet, or does not know your key, it prints the one
+  setting to add; and where the app wants no approval (azu with `REMOTE_DASHBOARD_PEOPLE`), a reason is all it asks for.
+- Changed: `azu connect --setup` and `azu approve --setup` also print the line for an app that has its people in the environment.
+- Fixed: `azu connect` ended with `This HTTP::Client cannot be reconnected` when nothing listened at the other end of the tunnel.
+
 ## v0.13.0
 
 - Added: `azu connect` opens the dev dashboard of a production app in your browser, read-only and for a time, after somebody else
