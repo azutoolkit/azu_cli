@@ -98,7 +98,7 @@ azu approve --revoke azu-production
 
 Choose it from the approvals you gave on this machine, or paste another. The app ends its session at once. This reaches the one instance `APP` leads to, and is forgotten when that
 instance restarts, unless the app keeps it (`revoked` in
-[azu's reference](https://azutoolkit.org/docs/azu/reference/dev/remote-dashboard/)).
+[azu's reference](https://azutoolkit.org/docs/azu/reference/dev/remote-dashboard)).
 
 ## Exit codes
 
