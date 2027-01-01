@@ -58,6 +58,17 @@ jobs:
           REF: ${{ github.ref }}
         run: |
           code=false; files=""
+          # Sets code from a list of changed paths, one per line.
+          classify() {
+            while IFS= read -r f; do
+              case "$f" in
+                docs/*|design/*|.claude/*|.github/ISSUE_TEMPLATE/*|.github/*.md|scripts/check_docs.py|LICENSE) ;;
+                */*) code=true ;;
+                *.md) ;;
+                *) code=true ;;
+              esac
+            done <<< "$1"
+          }
           # A landing branch is new, so it has no `before`: what it changes is its difference from master.
           case "$REF" in refs/heads/vintage/landing/*) BEFORE=master ;; esac
           if [ "$EVENT" = push ] && [ -n "${BEFORE//0/}" ]; then
@@ -68,14 +79,20 @@ jobs:
           if [ -z "$files" ]; then
             code=true
           else
-            while IFS= read -r f; do
-              case "$f" in
-                docs/*|design/*|.claude/*|.github/ISSUE_TEMPLATE/*|.github/*.md|scripts/check_docs.py|LICENSE) ;;
-                */*) code=true ;;
-                *.md) ;;
-                *) code=true ;;
-              esac
-            done <<< "$files"
+            classify "$files"
+          fi
+          # Code that no release covers yet makes this push code too, so it is tested and released: a run that finds master
+          # moved leaves its release to the newer push, which may have changed documentation only. Without a release, or on an
+          # API error, nothing is added.
+          if [ "$code" = false ] && [ "$EVENT" = push ] && [ "$REF" = refs/heads/master ]; then
+            released=$(gh api "repos/$REPO/releases/latest" --jq '.tag_name') || released=""
+            if [ -n "$released" ]; then
+              unreleased=$(gh api --paginate "repos/$REPO/compare/$released...$SHA" --jq '.files[].filename') || unreleased=""
+              if [ -n "$unreleased" ]; then
+                classify "$unreleased"
+                [ "$code" = true ] && echo "code merged since $released is not released yet"
+              fi
+            fi
           fi
           echo "code=$code" >> "$GITHUB_OUTPUT"
           echo "code=$code"

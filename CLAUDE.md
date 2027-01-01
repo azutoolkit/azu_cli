@@ -575,7 +575,8 @@ the workflow matrix, the script and `Release::PLATFORM_ASSET`: change them toget
 A manual run with `release_binaries` builds all four and publishes nothing.
 
 Releases: every green push to master is released by `.github/scripts/release.py` (tested by `test_release.py`, which
-the `release` job runs first). Its one bump commit changes `shard.yml` and stamps `CHANGELOG.md`: every
+the `release` job runs first). A docs-only push releases nothing, unless code merged since the latest release is still unreleased
+(a release that found master moved is left to the next push): then it counts as code (the `changes` job). Its one bump commit changes `shard.yml` and stamps `CHANGELOG.md`: every
 `## Unreleased` section with entries becomes `## v<version>` (a ` - topic` suffix is kept) under a fresh empty
 `## Unreleased`. Write changelog entries under `## Unreleased`; never bump `shard.yml` or write a version heading by hand.
 
