@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v0.14.0
+
 - Changed: `azu connect APP` is one command from a new machine to the dashboard. `ssh` asks about a host you never went to, with
   its fingerprint (a changed one is refused); when the app has no dashboard yet, or does not know your key, it prints the one
   setting to add; and where the app wants no approval (azu with `REMOTE_DASHBOARD_PEOPLE`), a reason is all it asks for.
