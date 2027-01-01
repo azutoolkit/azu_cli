@@ -70,6 +70,67 @@ describe "azu connect --dashboard" do
     end
   end
 
+  RemoteDashboard.with_ssh("opens the dashboard on a reason alone where nobody has to approve") do |home|
+    key, memory = RemoteDashboard.key(home, "ana"), RemoteDashboard.memory(home)
+    RemoteDashboard.with_listener do |listener|
+      listener.approval = "none"
+      listener.ahead = 10.minutes
+      desktop = RemoteDashboard::Desktop.new
+      result, output = connect("Checkout  answers 500\n", listener.url, "--key", key, "--ticket", "OPS-7", "--minutes", "30", memory: memory, desktop: desktop)
+      result.error.should eq ""
+      output.should_not contain "azu-request:"
+      output.should contain desktop.opened.first
+
+      started = listener.asked.find!(&.path.==("/session"))
+      parts = started.headers["Authorization"].lchop("DPoP ").split('.')
+      parts.size.should eq 2
+      entry = JSON.parse(Base64.decode_string(parts[0]))
+      entry.as_h.keys.sort!.should eq %w[ends_at entered_at jkt minutes reason ticket url v]
+      {entry["url"], entry["reason"], entry["ticket"], entry["minutes"]}.should eq({RemoteDashboard::Listener::TARGET, "Checkout answers 500", "OPS-7", 30})
+      (entry["entered_at"].as_i64 - 10.minutes.from_now.to_unix).abs.should be <= 5
+      entry["ends_at"].as_i64.should eq entry["entered_at"].as_i64 + 1800
+      proof = JSON.parse(Base64.decode_string(started.headers["DPoP"].split('.')[0]))["jwk"]["x"]
+      entry["jkt"].should eq Base64.urlsafe_encode(Digest::SHA256.digest(%({"crv":"Ed25519","kty":"OKP","x":"#{proof}"})), padding: false)
+      Base64.decode_string(parts[1]).should contain "azu-dashboard-entry"
+
+      # another day: its name
+      connect("Curious\n", "ledger", memory: memory)[0].success?.should be_true
+      connect("\n", "ledger", memory: memory)[0].error.should contain "--reason"
+      connect("", "ledger", "--reason", "x", "--minutes", "241", memory: memory)[0].error.should contain "240 minutes at most"
+      connect("", "ledger", "--reason", "x", "--approval", "/x", memory: memory)[0].error.should contain "no approval"
+      connect("", "ledger", "--reason", "x\e[2K", memory: memory)[0].exit_code.should eq 2
+    end
+  end
+
+  RemoteDashboard.with_ssh("prints what the app needs, when it has no dashboard or does not know the key") do |home|
+    key = RemoteDashboard.key(home, "ana")
+    line = "Ana Diaz #{File.read("#{key}.pub").split(' ').first(2).join(' ')}"
+    memory, desktop = RemoteDashboard.memory(home), RemoteDashboard::Desktop.new
+    memory.remember(name: "Ana Diaz")
+    closed = RemoteDashboard::Listener.new.tap(&.close)
+    result, output = connect("", closed.url, "--key", key, memory: memory, desktop: desktop)
+    {result.exit_code, desktop.text}.should eq({1, %(REMOTE_DASHBOARD_PEOPLE="#{line}")})
+    output.should contain desktop.text.to_s
+    memory.apps.should be_empty
+
+    RemoteDashboard.with_listener do |listener|
+      listener.approval, listener.refuses = "none", "invalid_token"
+      result, output = connect("", listener.url, "--reason", "Why", memory: memory, desktop: desktop)
+      {result.exit_code, desktop.text}.should eq({1, "; #{line}"})
+      output.should contain "does not know your key"
+    end
+  end
+
+  RemoteDashboard.with_ssh("puts no name in the list that would be two people") do |home|
+    key = RemoteDashboard.key(home, "ana")
+    connect("", "--setup", "--as", "ana; eve", "--key", key)[0].exit_code.should eq 2
+    desktop = RemoteDashboard::Desktop.new
+    memory = RemoteDashboard.memory(home)
+    memory.remember(name: %(a";b))
+    connect("", RemoteDashboard::Listener.new.tap(&.close).url, "--key", key, memory: memory, desktop: desktop)
+    desktop.text.to_s.should_not contain %(a";b)
+  end
+
   RemoteDashboard.with_ssh("says what is wrong with an approval before the app is asked") do |home|
     %w[ana sam eve].each { |name| RemoteDashboard.key(home, name) }
     RemoteDashboard.with_listener do |listener|
@@ -135,6 +196,7 @@ describe "azu connect --dashboard" do
     result, output = connect("ana\n", "--setup", "--key", key, memory: memory)
     result.success?.should be_true
     output.should contain %(people.asker "ana", "#{File.read("#{key}.pub").split(' ').first(2).join(' ')}"\n)
+    output.should contain %(REMOTE_DASHBOARD_PEOPLE="ana ssh-ed25519 )
     {memory.name, memory.key}.should eq({"ana", key})
   end
 end

@@ -36,9 +36,12 @@ module Ledger
   end
 
   configure do |config|
-    config.remote_dashboard.signed do |people|
-      people.asker "ana", File.read(ENV["ANA"])
-      people.approver "sam", File.read(ENV["SAM"])
+    # without them the people come from REMOTE_DASHBOARD_PEOPLE
+    if ENV["ANA"]?
+      config.remote_dashboard.signed do |people|
+        people.asker "ana", File.read(ENV["ANA"])
+        people.approver "sam", File.read(ENV["SAM"])
+      end
     end
     config.on_audit do |event|
       next unless action = event.action

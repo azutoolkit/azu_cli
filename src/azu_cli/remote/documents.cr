@@ -153,8 +153,18 @@ module AzuCLI::Remote
       end
     end
 
+    # What a person signs for themselves where nobody has to approve.
+    ENTRY      = "azu-dashboard-entry"
     SESSION    = "azu-dashboard-session"
     REVOCATION = "azu-dashboard-revocation"
+
+    # Lets the key *jkt* look at the deployment at *url*.
+    def self.entry(url : String, reason : String, ticket : String?, minutes : Int32, jkt : String, now : Time) : String
+      reason, ticket = reason.split.join(' '), ticket.try(&.split.join(' ')).presence
+      raise Malformed.new("Say why you want to look (--reason)") if reason.blank?
+      raise Malformed.new("The reason or the ticket is too long or has characters that cannot be shown") unless shown?(reason) && shown?(ticket || "")
+      {v: 1, url: url, reason: reason, ticket: ticket, minutes: minutes, entered_at: now.to_unix, ends_at: (now + minutes.minutes).to_unix, jkt: jkt}.to_json
+    end
 
     # What the person signs to say which key signs the requests of this session.
     def self.session(signed : Signed, jkt : String) : String

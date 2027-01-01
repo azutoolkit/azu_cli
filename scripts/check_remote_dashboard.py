@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Drives `azu connect --dashboard` and `azu approve` from end to end: a real app in production mode, a private sshd, two people
-with keys of their own, both commands on a terminal, and (when Node has Playwright) the dashboard in a browser.
+"""Drives `azu connect` and `azu approve` from end to end: a real app in production mode, a private sshd, people with keys of
+their own, both commands on a terminal, and (when Node has Playwright) the dashboard in a browser. First the short way, from a
+machine that never saw the server to the dashboard, where nobody has to approve; then the way with an approver.
 
 Usage: python3 scripts/check_remote_dashboard.py BIN_AZU AZU_CHECKOUT
 AZU_CHECKOUT is a clone of azutoolkit/azu with its shards installed. Needs OpenSSH's client, server and ssh-keygen. Changes
@@ -34,13 +35,13 @@ def wait_for(port, process, log):
 class Terminal:
     """A command on a terminal of its own."""
 
-    def __init__(self, root, *arguments):
+    def __init__(self, root, *arguments, state=None):
         self.output = ""
         self.pid, self.fd = pty.fork()
         if self.pid == 0:
             os.chdir(root)
-            os.execve(azu, [azu, *arguments], dict(os.environ, PATH=f"{root}:{os.environ['PATH']}", NO_COLOR="1", AZU_NO_UPDATE_CHECK="1",
-                                                      XDG_STATE_HOME=f"{root}/state-{arguments[0]}", DISPLAY="", WAYLAND_DISPLAY="", WSL_DISTRO_NAME=""))
+            os.execve(azu, [azu, *arguments], dict(os.environ, PATH=f"{root}:{os.environ['PATH']}", NO_COLOR="1", USER="ana", AZU_NO_UPDATE_CHECK="1",
+                                                      XDG_STATE_HOME=f"{root}/{state or 'state-' + arguments[0]}", DISPLAY="", WAYLAND_DISPLAY="", WSL_DISTRO_NAME=""))
 
     def until(self, pattern, seconds=20):
         deadline = time.monotonic() + seconds
@@ -111,10 +112,20 @@ with tempfile.TemporaryDirectory(prefix="azu-dash-") as directory:
     web, dashboard, ssh = free_port(), free_port(), free_port()
     url, audit = "https://ledger-production.example.com", root / "audit.log"
     app_log, ssh_log = root / "app.log", root / "sshd.log"
-    app = subprocess.Popen([binary], cwd=directory, stdout=app_log.open("w"), stderr=subprocess.STDOUT,
-                           env=dict(os.environ, CRYSTAL_ENV="production", HOST="127.0.0.1", PORT=str(web), CSRF_SECRET="x" * 40, AUDIT=str(audit),
-                                    ANA=str(root / "ana.pub"), SAM=str(root / "sam.pub"), REMOTE_DASHBOARD_ENABLED="true",
-                                    REMOTE_DASHBOARD_URL=url, REMOTE_DASHBOARD_PORT=str(dashboard)))
+
+    def start_app(**settings):
+        clean = {name: value for name, value in os.environ.items() if not name.startswith("REMOTE_DASHBOARD_")}
+        process = subprocess.Popen([binary], cwd=directory, stdout=app_log.open("a"), stderr=subprocess.STDOUT,
+                                   env=dict(clean, CRYSTAL_ENV="production", HOST="127.0.0.1", PORT=str(web), CSRF_SECRET="x" * 40, AUDIT=str(audit),
+                                            REMOTE_DASHBOARD_URL=url, REMOTE_DASHBOARD_PORT=str(dashboard), **settings))
+        wait_for(web, process, app_log)
+        return process
+
+    def end(process):
+        process.terminate()
+        process.wait(timeout=10)
+
+    app = start_app()
     (root / "authorized_keys").write_text(f'restrict,port-forwarding,permitopen="127.0.0.1:{dashboard}" ' + (root / "login.pub").read_text())
     (root / "authorized_keys").chmod(0o600)
     (root / "sshd_config").write_text(f"""Port {ssh}
@@ -127,7 +138,6 @@ UsePAM no
 PasswordAuthentication no
 KbdInteractiveAuthentication no
 """)
-    (root / "known_hosts").write_text(f"[127.0.0.1]:{ssh} " + (root / "host.pub").read_text())
     (root / "ssh_config").write_text(f"""Host production
   HostName 127.0.0.1
   Port {ssh}
@@ -159,10 +169,72 @@ KbdInteractiveAuthentication no
         command.type(answer)
         return command
 
+    def short(*more, state="state-short"):
+        terminals.append(Terminal(directory, "connect", "production", "--remote-port", str(dashboard), *more, state=state))
+        return terminals[-1]
+
+    def host_key(name):
+        return f"[127.0.0.1]:{ssh} " + (root / f"{name}.pub").read_text()
+
     try:
-        wait_for(web, app, app_log)
-        wait_for(dashboard, app, app_log)
         wait_for(ssh, server, ssh_log)
+
+        # The short way: an app that only has the code for it, and a machine that never went there.
+        first = short("--key", str(root / "ana"))
+        first.until("authenticity of host")
+        shown = subprocess.run(["ssh-keygen", "-l", "-f", str(root / "host.pub")], capture_output=True, text=True, check=True).stdout.split()[1]
+        first.until(re.escape(shown))
+        first.until("yes/no")
+        first.type("no")
+        assert first.code() == 1 and "REMOTE_DASHBOARD_PEOPLE" not in first.output, first.output
+        first = short("--key", str(root / "ana"))
+        first.until("yes/no")
+        first.type("yes")
+        setting = first.until(r'REMOTE_DASHBOARD_PEOPLE="([^"\n]+)"')[1]
+        assert first.code() == 1 and setting.endswith(" ".join((root / "ana.pub").read_text().split()[:2])), first.output
+        ok("azu connect asks about a new host with its fingerprint, and prints the one setting the app needs")
+
+        end(app)
+        app = start_app(REMOTE_DASHBOARD_PEOPLE=f'"{setting}"')
+        wait_for(dashboard, app, app_log)
+        fetch(f"http://127.0.0.1:{web}/boom/1")
+        begun = time.monotonic()
+        visit = short()
+        visit.until("Why do you want to look")
+        visit.type("Checkout answers 500")
+        link = visit.until(r"Open (http://azu-[0-9a-f]+\.localhost:\d+/open/[\w-]+)")[1]
+        took = time.monotonic() - begun
+        assert "azu-request:" not in visit.output and "yes/no" not in visit.output, visit.output
+        started = json.loads(audit.read_text().splitlines()[-1])
+        name = setting.split()[0]
+        assert (started["action"], started["person"], started["details"]["approver"], started["details"]["reason"]) == ("dashboard.session_start", name, name, "Checkout answers 500"), started
+        browser = subprocess.run(["node", str(HERE / "remote_dashboard/browser.cjs"), link, f"http://127.0.0.1:{web}"], timeout=100)
+        assert browser.returncode == 0, "the browser found something"
+        visit.interrupt()
+        visit.code()
+        assert json.loads(audit.read_text().splitlines()[-1])["code"] == "left"
+        ok(f"with that setting one command and a reason open the dashboard ({took:.1f} s)")
+
+        named = short("--no-open", "--reason", "Again")
+        named.until("Open http")
+        named.interrupt()
+        named.code()
+        stranger = short("--key", str(root / "eve"), "--reason", "Curious", state="state-eve")
+        stranger.until("; .* " + re.escape(" ".join((root / "eve.pub").read_text().split()[:2])))
+        assert stranger.code() == 1 and "Open http" not in stranger.output, stranger.output
+        ok("a key that is not on the list opens nothing, and its line is printed")
+
+        known = (root / "known_hosts").read_text()
+        (root / "known_hosts").write_text(host_key("eve"))
+        moved = short("--reason", "Again")
+        assert moved.code() == 1 and "HOST IDENTIFICATION HAS CHANGED" in moved.output and "yes/no" not in moved.output, moved.output
+        (root / "known_hosts").write_text(known)
+        ok("a host whose key has changed is refused, not asked about")
+
+        # The way with an approver.
+        end(app)
+        app = start_app(ANA=str(root / "ana.pub"), SAM=str(root / "sam.pub"), REMOTE_DASHBOARD_ENABLED="true")
+        wait_for(dashboard, app, app_log)
         fetch(f"http://127.0.0.1:{web}/boom/1")
 
         look = connect("--minutes", "30")
@@ -243,13 +315,13 @@ KbdInteractiveAuthentication no
         ok("Ctrl-C ends the session in the app too, and leaves no ssh behind")
 
         # Names, keys and the app are remembered by now, and so is the approval.
-        short = run("connect")
-        short.until("Which app")
-        short.type("")
-        short.until("sam approved this until")
-        short.until("Open http")
-        short.interrupt()
-        short.code()
+        later = run("connect")
+        later.until("Which app")
+        later.type("")
+        later.until("sam approved this until")
+        later.until("Open http")
+        later.interrupt()
+        later.code()
         ok("azu connect and Enter open the dashboard again")
 
         other = run("connect", "production")

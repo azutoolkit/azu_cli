@@ -6,7 +6,7 @@ description: Approve, with your SSH key, that somebody looks at the dev dashboar
 
 ## Overview
 
-Somebody ran [`azu connect`](azu-connect.md) and sent you a message with a text that starts with
+An app with approvers lets nobody look alone. Somebody ran [`azu connect`](azu-connect.md) and sent you a message with a text that starts with
 `azu-request:`. You decide whether they may look. The app has a list of its approvers and their SSH keys, and checks your signature itself.
 
 ```mermaid
