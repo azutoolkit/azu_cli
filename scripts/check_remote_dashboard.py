@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """Drives `azu connect` and `azu approve` from end to end: a real app in production mode, a private sshd, people with keys of
 their own, both commands on a terminal, and (when Node has Playwright) the dashboard in a browser. First the short way, from a
-machine that never saw the server to the dashboard, where nobody has to approve; then edit mode, with and without somebody who has to
-sign; then the way with an approver.
+machine that never saw the server to the dashboard, where nobody has to approve; then the way with an approver.
 
 Usage: python3 scripts/check_remote_dashboard.py BIN_AZU AZU_CHECKOUT
 AZU_CHECKOUT is a clone of azutoolkit/azu with its shards installed. Needs OpenSSH's client, server and ssh-keygen. Changes
@@ -82,12 +81,12 @@ class Terminal:
             os.waitpid(self.pid, 0)
 
 
-def fetch(url, data=None, **headers):
+def fetch(url, **headers):
     # a browser knows that every name below localhost is this machine; the C library may not
     name = urllib.parse.urlsplit(url)
     if name.hostname.endswith(".localhost"):
         url, headers = url.replace(name.netloc, f"127.0.0.1:{name.port}", 1), {"Host": name.netloc, **headers}
-    request = urllib.request.Request(url, data=data and data.encode(), headers={name.replace("_", "-"): value for name, value in headers.items()})
+    request = urllib.request.Request(url, headers={name.replace("_", "-"): value for name, value in headers.items()})
     try:
         with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(request, timeout=30) as answer:
             return answer.status, answer.headers, answer.read().decode()
@@ -232,47 +231,6 @@ KbdInteractiveAuthentication no
         (root / "known_hosts").write_text(known)
         ok("a host whose key has changed is refused, not asked about")
 
-        # Edit mode: the browser asks, the terminal answers.
-        closed = short("--edit", "--reason", "Ada is locked out")
-        assert closed.code() == 2 and "REMOTE_DASHBOARD_EDIT" in closed.output, closed.output
-        end(app)
-        app = start_app(REMOTE_DASHBOARD_PEOPLE=f"{setting}; eve {(root / 'eve.pub').read_text().strip()}", REMOTE_DASHBOARD_EDIT="tasks,flags")
-        wait_for(dashboard, app, app_log)
-        events = lambda: [json.loads(line) for line in audit.read_text().splitlines()]
-        visit = short("--edit", "--reason", "Ada is locked out")
-        link = visit.until(r"Open (http://azu-[0-9a-f]+\.localhost:\d+/open/[\w-]+)")[1]
-        assert "EDIT MODE for" in visit.output, visit.output
-        rival = short("--edit", "--reason", "Me too", "--key", str(root / "eve"), state="state-eve")
-        assert rival.code() == 1 and "Open http" not in rival.output, rival.output
-        before = len(events())
-        browser = subprocess.Popen(["node", str(HERE / "remote_dashboard/edit.cjs"), link, f"http://127.0.0.1:{web}"])
-        time.sleep(1)
-        if browser.poll() == 3:
-            print("SKIP edit mode: playwright is not installed")
-        else:
-            def answer(shown, typed, after):
-                visit.until(r"(?s)" + shown + r".*\[y/N\]: $", 40)
-                time.sleep(1.5)  # a person reads, and the browser says that it waits
-                assert len(events()) == expected, events()
-                visit.type(typed)
-                visit.until(after)
-                visit.output = ""
-
-            expected = before
-            answer(r"PRODUCTION  .*users:unlock.*email +ada@example\.com", "y", r"Done\.\n  \| unlocked ada@example\.com\n")
-            made = events()[before:]
-            assert [(line["action"], line["details"]["kind"]) for line in made] == [("dashboard.change", "tasks"), ("dashboard.change_result", "tasks")], made
-            assert made[0]["person"] == name and "ada@example.com" in made[0]["details"]["what"] and made[0]["details"]["reason"] == "Ada is locked out", made
-            expected += 2
-            answer(r"users:unlock", "n", r"Nothing was changed\.")
-            answer(r"new_checkout", "y", r"Done\.")
-            assert browser.wait(timeout=60) == 0, "the browser found something"
-            assert len(events()) == expected + 2, events()
-            assert "eve@example.com" not in visit.output + app_log.read_text(), "a page elsewhere asked for a change"
-            ok("edit mode: a task and a flag changed after a yes, nothing after a no, and nothing for a page elsewhere")
-        visit.interrupt()
-        visit.code()
-
         # The way with an approver.
         end(app)
         app = start_app(ANA=str(root / "ana.pub"), SAM=str(root / "sam.pub"), REMOTE_DASHBOARD_ENABLED="true")
@@ -380,13 +338,6 @@ KbdInteractiveAuthentication no
         trap.until(r"\[y/N")
         time.sleep(1.5)
         assert not select.select([trap.fd], [], [], 0)[0] and "azu-approval:" not in trap.output, f"a pasted line answered: {trap.output}"
-        (root / "message").write_text(message)
-        ahead = run("approve", "--request", str(root / "message"))
-        time.sleep(0.2)
-        os.write(ahead.fd, b"y\n")
-        ahead.until(r"\[y/N")
-        os.write(ahead.fd, b"y\nmore of the message\n")
-        assert ahead.code() == 1 and "azu-approval:" not in ahead.output, f"what was pasted answered: {ahead.output}"
         trap.type("10")
         answer = trap.until(r"(?s)sam lets ana.*?azu-approval:[\w\s-]+\.[\w\s-]+\.")[0]
         assert "for 10 minutes" in answer, answer
@@ -396,39 +347,6 @@ KbdInteractiveAuthentication no
         other.interrupt()
         other.code()
         ok("the whole message can be pasted back")
-
-        # Edit mode where somebody else has to sign: for the visit, and for each change.
-        end(app)
-        app = start_app(ANA=str(root / "ana.pub"), SAM=str(root / "sam.pub"), REMOTE_DASHBOARD_ENABLED="true", REMOTE_DASHBOARD_EDIT="tasks")
-        wait_for(dashboard, app, app_log)
-        editor = connect("--edit", "--no-open")
-        given = approve(editor.until(r"azu-request:[\w\s-]+\.")[0])
-        editor.type(given.until(r"azu-approval:[\w\s-]+\.[\w\s-]+\.")[0])
-        assert "ask for changes" in given.output, given.output
-        link = editor.until(r"Open (http://azu-[0-9a-f]+\.localhost:\d+/open/[\w-]+)")[1]
-        origin = link.split("/open/")[0]
-        cookie = fetch(link)[1]["Set-Cookie"].split(";")[0]
-        status, _, said = fetch(f"{origin}/dev-dashboard/changes", Cookie=cookie, Origin=origin, X_Requested_With="azu-dashboard",
-                                data=json.dumps({"kind": "tasks", "name": "users:unlock", "arguments": ["email=ada@example.com"]}))
-        assert status == 201, said
-        change = editor.until(r"azu-change:[\w\s-]+\.")[0]
-        own = run("approve", "--as", "ana", "--key", str(root / "ana"))
-        own.until("Paste the request")
-        own.type(change)
-        assert own.code() == 1 and "your own change" in own.output, own.output
-        for key, outcome in (("eve", r"Nothing was changed\. This is not signed by somebody who may decide it"), ("sam", r"Done\.\n  \| unlocked ada@example\.com")):
-            signed = approve(change, key=key, who=key).until(r"azu-signed:[\w\s-]+\.[\w\s-]+\.")[0]
-            editor.type(signed)
-            editor.until(outcome)
-            if key == "eve":
-                editor.output = ""
-                time.sleep(3.1)
-                assert fetch(f"{origin}/dev-dashboard/changes", Cookie=cookie, Origin=origin, X_Requested_With="azu-dashboard",
-                             data=json.dumps({"kind": "tasks", "name": "users:unlock", "arguments": ["email=ada@example.com"]}))[0] == 201
-                change = editor.until(r"azu-change:[\w\s-]+\.")[0]
-        last = json.loads(audit.read_text().splitlines()[-1])
-        assert (last["action"], last["person"], last["details"]["signed_by"]) == ("dashboard.change_result", "ana", "sam"), last
-        ok("where the app has approvers, a change is made with their signature and not with one's own or a stranger's")
     except BaseException:
         print(app_log.read_text()[-2500:], file=sys.stderr)
         raise

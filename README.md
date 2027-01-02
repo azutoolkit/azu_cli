@@ -122,7 +122,7 @@ or **:** to enter an Azu command, review its arguments, then confirm execution
 without leaving the dashboard. See [commands inside the HUD](docs/command-reference/azu-dev.md).
 
 `azu connect azu-production` opens the dev dashboard of a production app in your browser,
-read-only and for a time; with `--edit` the page can ask for a change, which you sign. An app can want somebody else to sign for it first, with [`azu approve`](docs/command-reference/azu-approve.md).
+read-only and for a time. An app can want somebody else to sign for it first, with [`azu approve`](docs/command-reference/azu-approve.md).
 
 `azu connect --ssh azu-production --snapshot /run/azu/monitor.json` opens a
 read-only local HUD backed by verified SSH. Provision a restricted monitoring key

@@ -97,13 +97,12 @@ azu dev --native
 
 ### `azu connect [APP] [options]`
 
-Look at production from this machine: the dev dashboard, or a HUD of metrics
+Look at production from this machine, read-only: the dev dashboard, or a HUD of metrics
 
 | Option | Description |
 | --- | --- |
-| `--edit` | Ask for changes too, such as running a task: you sign each one here before it is made |
 | `--reason TEXT` | Why you want to look, which the app writes down (asked for otherwise) |
-| `--minutes N` | For how long (default: 60, with --edit 30) |
+| `--minutes N` | For how long (default: 60) |
 | `--ticket TEXT` | The ticket or incident this is about |
 | `--setup` | The first time: shows the line with your name and key for the app's configuration |
 | `--as NAME` | Your name in the app's list (remembered) |
@@ -120,7 +119,6 @@ Look at production from this machine: the dev dashboard, or a HUD of metrics
 azu connect deploy@app-1.example.com
 azu connect
 azu connect ledger --reason "Checkout answers 500" --minutes 30
-azu connect ledger --edit
 azu connect --url http://127.0.0.1:7070 --ticket OPS-7
 azu connect --ssh monitor@production --snapshot /run/azu/monitor.json
 ```
