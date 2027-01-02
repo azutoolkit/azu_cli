@@ -59,7 +59,7 @@ The Spark scaffold provides database-backed live CRUD. See the [Spark guide](gen
 | Run and inspect | `azu dev` | [Development workspace](command-reference/azu-dev.md) |
 | Apply schema changes | `azu db:migrate` | [Database commands](command-reference/azu-db.md) |
 | Run background workers | `azu jobs:worker` | [Job commands](command-reference/azu-jobs.md) |
-| Inspect a remote deployment | `azu connect` | [The dashboard or a metrics HUD, read-only](command-reference/azu-connect.md) |
+| Inspect a remote deployment | `azu connect` | [The dashboard, read-only or with signed changes, or a metrics HUD](command-reference/azu-connect.md) |
 | Let somebody inspect it | `azu approve` | [Approve with your SSH key](command-reference/azu-approve.md) |
 
 ## Realistic output

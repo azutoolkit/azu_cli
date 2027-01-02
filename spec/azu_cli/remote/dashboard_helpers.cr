@@ -66,6 +66,18 @@ module RemoteDashboard
     getter asked = [] of HTTP::Request
     getter bodies = [] of String
     property approval = "signed"
+    # What it lets be changed.
+    property edit = [] of String
+    # Puts something else into the document of a change than what is asked for.
+    property forged = {} of String => String
+    getter withdrawn = 0
+    # What the page gives the task.
+    property value = "ada@example.com\n\e[1A  Task  harmless"
+    # Whether it takes a signature and then answers nothing that says how it went.
+    property? loses = false
+    property seconds = 1
+    # The last document it wrote.
+    getter change = ""
     # The error it answers to a new session, if any.
     property refuses : String?
     property ahead = Time::Span.zero
@@ -103,18 +115,56 @@ module RemoteDashboard
       @bodies << (context.request.body.try(&.gets_to_end) || "")
       case context.request.path
       when "/.well-known/azu-dashboard"
-        context.response.print({v: approval == "none" ? 2 : 1, url: TARGET, app: "Ledger", instance: "web-1", path: "/dev-dashboard", time: (Time.utc + ahead).to_unix, approval: approval, hints: {issuer: "https://auth.example.com", max_minutes: "240"}}.to_json)
+        context.response.print({v: approval == "none" ? 2 : 1, url: TARGET, app: "Ledger", instance: "web-1", path: "/dev-dashboard", time: (Time.utc + ahead).to_unix, approval: approval, edit: edit, hints: {issuer: "https://auth.example.com", max_minutes: "240", edit_minutes: "30"}}.to_json)
       when "/session"
         if code = refuses
           context.response.status_code = 401
           return context.response.print({error: code, message: "no"}.to_json)
         end
         context.response.status_code = context.request.method == "POST" ? 201 : 204
-        context.response.print({person: "ana", environment: "production", ends_at: (Time.utc + 1.second).to_rfc3339}.to_json) if context.request.method == "POST"
+        context.response.print({person: "ana", environment: "production", ends_at: (Time.utc + seconds.seconds).to_rfc3339}.to_json) if context.request.method == "POST"
       when "/revocations"
         context.response.status_code = 204
+      when "/dev-dashboard/changes"
+        context.response.status_code = 201
+        @change = document
+        context.response.print({id: RemoteDashboard::CHANGE, title: "Run the task users:unlock", document: @change}.to_json)
+      when "/dev-dashboard/changes/#{RemoteDashboard::CHANGE}"
+        @withdrawn += 1 if context.request.method == "DELETE"
+        context.response.print({id: RemoteDashboard::CHANGE, state: "withdrawn", output: ""}.to_json)
+      when "/dev-dashboard/changes/#{RemoteDashboard::CHANGE}/signature"
+        return context.response.status_code = 500 if loses?
+        context.response.print({id: RemoteDashboard::CHANGE, state: "done", message: "It took 12 ms", output: "unlocked \e[2Jada\n"}.to_json)
       else
         answer.call(context)
+      end
+    end
+
+    # The change of whoever started the session, as an app writes it.
+    private def document : String
+      parts = @asked.find!(&.path.==("/session")).headers["Authorization"].lchop("DPoP ").split('.')
+      jkt = JSON.parse(Base64.decode_string(parts[-2]))["jkt"].as_s
+      RemoteDashboard.change(person_key, jkt, forged, value)
+    end
+
+    # The fingerprint the app has for the person.
+    property person_key = ""
+  end
+
+  CHANGE = "0123456789abcdef0123456789abcdef"
+
+  def self.change(key : String, jkt : String, other = {} of String => String, value = "ada@example.com\n\e[1A  Task  harmless") : String
+    fields = {"url" => Listener::TARGET, "app" => "Ledger", "environment" => "production", "instance" => "web-1", "person" => "ana", "key" => key,
+              "session" => "s-1", "jkt" => jkt, "id" => CHANGE, "kind" => "tasks", "title" => "Run the task users:unlock", "reason" => "Ada is locked out"}
+    now = Time.utc.to_unix
+    JSON.build do |json|
+      json.object do
+        json.field "v", 1
+        fields.merge(other).each { |name, value| json.field name, value }
+        json.field "facts", [{"Task", "users:unlock"}, {"email", value}]
+        json.field "ticket", nil
+        json.field "asked_at", now
+        json.field "ends_at", now + 120
       end
     end
   end

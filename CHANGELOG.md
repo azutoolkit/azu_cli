@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Added: `azu connect --edit` lets the page of a production dashboard ask for changes, where the app allows them (azu with
+  `REMOTE_DASHBOARD_EDIT`): running a task, switching a feature flag. The terminal shows each change in full, and your SSH key signs
+  exactly that text after you answer `y`; without an answer nothing is changed.
+- Added: `azu approve` signs such a change for somebody else, where the app has approvers.
+
 ## v0.14.0
 
 - Changed: `azu connect APP` is one command from a new machine to the dashboard. `ssh` asks about a host you never went to, with

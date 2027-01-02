@@ -1,5 +1,5 @@
 ---
-description: Approve, with your SSH key, that somebody looks at the dev dashboard of a production app.
+description: Approve, with your SSH key, that somebody looks at the dev dashboard of a production app, or changes something from it.
 ---
 
 # azu approve
@@ -63,6 +63,34 @@ Whoever you approved then sees this, and can change nothing in it:
 <figure><img src="../assets/terminal-ui/remote-dashboard.png" alt="The read-only dev dashboard of a production app"><figcaption><p>What an approval opens.</p></figcaption></figure>
 
 Send the message with the `azu-approval:` text back. It is no secret: it opens nothing without the asker's SSH key.
+
+## Sign a change
+
+Somebody in [edit mode](azu-connect.md#change-something---edit) needs your signature for each change. They send you a message with
+`azu-change:` in it. Copy it, run `azu approve`, and read all of it: the app makes exactly what you see.
+
+```text
+  Who       ana
+  Their key SHA256:ZxTZQ/K7JZpz0mHqWqdmYCUcq3MAtnu9TYA66TCBkxM
+
+PRODUCTION  Ledger, https://ledger-production.example.com, instance web-1
+Run the task users:unlock
+
+  Task          users:unlock
+  What it does  Lets somebody sign in again
+  email         ada@example.com
+
+  In their words:
+  > reason: Ada is locked out
+  > ticket: -
+
+  Check with them that they sent it, over a way you trust.
+
+Run the task users:unlock on https://ledger-production.example.com: sign this? It is made as soon as they have your answer; there are 14 minutes left [y/N]:
+```
+
+Your answer, `azu-signed:`, is for this one change, once. An approval for edit mode says `see the dashboard and ask for changes` at **May**; it
+lets nothing be changed by itself.
 
 ## Do's and don'ts
 

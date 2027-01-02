@@ -1,10 +1,12 @@
 require "./base"
 require "./dashboard_person"
+require "./change_text"
 
 module AzuCLI::Commands
   # Signs what `azu connect` asks for. A person reads it and decides: there is no --yes, and it needs a terminal.
   class Approve < Base
     include DashboardPerson
+    include ChangeText
 
     REFUSAL = "approving is a person's decision: run it in a terminal"
 
@@ -55,6 +57,7 @@ module AzuCLI::Commands
     private def approve : Result
       own = own_key || return error("Not approved: there is no key to sign with. Then: azu approve --setup")
       request = requested
+      return sign(own, *request) if request.is_a?(Tuple)
       show(request)
       return error("You cannot approve your own request") if request.key == own.fingerprint
       asked = Time.utc - Time.unix(request.asked_at)
@@ -62,7 +65,7 @@ module AzuCLI::Commands
       minutes = @minutes || request.minutes
       return usage_error("--minutes can only shorten the #{request.minutes} that were asked for") if minutes > request.minutes
       name = person
-      minutes = decided("Let #{request.person} look at #{request.url} for #{minutes} minutes, as #{name}?", minutes) || return error("Not approved")
+      minutes = decided("Let #{request.person} #{request.edit? ? "ask for changes of" : "look at"} #{request.url} for #{minutes} minutes, as #{name}?", minutes) || return error("Not approved")
 
       document = Remote::Documents::Approval.new(request, name, minutes).to_json
       signed = Remote::Documents::Signed.new(document, own.sign(document, Remote::Documents::Approval::NAMESPACE))
@@ -71,33 +74,57 @@ module AzuCLI::Commands
       success
     end
 
+    # One change of somebody in edit mode: it is made with this signature, and only it.
+    private def sign(own : Remote::SSHSigner, change : Remote::Documents::Change, document : String) : Result
+      stdout.puts
+      {"Who" => change.person, "Their key" => change.key}.each { |label, value| stdout.puts "  #{label.ljust(9)} #{value}" }
+      stdout.puts
+      show(change)
+      stdout.puts "  In their words:"
+      {"reason" => change.reason, "ticket" => change.ticket || "-"}.each { |label, value| quote("#{label}: #{value}") }
+      stdout.puts "\n  Check with them that they sent it, over a way you trust.\n\n"
+      return error("You cannot approve your own change") if change.key == own.fingerprint
+      left = change.left.total_minutes.ceil.to_i
+      return error("The time for this change is over; they have to ask for it again") if left <= 0
+      return usage_error("--minutes is for a visit, and this is a change") if @minutes
+      return error("Not signed") unless yes?("#{change.title} on #{change.url}: sign this? It is made as soon as they have your answer; there are #{left} minutes left")
+      answer = Remote::Documents::ChangeSignature.new(change.id, signed(document, own))
+      hand_over(answer.to_message(change, person), "Signed. Send this back.")
+      success
+    end
+
+    private def read(text : String) : Remote::Documents::Request | {Remote::Documents::Change, String}
+      change = text.rindex(Remote::Documents::Change::PREFIX)
+      request = text.rindex(Remote::Documents::Request::PREFIX)
+      change && (request.nil? || request < change) ? Remote::Documents::Change.read(text) : Remote::Documents::Request.read(text)
+    end
+
     # From the file, from the clipboard when a request is on it, or pasted.
-    private def requested : Remote::Documents::Request
+    private def requested : Remote::Documents::Request | {Remote::Documents::Change, String}
       if file = @file
-        return Remote::Documents::Request.read(File.read(file))
+        return read(File.read(file))
       end
       copied = desktop.paste
-      if copied && copied.includes?(Remote::Documents::Request::PREFIX)
+      if copied && {Remote::Documents::Request::PREFIX, Remote::Documents::Change::PREFIX}.any? { |prefix| copied.includes?(prefix) }
         begin
-          return Remote::Documents::Request.read(copied).tap { STDERR.puts "This request is on your clipboard:" }
+          return read(copied).tap { STDERR.puts "This request is on your clipboard:" }
         rescue ex : Remote::Documents::Malformed
           STDERR.puts "The request on your clipboard cannot be used. #{ex.message}."
         end
       end
-      take("the request") { |text| Remote::Documents::Request.read(text) }
+      take("the request") { |text| read(text) }
     end
 
     # The minutes a person says yes to.
     private def decided(question : String, minutes : Int32) : Int32?
-      STDERR.print "#{question} [y/N, or fewer minutes]: "
-      answer = input.gets.try(&.strip.downcase)
+      answer = Remote::Paste.answer(input, "#{question} [y/N, or fewer minutes]: ").try(&.strip.downcase)
       return minutes if answer.in?("y", "yes")
       answer.try(&.to_i?).try { |fewer| fewer if 0 < fewer <= minutes }
     end
 
     private def show(request : Remote::Documents::Request) : Nil
       stdout.puts
-      {"Deployment" => request.url, "Who" => request.person, "Their key" => request.key, "May" => "see the dashboard; change nothing",
+      {"Deployment" => request.url, "Who" => request.person, "Their key" => request.key, "May" => request.edit? ? "see the dashboard and ask for changes: you or another approver signs each one" : "see the dashboard; change nothing",
        "Minutes" => request.minutes.to_s, "Asked at" => Time.unix(request.asked_at).to_local.to_s("%F %H:%M")}.each { |label, value| stdout.puts "  #{label.ljust(11)} #{value}" }
       stdout.puts "\n  In their words:"
       {"app" => request.app, "reason" => request.reason, "ticket" => request.ticket || "-"}.each { |label, value| quote("#{label}: #{value}") }
@@ -106,7 +133,7 @@ module AzuCLI::Commands
 
     # Short lines, each marked as the asker's: a long text must not go on in a line that looks like one of azu's.
     private def quote(text : String) : Nil
-      text.each_char.each_slice(60) { |line| stdout.puts "  > #{line.join}" }
+      Remote::Documents.rows(text, {columns - 5, 60}.min).each { |row| stdout.puts "  > #{row}" }
     end
 
     private def take_back : Result

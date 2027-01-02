@@ -1,12 +1,13 @@
 ---
-description: Look at production from your machine, read-only - the dev dashboard, or a HUD of metric snapshots.
+description: Look at production from your machine - the dev dashboard, read-only or with changes you sign, or a HUD of metric snapshots.
 ---
 
 # azu connect
 
 ## Overview
 
-Look at a deployed app from your machine, in one of two ways. Both are read-only and neither loads the project.
+Look at a deployed app from your machine, in one of two ways. Both are read-only, unless you [ask for changes](#change-something---edit) with
+`--edit`. Neither loads the project.
 
 | | `azu connect` | `--snapshot` |
 | --- | --- | --- |
@@ -63,8 +64,9 @@ app's code and of its environment.
 | Option | What it does |
 | --- | --- |
 | `APP` | An SSH host, the `https://` address of the listener, or the name of an app you went to before |
+| `--edit` | The page can ask for changes, and you sign each one here. See [below](#change-something---edit) |
 | `--reason TEXT` | Why you want to look. The app's audit log keeps it, and an approver reads it. Asked for otherwise |
-| `--minutes N` | For how long. Default: 60, or the longest time the app allows when that is shorter |
+| `--minutes N` | For how long. Default: 60, with `--edit` 30, or the longest time the app allows when that is shorter |
 | `--ticket TEXT` | The ticket or incident |
 | `--setup` | For an app with approvers: prints your line for its list, and remembers your name and key |
 | `--as NAME` | Your name in the app's list. Needed only when somebody has to approve; asked for once, then remembered |
@@ -74,6 +76,35 @@ app's code and of its environment.
 | `--ssh HOST` | The SSH host the app runs on, the same as `APP`. The listener is reached on the host's `127.0.0.1` |
 | `--url URL` | In place of `--ssh`: the listener behind a VPN (`https://`) or a port-forward (`http://127.0.0.1:7070`) |
 | `--remote-port PORT` | The port of the listener on the host. Default: 7070 |
+
+### Change something: `--edit`
+
+An app can let some things be changed from its dashboard: tasks it marked for this, and feature flags. How to turn that on is in
+[Change production from the dashboard](https://azutoolkit.org/docs/azu/how-to/deployment/change-production).
+
+```sh
+azu connect ledger --edit --reason "Ada is locked out"
+```
+
+When you press **Run** in the browser, nothing has changed yet. The terminal shows the whole change and waits:
+
+```text
+PRODUCTION  Ledger, https://ledger.example.com, instance web-1
+Run the task users:unlock
+
+  Task          users:unlock
+  What it does  Lets somebody sign in again
+  email         ada@example.com
+
+Run the task users:unlock: make this change? [y/N]:
+```
+
+* **y** signs exactly this text with your SSH key, and the app makes the change. Anything else, or no answer in two minutes, drops it.
+* The result is in the terminal and in the browser.
+* Where the app has approvers, one of them signs in place of you: the command prints a message for them, and they run `azu approve`.
+
+The browser can only ask. It cannot answer, and the relay takes no other request that changes something. A program on your machine that can
+use your `ssh-agent` could sign as you, though: a hardware key that wants a touch is against that.
 
 The SSH key that opens the tunnel can be another one than the key that signs. It needs nothing but the one port:
 
@@ -99,6 +130,8 @@ your user only; delete it to be asked again. Forwardings that your
 | `The app does not accept this approval` | Compare your name and key, and the approver's, with the list in the app; ask for a shorter time |
 | Nothing is copied | On Linux it needs `wl-copy`, `xclip` or `xsel`. Over SSH there is no clipboard: copy and paste the text by hand |
 | The browser does not find `azu-….localhost` | An older Safari does not know these names: open the link in Chrome, Edge or Firefox |
+| `lets nothing be changed from here` | Set `REMOTE_DASHBOARD_EDIT` in the environment of the app, and restart it |
+| `ben is in edit mode on this instance` | One person at a time: wait, or look without `--edit` |
 | `The session has ended` in the browser | Its time is over, it was taken back, or the app was restarted. Run the command again |
 
 ## The metrics HUD: `--snapshot`

@@ -17,8 +17,11 @@ module AzuCLI::Commands
     @port : Int32? = nil
     @setup = false
 
-    # Whether a person is at the keyboard, and what they type; replaced in specs, as is what follows.
-    property terminal : Proc(Bool) = -> { STDIN.tty? }
+    # The columns of the terminal; replaced in specs.
+    property columns : Int32 { UI::Terminal.detect.columns }
+
+    # Whether a person is at the keyboard and sees what is printed, and what they type; replaced in specs, as is what follows.
+    property terminal : Proc(Bool) = -> { STDIN.tty? && STDOUT.tty? }
     property input : IO = STDIN
     property memory : Remote::Memory { Remote::Memory.new }
     property desktop : Remote::Desktop { Remote::Desktop.new }
@@ -66,8 +69,7 @@ module AzuCLI::Commands
     end
 
     private def yes?(question : String) : Bool
-      STDERR.print "#{question} [y/N]: "
-      input.gets.try(&.strip.downcase).in?("y", "yes")
+      Remote::Paste.answer(input, "#{question} [y/N]: ").try(&.strip.downcase).in?("y", "yes")
     end
 
     # Prints *message* to send on, and puts it on the clipboard where there is one.
@@ -76,9 +78,9 @@ module AzuCLI::Commands
       stdout.puts "\n#{before}#{" It is on your clipboard." if copied}\n\n#{message}\n\n"
     end
 
-    private def take(kind : String, & : String -> T) : T forall T
+    private def take(kind : String, lines : -> String? = -> { input.gets }, & : String -> T) : T forall T
       STDERR.puts desktop.clipboard? ? "Copy #{kind} and press Enter, or paste it here:" : "Paste #{kind}:"
-      Remote::Paste.read(input, -> { desktop.paste }, ->(problem : String) { STDERR.puts problem }) { |text| yield text }
+      Remote::Paste.read(input, -> { desktop.paste }, ->(problem : String) { STDERR.puts problem }, lines) { |text| yield text }
     end
 
     # The app somebody named, one they went to before, or the one they say now.

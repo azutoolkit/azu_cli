@@ -34,9 +34,10 @@ module AzuCLI::Commands
 
     private def look(deployment : Remote::Deployment, signer : Remote::SSHSigner) : Result
       app = deployment.introduction
-      return relay(deployment, enter(deployment, signer)) if app.approval == "none"
+      check_edit(app)
+      return relay(deployment, signer, enter(deployment, signer)) if app.approval == "none"
       return error("#{app.app} asks an OAuth server (#{app.hints["issuer"]?}) who may look; this version of azu cannot sign in there") unless app.approval == "signed"
-      relay(deployment, again(deployment, signer) || start(deployment, signer, approval(deployment, signer)))
+      relay(deployment, signer, again(deployment, signer) || start(deployment, signer, approval(deployment, signer)))
     ensure
       deployment.finish rescue nil # it ends by itself when nobody looks
     end
@@ -46,9 +47,9 @@ module AzuCLI::Commands
       app = deployment.introduction
       raise ArgumentError.new("#{app.app} wants no approval: leave --approval out") if @approval
       stdout.puts "#{app.app}, #{app.url}"
-      @reason = ask("Why do you want to look? The app writes it down") if @reason.blank?
+      @reason = ask("#{question} The app writes it down") if @reason.blank?
       key = Remote::SessionKey.new
-      document = Remote::Documents.entry(app.url, @reason, @ticket, minutes(app), key.thumbprint, deployment.now)
+      document = Remote::Documents.entry(app.url, @reason, @ticket, minutes(app), key.thumbprint, deployment.now, @edit)
       announce(signer)
       deployment.start(Remote::Documents.join(document, signer.sign(document, Remote::Documents::ENTRY)), key)
     rescue ex : Remote::Deployment::Refused
@@ -66,17 +67,30 @@ module AzuCLI::Commands
       STDERR.puts "Signing in with #{signer.path}. A hardware key waits for your touch."
     end
 
+    private def question : String
+      @edit ? "What do you want to change, and why?" : "Why do you want to look?"
+    end
+
     private def minutes(app : Remote::Deployment::Introduction) : Int32
-      longest = app.hints["max_minutes"]?.try(&.to_i?) || Int32::MAX
-      minutes = @minutes || {60, longest}.min
-      raise ArgumentError.new("#{app.app} allows #{longest} minutes at most") if minutes > longest
+      longest = longest(app)
+      minutes = @minutes || {usual, longest}.min
+      raise ArgumentError.new("#{app.app} allows #{longest} minutes at most#{" in edit mode" if @edit}") if minutes > longest
       minutes
+    end
+
+    private def usual : Int32
+      @edit ? 30 : 60
+    end
+
+    private def longest(app : Remote::Deployment::Introduction) : Int32
+      app.hints[@edit ? "edit_minutes" : "max_minutes"]?.try(&.to_i?) || Int32::MAX
     end
 
     # The session that an approval of before still allows. One that was given for something else is not used for this.
     private def again(deployment : Remote::Deployment, signer : Remote::SSHSigner) : Remote::Deployment::Started?
       return if @approval
       signed = memory.received(deployment.introduction.url, signer.fingerprint, deployment.now) || return
+      return unless signed.approval.scope == edit_scope
       return unless {"", signed.approval.reason}.includes?(@reason) && {nil, signed.approval.ticket}.includes?(@ticket) && @minutes.nil?
       stdout.puts "#{signed.approval.approver} approved this until #{clock(signed.ends_at)}: #{signed.approval.reason}"
       start(deployment, signer, signed)
@@ -94,14 +108,16 @@ module AzuCLI::Commands
       deployment.start(token, key).tap { memory.receive(signed) }
     end
 
-    private def relay(deployment : Remote::Deployment, session : Remote::Deployment::Started) : Result
-      relay = Remote::Relay.new(deployment)
+    private def relay(deployment : Remote::Deployment, signer : Remote::SSHSigner, session : Remote::Deployment::Started) : Result
+      questions = Remote::Questions.new(deployment, session.person, signer.fingerprint) if @edit
+      relay = Remote::Relay.new(deployment, questions)
       relay.start
-      stdout.puts "\n#{deployment.introduction.app} (#{session.environment}, #{deployment.introduction.instance}), read-only for #{session.person} until #{clock(session.ends_at)}"
+      stdout.puts "\n#{deployment.introduction.app} (#{session.environment}, #{deployment.introduction.instance}), #{@edit ? "EDIT MODE" : "read-only"} for #{session.person} until #{clock(session.ends_at)}"
+      stdout.puts "Each change you ask for in the browser waits here for your answer." if @edit
       stdout.puts "Opening your browser. If nothing happens:" if @open && desktop.open(relay.link)
       stdout.puts "Open #{relay.link}\nThe link works once. Ctrl-C ends the session."
       left = session.ends_at - deployment.now
-      sleep left if left.positive?
+      questions ? answer(questions, deployment, signer, left) : (sleep left if left.positive?)
       stdout.puts "The time is over."
       success
     ensure
@@ -122,13 +138,12 @@ module AzuCLI::Commands
       app = deployment.introduction
       stdout.puts "#{app.app}, #{app.url}"
       name = person
-      longest = app.hints["max_minutes"]?.try(&.to_i?)
       if @reason.blank?
-        @reason = ask("Why do you want to look? The approver reads it, and the app keeps it")
-        raise ArgumentError.new("Say why you want to look (--reason)") if @reason.blank?
-        @minutes ||= whole(ask("For how many minutes?", {60, longest || 60}.min.to_s), "The time")
+        @reason = ask("#{question} The approver reads it, and the app keeps it")
+        raise ArgumentError.new("Say why (--reason)") if @reason.blank?
+        @minutes ||= whole(ask("For how many minutes?", {usual, longest(app)}.min.to_s), "The time")
       end
-      Remote::Documents::Request.new(app.url, app.app, name, signer.fingerprint, @reason, @ticket, minutes(app), deployment.now.to_unix)
+      Remote::Documents::Request.new(app.url, app.app, name, signer.fingerprint, @reason, @ticket, minutes(app), deployment.now.to_unix, edit_scope)
     end
 
     # Says here what the app would only refuse.
@@ -136,6 +151,7 @@ module AzuCLI::Commands
       approval = signed.approval
       raise Remote::Documents::Malformed.new("This approval is for #{approval.url}, and this is #{deployment.introduction.url}") unless approval.url == deployment.introduction.url
       raise Remote::Documents::Malformed.new("This approval is for the key #{approval.key}, and yours is #{signer.fingerprint}") unless approval.key == signer.fingerprint
+      raise Remote::Documents::Malformed.new("This approval is #{@edit ? "only for looking" : "for edit mode: run azu connect --edit"}") unless approval.scope == edit_scope
       raise Remote::Documents::Malformed.new("This approval ended at #{signed.ends_at.to_local}") if signed.ends_at <= deployment.now
       signed
     end
