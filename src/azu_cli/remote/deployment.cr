@@ -29,14 +29,11 @@ module AzuCLI::Remote
       # `signed`, `oauth`, or `none` where nobody has to approve.
       getter approval : String
       getter hints : Hash(String, String)
-      # What may be changed in edit mode; nothing in an app that says nothing of it.
-      getter edit : Array(String) = [] of String
 
       # Whether it can be shown on a terminal and used as it is.
       def sound? : Bool
         url.matches?(Documents::ADDRESS) && instance.matches?(/\A[\w.-]{1,64}\z/) && path.matches?(/\A(?:\/[\w.-]+)+\z/) &&
-          Documents.shown?(app, Documents::MAX_NAME) && Documents.shown?(approval, 20) && hints.values.all? { |hint| Documents.shown?(hint) } &&
-          edit.all? { |kind| Documents.shown?(kind, 20) }
+          Documents.shown?(app, Documents::MAX_NAME) && Documents.shown?(approval, 20) && hints.values.all? { |hint| Documents.shown?(hint) }
       end
     end
 
@@ -51,25 +48,6 @@ module AzuCLI::Remote
       def sound? : Bool
         Documents.shown?(person, Documents::MAX_NAME) && Documents.shown?(environment, Documents::MAX_NAME)
       end
-    end
-
-    # How a change goes.
-    struct ChangeState
-      include JSON::Serializable
-
-      getter id : String
-      # `waiting`, `running`, `done`, `failed`, `withdrawn` or `expired`.
-      getter state : String
-      getter message : String?
-      getter output : String
-
-      def running? : Bool
-        state == "running"
-      end
-    end
-
-    private record Prepared, document : String do
-      include JSON::Serializable
     end
 
     record Answer, status : Int32, headers : HTTP::Headers, body : Bytes
@@ -149,46 +127,13 @@ module AzuCLI::Remote
       ask("GET", resource)
     end
 
-    # The document that says what *wanted*, a JSON text of the page, would change. Nothing is changed.
-    def prepare(wanted : String) : String
-      read(Prepared, expect(ask("POST", changes, wanted), 201)).document
-    end
-
-    # Makes the change that *signature* is for.
-    def make(id : String, signature : String) : ChangeState
-      read(ChangeState, expect(ask("POST", "#{changes}/#{id}/signature", signature), 200))
-    end
-
-    def change(id : String) : ChangeState
-      read(ChangeState, expect(ask("GET", "#{changes}/#{id}"), 200))
-    end
-
-    def withdraw(id : String) : Nil
-      ask("DELETE", "#{changes}/#{id}")
-    end
-
-    # The thumbprint of the session's key.
-    def thumbprint : String?
-      @session.try(&.[1].thumbprint)
-    end
-
-    private def changes : String
-      "#{introduction.path}/changes"
-    end
-
-    private def read(type : T.class, answer : Answer) : T forall T
-      T.from_json(String.new(answer.body))
-    rescue JSON::ParseException
-      raise Refused.new("no_dashboard", "The app answered with something else than a change")
-    end
-
     # One request of the session, with its proof. *resource* may have a query.
-    def ask(method : String, resource : String, body : String? = nil) : Answer
+    def ask(method : String, resource : String) : Answer
       token, key = @session || raise Refused.new("no_session", "There is no session")
       @asked = Time.instant
       headers = HTTP::Headers{"Authorization" => "DPoP #{token}"}
       headers["DPoP"] = key.proof(method, "#{introduction.url}/#{introduction.instance}#{resource.partition('?')[0]}", token, skew)
-      send(method, resource, headers, body)
+      send(method, resource, headers)
     end
 
     private def introduce : Introduction
