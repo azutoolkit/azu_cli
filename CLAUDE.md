@@ -463,6 +463,9 @@ Generators extend `Teeplate::FileTree`:
 - `Paste.read` throws away what was typed or pasted after the text, so that a line in somebody's message cannot answer the approver's question;
   the end-to-end check pastes such a `y`
 - `azu approve` is a person's decision: no `--yes`, no `--json`, a terminal only. Neither command reads the project or its `.env`
+- Edit mode (`azu connect --edit`): `relay.cr` takes one `POST` (`/changes`) and hands it to `questions.cr`, which has the app write the document
+  and checks that it is for this person, session and deployment; `commands/connect/edit.cr` shows it (`change_text.cr`: what would not be seen is
+  written out) and signs those bytes. The page never gets the document or the signature. `answers.cr` drops what was typed before the question
 - `python3 scripts/check_remote_dashboard.py ./bin/azu ../azu` drives it all: an app in production mode, a private sshd, both commands on a
   terminal, a browser. Run it after a change here or in azu's listener (not in CI until azu's release has `azu/dev/remote`)
 

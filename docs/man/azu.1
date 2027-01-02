@@ -136,14 +136,17 @@ Export telemetry atomically in a private directory for MCP
 .RE
 .TP
 \fBazu connect [APP] [options]\fR
-Look at production from this machine, read\-only: the dev dashboard, or a HUD of metrics
+Look at production from this machine: the dev dashboard, or a HUD of metrics
 .RS
+.TP
+\fB\-\-edit\fR
+Ask for changes too, such as running a task: you sign each one here before it is made
 .TP
 \fB\-\-reason TEXT\fR
 Why you want to look, which the app writes down (asked for otherwise)
 .TP
 \fB\-\-minutes N\fR
-For how long (default: 60)
+For how long (default: 60, with \-\-edit 30)
 .TP
 \fB\-\-ticket TEXT\fR
 The ticket or incident this is about

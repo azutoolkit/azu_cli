@@ -5,11 +5,21 @@ private class Browser
   getter listener : RemoteDashboard::Listener
   property cookie : String? = nil
 
-  def initialize(@listener)
+  getter questions : AzuCLI::Remote::Questions?
+
+  def initialize(@listener, edit = false)
     deployment = @listener.deployment
-    deployment.start("secret-token", AzuCLI::Remote::SessionKey.new)
-    @relay = AzuCLI::Remote::Relay.new(deployment)
+    key = AzuCLI::Remote::SessionKey.new
+    deployment.start(edit ? "#{Base64.urlsafe_encode({jkt: key.thumbprint}.to_json, padding: false)}.x" : "secret-token", key)
+    @questions = AzuCLI::Remote::Questions.new(deployment, "ana", "SHA256:#{"a" * 43}") if edit
+    @listener.person_key = "SHA256:#{"a" * 43}"
+    @relay = AzuCLI::Remote::Relay.new(deployment, @questions)
     @relay.start
+  end
+
+  # Asks for a change as the page's script does, but for *headers*.
+  def change(**headers) : HTTP::Client::Response
+    ask("/dev-dashboard/changes", "POST", **{Origin: relay.origin, X_Requested_With: "azu-dashboard", Sec_Fetch_Site: "same-origin"}.merge(headers))
   end
 
   def ask(path : String, method = "GET", **headers) : HTTP::Client::Response
@@ -29,9 +39,9 @@ private class Browser
   end
 end
 
-private def with_browser(& : Browser ->) : Nil
+private def with_browser(edit = false, & : Browser ->) : Nil
   RemoteDashboard.with_listener do |listener|
-    browser = Browser.new(listener)
+    browser = Browser.new(listener, edit)
     begin
       yield browser
     ensure
@@ -136,6 +146,61 @@ describe AzuCLI::Remote::Relay do
       {over.status_code, over.body.includes?("The session has ended")}.should eq({401, true})
       browser.listener.close
       browser.ask("/dev-dashboard").status_code.should eq 502
+    end
+  end
+
+  it "puts a change that the page asks for to the person, and only that" do
+    with_browser(edit: true) do |browser|
+      browser.open
+      asked = browser.change
+      {asked.status_code, asked.body}.should eq({201, {id: RemoteDashboard::CHANGE, title: "Run the task users:unlock"}.to_json})
+      browser.questions.try(&.asked.receive.change.title).should eq "Run the task users:unlock"
+
+      again = browser.change
+      {again.status_code, JSON.parse(again.body)["error"]}.should eq({409, "busy"})
+      browser.questions.try(&.answered)
+      browser.change.status_code.should eq 201
+      # a page that asks without end leaves a moment to end it
+      browser.questions.try(&.answered(no: true))
+      browser.change.status_code.should eq 409
+
+      browser.ask("/dev-dashboard/changes/#{RemoteDashboard::CHANGE}").status_code.should_not eq 404
+      {"/dev-dashboard/changes/#{RemoteDashboard::CHANGE}/signature", "/dev-dashboard", "/session"}.each do |path|
+        browser.ask(path, "POST", Origin: browser.relay.origin, X_Requested_With: "azu-dashboard").status_code.should eq 405
+      end
+      browser.ask("/dev-dashboard/changes/#{RemoteDashboard::CHANGE}", "DELETE").status_code.should eq 405
+    end
+  end
+
+  it "takes no change from another page, or without edit mode" do
+    with_browser(edit: true) do |browser|
+      browser.change.status_code.should eq 403
+      browser.open
+      {
+        browser.change(Origin: "https://attacker.example"), browser.change(Origin: "null"), browser.change(Sec_Fetch_Site: "same-site"),
+        browser.change(X_Requested_With: "other"), browser.change(Cookie: "azu=guess"),
+        browser.ask("/dev-dashboard/changes", "POST", X_Requested_With: "azu-dashboard"),
+      }.each(&.status_code.should(eq 403))
+      browser.pages.should eq 0
+    end
+    with_browser do |browser|
+      browser.open
+      browser.change.status_code.should eq 405
+      browser.ask("/dev-dashboard/changes/#{RemoteDashboard::CHANGE}").status_code.should eq 404
+      browser.pages.should eq 0
+    end
+  end
+
+  {"url" => "https://other.example.com", "instance" => "web-2", "person" => "sam", "key" => "SHA256:#{"b" * 43}", "jkt" => "c" * 43, "app" => "Led\e[2Jger"}.each do |field, value|
+    it "puts no document to the person whose #{field} is another" do
+      with_browser(edit: true) do |browser|
+        browser.open
+        browser.listener.forged = {field => value}
+        answer = browser.change
+        {answer.status_code, JSON.parse(answer.body)["error"]}.should eq({409, "unreadable"})
+        browser.listener.forged = {} of String => String
+        browser.change.status_code.should eq 201
+      end
     end
   end
 end

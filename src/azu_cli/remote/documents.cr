@@ -17,6 +17,8 @@ module AzuCLI::Remote
               '\u{200B}'..'\u{200F}', '\u{202A}'..'\u{202E}', '\u{2060}'..'\u{206F}', '\u{2800}'..'\u{2800}', '\u{3164}'..'\u{3164}', '\u{FE00}'..'\u{FE0F}',
               '\u{FEFF}'..'\u{FEFF}', '\u{FFA0}'..'\u{FFA0}', '\u{FFF0}'..'\u{FFFB}', '\u{E0000}'..'\u{E0FFF}'}
     OBSERVE = "dashboard:observe"
+    # To look, and to ask for changes.
+    EDIT = "dashboard:observe dashboard:edit"
 
     class Malformed < ArgumentError
     end
@@ -63,12 +65,16 @@ module AzuCLI::Remote
       # For a chat: says what it is to somebody who never saw one.
       def to_message : String
         about = ticket.try { |ticket| " (#{ticket})" }
-        "#{person} asks to look at #{url} for #{minutes} minutes: #{reason}#{about}\nTo decide, copy this message and run: azu approve\n\n#{Documents.lines(to_text)}"
+        "#{person} asks to #{"change things on and " if edit?}look at #{url} for #{minutes} minutes: #{reason}#{about}\nTo decide, copy this message and run: azu approve\n\n#{Documents.lines(to_text)}"
+      end
+
+      def edit? : Bool
+        scope == EDIT
       end
 
       protected def check! : Nil
         raise Malformed.new("The request is of version #{v}; update azu") unless v == 1
-        raise Malformed.new("The request asks for more than looking: #{scope.inspect}. Update azu") unless scope == OBSERVE
+        raise Malformed.new("The request asks for something else than looking or edit mode: #{scope.inspect}. Update azu") unless scope.in?(OBSERVE, EDIT)
         Documents.check!(url, person, key, reason, ticket)
         raise Malformed.new("The name of the app cannot be shown") unless Documents.shown?(app, MAX_NAME)
         raise Malformed.new("Say who asks and why (--as, --reason)") if person.blank? || reason.blank?
@@ -158,12 +164,13 @@ module AzuCLI::Remote
     SESSION    = "azu-dashboard-session"
     REVOCATION = "azu-dashboard-revocation"
 
-    # Lets the key *jkt* look at the deployment at *url*.
-    def self.entry(url : String, reason : String, ticket : String?, minutes : Int32, jkt : String, now : Time) : String
+    # Lets the key *jkt* look at the deployment at *url*, and with *edit* ask for changes too.
+    def self.entry(url : String, reason : String, ticket : String?, minutes : Int32, jkt : String, now : Time, edit : Bool = false) : String
       reason, ticket = reason.split.join(' '), ticket.try(&.split.join(' ')).presence
       raise Malformed.new("Say why you want to look (--reason)") if reason.blank?
       raise Malformed.new("The reason or the ticket is too long or has characters that cannot be shown") unless shown?(reason) && shown?(ticket || "")
-      {v: 1, url: url, reason: reason, ticket: ticket, minutes: minutes, entered_at: now.to_unix, ends_at: (now + minutes.minutes).to_unix, jkt: jkt}.to_json
+      entry = {v: 1, url: url, reason: reason, ticket: ticket, minutes: minutes, entered_at: now.to_unix, ends_at: (now + minutes.minutes).to_unix, jkt: jkt}
+      edit ? entry.merge({v: 2, scope: EDIT}).to_json : entry.to_json
     end
 
     # What the person signs to say which key signs the requests of this session.
